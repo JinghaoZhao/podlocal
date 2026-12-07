@@ -693,6 +693,295 @@ def export_episode_content(
 
 
 # ---------------------------------------------------------------------------
+# Episode Q&A Grounded Fallback & Feeds Bridge (v0.2.0)
+# ---------------------------------------------------------------------------
+
+_EN_STOPWORDS = frozenset(
+    {
+        "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "is", "are",
+        "was", "were", "be", "been", "being", "that", "this", "these", "those", "it", "its",
+        "as", "at", "by", "from", "about", "into", "what", "why", "how", "when", "where",
+        "who", "which", "do", "does", "did", "can", "could", "should", "would", "they",
+        "their", "them", "we", "our", "you", "your", "i", "me", "my", "episode", "podcast",
+    }
+)
+
+
+def _tokenize_bilingual(text: str) -> List[str]:
+    """Tokenize mixed English + CJK text into normalized search tokens & CJK bigrams."""
+    s = (text or "").lower()
+    tokens: List[str] = []
+    for word in re.findall(r"[a-z0-9][a-z0-9_.-]*", s):
+        if len(word) >= 2 and word not in _EN_STOPWORDS:
+            tokens.append(word)
+    for run in re.findall(r"[\u4e00-\u9fff]+", s):
+        if len(run) == 1:
+            tokens.append(run)
+        else:
+            for i in range(len(run) - 1):
+                tokens.append(run[i : i + 2])
+    return tokens
+
+
+def _fallback_ask_episode(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    question: str,
+    *,
+    top_k: int = 5,
+) -> Dict[str, Any]:
+    """Pure-stdlib grounded extractive answer with clickable `[HH:MM:SS]` citations."""
+    q = (question or "").strip()
+    q_tokens = _tokenize_bilingual(q)
+    q_set = set(q_tokens)
+    q_is_zh = bool(re.search(r"[\u4e00-\u9fff]", q))
+
+    candidates: List[Dict[str, Any]] = []
+
+    for qa in notes.get("qas") or []:
+        blob = " ".join(filter(None, [qa.get("question"), qa.get("answer"), qa.get("question_zh"), qa.get("answer_zh")]))
+        ans = (qa.get("answer_zh") if q_is_zh and qa.get("answer_zh") else qa.get("answer")) or ""
+        candidates.append(
+            {
+                "kind": "qa",
+                "boost": 1.45,
+                "time": qa.get("timestamp") or "00:00:00",
+                "start": float(qa.get("start") or 0.0),
+                "speaker": qa.get("answer_speaker") or qa.get("question_speaker") or "Host",
+                "snippet": ans,
+                "blob": blob,
+            }
+        )
+
+    for hl in notes.get("highlights") or []:
+        blob = " ".join(filter(None, [hl.get("text"), hl.get("translation"), hl.get("speaker")]))
+        txt = (hl.get("translation") if q_is_zh and hl.get("translation") else hl.get("text")) or ""
+        candidates.append(
+            {
+                "kind": "highlight",
+                "boost": 1.35,
+                "time": hl.get("time") or "00:00:00",
+                "start": float(hl.get("start") or 0.0),
+                "speaker": hl.get("speaker") or "Speaker",
+                "snippet": txt,
+                "blob": blob,
+            }
+        )
+
+    for ch in notes.get("chapters") or []:
+        for t in ch.get("turns") or []:
+            blob = " ".join(filter(None, [t.get("text"), t.get("translation"), t.get("speaker"), ch.get("title")]))
+            txt = (t.get("translation") if q_is_zh and t.get("translation") else t.get("text")) or ""
+            candidates.append(
+                {
+                    "kind": "turn",
+                    "boost": 1.25,
+                    "time": t.get("time") or ch.get("time") or "00:00:00",
+                    "start": float(t.get("start") or ch.get("start") or 0.0),
+                    "speaker": t.get("speaker") or "Speaker",
+                    "snippet": txt,
+                    "blob": blob,
+                }
+            )
+
+    for tk in notes.get("takeaways") or []:
+        blob = " ".join(filter(None, [tk.get("text"), tk.get("translation")]))
+        txt = (tk.get("translation") if q_is_zh and tk.get("translation") else tk.get("text")) or ""
+        candidates.append(
+            {
+                "kind": "takeaway",
+                "boost": 1.15,
+                "time": "00:00:00",
+                "start": 0.0,
+                "speaker": "Takeaway",
+                "snippet": txt,
+                "blob": blob,
+            }
+        )
+
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for c in candidates:
+        c_tokens = _tokenize_bilingual(c["blob"])
+        if not c_tokens:
+            continue
+        overlap = sum(1.0 for tok in q_set if tok in c_tokens)
+        if q.lower() in c["blob"].lower():
+            overlap += 3.0
+        if overlap > 0:
+            score = (overlap / (len(q_set) + 1.5)) * c["boost"]
+            scored.append((score, c))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    top_items = [item for _, item in scored[:top_k]]
+    if not top_items:
+        # Broad overview fallback (e.g. "summarize top takeaways")
+        top_items = [c for c in candidates if c["kind"] in ("highlight", "qa", "takeaway")][:3]
+
+    citations: List[Dict[str, Any]] = []
+    seen_snip: set[str] = set()
+    answer_lines: List[str] = []
+    for item in top_items:
+        snip = str(item.get("snippet") or "").strip()
+        if not snip or snip[:80] in seen_snip:
+            continue
+        seen_snip.add(snip[:80])
+        ts = str(item.get("time") or "00:00:00")
+        start_val = round(float(item.get("start") or 0.0), 2)
+        speaker = str(item.get("speaker") or "Speaker")
+        citations.append(
+            {
+                "time": ts,
+                "start": start_val,
+                "speaker": speaker,
+                "snippet": snip[:260],
+            }
+        )
+        prefix = f"[{ts}] " if start_val > 0 else ""
+        answer_lines.append(f"- {prefix}{snip}")
+
+    if not answer_lines:
+        msg = (
+            "未在该期播客笔记中找到直接相关片段，建议尝试更换关键词。"
+            if q_is_zh
+            else "No directly matching passages were found in this episode's notes or transcript. Try rephrasing with a specific topic or speaker term."
+        )
+        return {"answer": msg, "citations": [], "mode": "grounded", "provider": None}
+
+    ep_title = ((metadata.get("episode") or {}).get("title")) or metadata.get("episode_id") or "this episode"
+    header = (
+        f"基于本期节目《{ep_title}》的原文与结构化笔记，最相关的依据如下："
+        if q_is_zh
+        else f"Grounded answer from **{ep_title}**:"
+    )
+    return {
+        "answer": header + "\n\n" + "\n".join(answer_lines),
+        "citations": citations,
+        "mode": "grounded",
+        "provider": None,
+    }
+
+
+def ask_episode_via_backend(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    question: str,
+    *,
+    llm: str = "auto",
+    fallback_transcript: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Call `podcast_pipeline.synthesize.ask_episode` if available, else local grounded fallback."""
+    try:
+        from podcast_pipeline import synthesize as _synth_mod  # type: ignore
+
+        if hasattr(_synth_mod, "ask_episode"):
+            res = _synth_mod.ask_episode(
+                metadata,
+                notes,
+                question,
+                llm=llm,
+                top_k=3,
+                fallback_transcript=fallback_transcript,
+            )
+            if isinstance(res, dict) and "answer" in res:
+                res.setdefault("citations", [])
+                res.setdefault("mode", "grounded")
+                res.setdefault("provider", None)
+                return res
+    except Exception:
+        pass
+    return _fallback_ask_episode(metadata, notes, question)
+
+
+def _feeds_file_path(episodes_dir: Path) -> Path:
+    return episodes_dir / "feeds.json"
+
+
+def _list_feeds_safe(episodes_dir: Path) -> List[Dict[str, Any]]:
+    feeds_file = _feeds_file_path(episodes_dir)
+    try:
+        from podcast_pipeline import feeds as _feeds_mod  # type: ignore
+
+        return list(_feeds_mod.list_feeds(feeds_file))
+    except Exception:
+        data = _read_json_if_exists(feeds_file) or {}
+        raw = data.get("feeds")
+        return list(raw) if isinstance(raw, list) else []
+
+
+def _add_feed_safe(episodes_dir: Path, url: str, *, title: Optional[str] = None) -> Dict[str, Any]:
+    feeds_file = _feeds_file_path(episodes_dir)
+    episodes_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        from podcast_pipeline import feeds as _feeds_mod  # type: ignore
+
+        return dict(_feeds_mod.add_feed(url, feeds_file, title=title))
+    except ImportError:
+        data = _read_json_if_exists(feeds_file) or {"schema_version": "1.0", "feeds": [], "seen_guids": []}
+        feeds_list = list(data.get("feeds") or [])
+        for existing in feeds_list:
+            if existing.get("url") == url:
+                return existing
+        entry = {
+            "id": uuid.uuid4().hex[:12],
+            "url": url,
+            "title": title or url,
+            "added_at_utc": _utc_now_iso(),
+            "last_checked_utc": None,
+            "last_episode_title": None,
+        }
+        feeds_list.append(entry)
+        data["feeds"] = feeds_list
+        feeds_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return entry
+
+
+def _import_opml_safe(episodes_dir: Path, opml_xml: str) -> Dict[str, Any]:
+    feeds_file = _feeds_file_path(episodes_dir)
+    episodes_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        from podcast_pipeline import feeds as _feeds_mod  # type: ignore
+
+        return dict(_feeds_mod.import_opml(opml_xml, feeds_file, is_xml_text=True))
+    except ImportError:
+        import xml.etree.ElementTree as ET
+
+        root = ET.fromstring(opml_xml)
+        added: List[Dict[str, Any]] = []
+        skipped = 0
+        existing_urls = {f.get("url") for f in _list_feeds_safe(episodes_dir)}
+        for outline in root.iter("outline"):
+            xml_url = (outline.attrib.get("xmlUrl") or outline.attrib.get("xmlurl") or "").strip()
+            if not xml_url or not xml_url.startswith(("http://", "https://")):
+                continue
+            if xml_url in existing_urls:
+                skipped += 1
+                continue
+            title = (outline.attrib.get("title") or outline.attrib.get("text") or xml_url).strip()
+            added.append(_add_feed_safe(episodes_dir, xml_url, title=title))
+            existing_urls.add(xml_url)
+        return {"added": added, "skipped": skipped, "total": len(_list_feeds_safe(episodes_dir))}
+
+
+def _remove_feed_safe(episodes_dir: Path, feed_id: str) -> bool:
+    feeds_file = _feeds_file_path(episodes_dir)
+    try:
+        from podcast_pipeline import feeds as _feeds_mod  # type: ignore
+
+        return bool(_feeds_mod.remove_feed(feed_id, feeds_file))
+    except ImportError:
+        data = _read_json_if_exists(feeds_file)
+        if not data:
+            return False
+        feeds_list = list(data.get("feeds") or [])
+        new_list = [f for f in feeds_list if f.get("id") != feed_id]
+        if len(new_list) == len(feeds_list):
+            return False
+        data["feeds"] = new_list
+        feeds_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return True
+
+
+# ---------------------------------------------------------------------------
 # Episode Library Store & Full-Text Search
 # ---------------------------------------------------------------------------
 
@@ -1395,6 +1684,11 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"jobs": self.server.jobs.list_jobs()})
             return
 
+        if decoded_path == "/api/feeds":
+            feeds_list = _list_feeds_safe(self.server.library.episodes_dir)
+            self._send_json(HTTPStatus.OK, {"feeds": feeds_list, "total": len(feeds_list)})
+            return
+
         if decoded_path.startswith("/api/jobs/"):
             job_id = decoded_path[len("/api/jobs/") :].strip("/")
             job = self.server.jobs.get_job(job_id)
@@ -1478,31 +1772,106 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
         except Exception as exc:  # pragma: no cover
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
 
-    def do_POST(self) -> None:
-        parsed = urlsplit(self.path)
-        decoded_path = unquote(parsed.path)
-        if decoded_path != "/api/jobs":
-            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
-            return
-
+    def _read_json_body(self) -> Optional[Dict[str, Any]]:
         try:
             content_len = int(self.headers.get("Content-Length") or "0")
         except ValueError:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length"})
-            return
+            return None
         if content_len <= 0 or content_len > MAX_JSON_BODY_BYTES:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Request body missing or too large"})
-            return
-
+            return None
         try:
             raw_body = self.rfile.read(content_len)
             body = json.loads(raw_body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
-            return
-
+            return None
         if not isinstance(body, dict):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Expected JSON object"})
+            return None
+        return body
+
+    def do_POST(self) -> None:
+        parsed = urlsplit(self.path)
+        raw_path = parsed.path
+        decoded_path = unquote(raw_path)
+
+        if decoded_path.startswith("/api/") and (".." in raw_path or ".." in decoded_path or "\\" in decoded_path):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid path"})
+            return
+
+        # POST /api/episodes/<id>/ask
+        if decoded_path.startswith("/api/episodes/"):
+            tail = decoded_path[len("/api/episodes/") :]
+            parts = [p for p in tail.split("/") if p != ""]
+            if len(parts) == 2 and parts[1] == "ask":
+                ep_id = parts[0]
+                if not is_valid_episode_id(ep_id):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid episode ID"})
+                    return
+                ep = self.server.library.load_episode(ep_id)
+                if ep is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Episode not found"})
+                    return
+                body = self._read_json_body()
+                if body is None:
+                    return
+                question = str(body.get("question") or "").strip()
+                if not question:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing required 'question' field"})
+                    return
+                if len(question) > 2000:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Question too long (max 2000 chars)"})
+                    return
+                llm = str(body.get("llm") or "auto").strip()
+                result = ask_episode_via_backend(
+                    ep["metadata"],
+                    ep["notes"],
+                    question,
+                    llm=llm,
+                    fallback_transcript=ep.get("raw_turns"),
+                )
+                self._send_json(HTTPStatus.OK, result)
+                return
+
+        # POST /api/feeds (add single RSS URL or import OPML XML)
+        if decoded_path == "/api/feeds":
+            body = self._read_json_body()
+            if body is None:
+                return
+            opml_xml = str(body.get("opml") or "").strip()
+            if opml_xml:
+                try:
+                    summary = _import_opml_safe(self.server.library.episodes_dir, opml_xml)
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"Invalid OPML XML: {exc}"})
+                    return
+                feeds_list = _list_feeds_safe(self.server.library.episodes_dir)
+                self._send_json(HTTPStatus.CREATED, {**summary, "feeds": feeds_list})
+                return
+
+            url = str(body.get("url") or "").strip()
+            if not url or not url.startswith(("http://", "https://")):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Provide a valid http(s) RSS 'url' or 'opml' XML"})
+                return
+            title = str(body.get("title") or "").strip() or None
+            try:
+                entry = _add_feed_safe(self.server.library.episodes_dir, url, title=title)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            feeds_list = _list_feeds_safe(self.server.library.episodes_dir)
+            self._send_json(HTTPStatus.CREATED, {"feed": entry, "feeds": feeds_list})
+            return
+
+        # POST /api/jobs
+        if decoded_path != "/api/jobs":
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+            return
+
+        body = self._read_json_body()
+        if body is None:
             return
 
         url = str(body.get("url") or "").strip()
@@ -1521,6 +1890,30 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
         llm = str(body.get("llm") or "auto").strip()
         job = self.server.jobs.create_job(url, llm=llm, backend=backend)
         self._send_json(HTTPStatus.ACCEPTED, job)
+
+    def do_DELETE(self) -> None:
+        parsed = urlsplit(self.path)
+        raw_path = parsed.path
+        decoded_path = unquote(raw_path)
+
+        if decoded_path.startswith("/api/") and (".." in raw_path or ".." in decoded_path or "\\" in decoded_path):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid path"})
+            return
+
+        if decoded_path.startswith("/api/feeds/"):
+            feed_id = decoded_path[len("/api/feeds/") :].strip("/")
+            if not is_valid_episode_id(feed_id):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid feed ID"})
+                return
+            removed = _remove_feed_safe(self.server.library.episodes_dir, feed_id)
+            if not removed:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Feed not found"})
+                return
+            feeds_list = _list_feeds_safe(self.server.library.episodes_dir)
+            self._send_json(HTTPStatus.OK, {"removed": feed_id, "feeds": feeds_list})
+            return
+
+        self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
 
 def create_server(

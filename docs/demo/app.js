@@ -38,6 +38,10 @@
     speedIndex: 0,
     logicalTime: 0, // tracks logical episode second even when demo WAV is shorter
     demoMode: false,
+    askOpen: false,
+    askBusy: false,
+    askHistoryByEpisode: new Map(),
+    modalTab: "single",
     jobPollTimer: null,
     searchDebounce: null,
     toastTimer: null,
@@ -57,8 +61,18 @@
     modeIndicator: $("mode-indicator"),
     topbarBreadcrumb: $("topbar-breadcrumb"),
     demoBannerChip: $("demo-banner-chip"),
+    topbarAskBtn: $("topbar-ask-btn"),
     readerScroll: $("reader-scroll"),
     readerContainer: $("reader-container"),
+    askDrawer: $("ask-drawer"),
+    askModePill: $("ask-mode-pill"),
+    askDrawerSub: $("ask-drawer-sub"),
+    askClearBtn: $("ask-clear-btn"),
+    askCloseBtn: $("ask-close-btn"),
+    askMessages: $("ask-messages"),
+    askForm: $("ask-form"),
+    askInput: $("ask-input"),
+    askSendBtn: $("ask-send-btn"),
     playerDock: $("player-dock"),
     audioEl: $("audio-el"),
     playerCover: $("player-cover"),
@@ -76,7 +90,16 @@
     closeModalBtn: $("close-modal-btn"),
     cancelModalBtn: $("cancel-modal-btn"),
     closeStaticModalBtn: $("close-static-modal-btn"),
+    modalTabs: $("modal-tabs"),
     addPodcastForm: $("add-podcast-form"),
+    feedsPanel: $("feeds-panel"),
+    feedUrlInput: $("feed-url-input"),
+    addFeedBtn: $("add-feed-btn"),
+    opmlFileInput: $("opml-file-input"),
+    opmlTextInput: $("opml-text-input"),
+    importOpmlBtn: $("import-opml-btn"),
+    feedsCount: $("feeds-count"),
+    feedsList: $("feeds-list"),
     staticDemoInstallBox: $("static-demo-install-box"),
     jobUrlInput: $("job-url-input"),
     jobBackendSelect: $("job-backend-select"),
@@ -802,6 +825,10 @@
       <div class="hero-toolbar">
         ${langToggleHtml}
         <div class="toolbar-right">
+          <button class="btn-secondary" id="hero-ask-btn" type="button" title="Chat with this episode (⌘J)">
+            <span style="color:var(--accent)">✦</span>
+            <span>Ask AI</span>
+          </button>
           <button class="btn-secondary" id="copy-md-btn" type="button" title="Copy Obsidian Markdown to clipboard">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -866,6 +893,14 @@
           langToggle.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("is-active"));
           btn.classList.add("is-active");
         });
+      });
+    }
+
+    // Hero Ask AI button
+    const heroAskBtn = $("hero-ask-btn");
+    if (heroAskBtn) {
+      heroAskBtn.addEventListener("click", () => {
+        openAskDrawer();
       });
     }
 
@@ -1179,6 +1214,7 @@
       state.activeEpisode = ep;
       renderReader(ep);
       loadAudioForEpisode(ep);
+      refreshAskDrawerForEpisode(ep);
 
       if (jumpSeconds !== null && jumpSeconds !== undefined) {
         seekToEpisodeTime(Number(jumpSeconds), { autoplay: false, scrollIntoView: !jumpSection });
@@ -1303,19 +1339,478 @@
   }
 
   // --------------------------------------------------------------------------
-  // Add Podcast Modal & Live Background Pipeline Tracker
+  // Ask This Episode — Grounded RAG Chat with Clickable [MM:SS] Citations
   // --------------------------------------------------------------------------
 
-  function openAddModal() {
-    els.addModalBackdrop.classList.remove("hidden");
+  const ASK_STOPWORDS = new Set([
+    "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "is", "are",
+    "was", "were", "be", "that", "this", "it", "as", "at", "by", "from", "about", "what",
+    "why", "how", "when", "where", "who", "which", "do", "does", "did", "can", "could",
+    "should", "would", "they", "we", "you", "episode", "podcast",
+  ]);
+
+  function tokenizeBilingual(text) {
+    const s = String(text || "").toLowerCase();
+    const toks = [];
+    const words = s.match(/[a-z0-9][a-z0-9_.-]*/g) || [];
+    for (const w of words) {
+      if (w.length >= 2 && !ASK_STOPWORDS.has(w)) toks.push(w);
+    }
+    const cjkRuns = s.match(/[\u4e00-\u9fff]+/g) || [];
+    for (const run of cjkRuns) {
+      if (run.length === 1) {
+        toks.push(run);
+      } else {
+        for (let i = 0; i < run.length - 1; i++) {
+          toks.push(run.slice(i, i + 2));
+        }
+      }
+    }
+    return toks;
+  }
+
+  function parseTimestampSeconds(tsStr) {
+    const parts = String(tsStr || "")
+      .trim()
+      .split(":")
+      .map((p) => parseInt(p, 10));
+    if (parts.some((n) => Number.isNaN(n))) return 0;
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    return 0;
+  }
+
+  function askEpisodeStatic(episode, question) {
+    const q = String(question || "").trim();
+    const notes = episode.notes || {};
+    const meta = episode.metadata || {};
+    const qTokens = tokenizeBilingual(q);
+    const qSet = new Set(qTokens);
+    const qIsZh = /[\u4e00-\u9fff]/.test(q);
+
+    const candidates = [];
+    for (const qa of notes.qas || []) {
+      const blob = [qa.question, qa.answer, qa.question_zh, qa.answer_zh].filter(Boolean).join(" ");
+      const snip = qIsZh && qa.answer_zh ? qa.answer_zh : qa.answer || "";
+      candidates.push({
+        kind: "qa",
+        boost: 1.5,
+        time: qa.timestamp || "00:00:00",
+        start: Number(qa.start || 0),
+        speaker: qa.answer_speaker || qa.question_speaker || "Guest",
+        snippet: snip,
+        blob,
+      });
+    }
+    for (const hl of notes.highlights || []) {
+      const blob = [hl.text, hl.translation, hl.speaker].filter(Boolean).join(" ");
+      const snip = qIsZh && hl.translation ? hl.translation : hl.text || "";
+      candidates.push({
+        kind: "highlight",
+        boost: 1.38,
+        time: hl.time || "00:00:00",
+        start: Number(hl.start || 0),
+        speaker: hl.speaker || "Speaker",
+        snippet: snip,
+        blob,
+      });
+    }
+    for (const ch of notes.chapters || []) {
+      for (const t of ch.turns || []) {
+        const blob = [t.text, t.translation, t.speaker, ch.title, ch.title_zh].filter(Boolean).join(" ");
+        const snip = qIsZh && t.translation ? t.translation : t.text || "";
+        candidates.push({
+          kind: "turn",
+          boost: 1.25,
+          time: t.time || ch.time || "00:00:00",
+          start: Number(t.start || ch.start || 0),
+          speaker: t.speaker || "Speaker",
+          snippet: snip,
+          blob,
+        });
+      }
+    }
+    for (const tk of notes.takeaways || []) {
+      const blob = [tk.text, tk.translation].filter(Boolean).join(" ");
+      const snip = qIsZh && tk.translation ? tk.translation : tk.text || "";
+      candidates.push({
+        kind: "takeaway",
+        boost: 1.15,
+        time: "00:00:00",
+        start: 0,
+        speaker: "Takeaway",
+        snippet: snip,
+        blob,
+      });
+    }
+
+    const scored = [];
+    for (const c of candidates) {
+      const cToks = new Set(tokenizeBilingual(c.blob));
+      let overlap = 0;
+      for (const tok of qSet) {
+        if (cToks.has(tok)) overlap += 1;
+      }
+      if (q.length >= 3 && c.blob.toLowerCase().includes(q.toLowerCase())) {
+        overlap += 3.0;
+      }
+      if (overlap > 0) {
+        scored.push({ score: (overlap / (qSet.size + 1.5)) * c.boost, item: c });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+
+    let top = scored.slice(0, 3).map((s) => s.item);
+    if (!top.length) {
+      top = candidates.filter((c) => c.kind === "qa" || c.kind === "highlight").slice(0, 3);
+    }
+
+    const citations = [];
+    const seen = new Set();
+    const lines = [];
+    for (const item of top) {
+      const snip = String(item.snippet || "").trim();
+      if (!snip || seen.has(snip.slice(0, 70))) continue;
+      seen.add(snip.slice(0, 70));
+      const ts = item.time || "00:00:00";
+      const start = Number(item.start || 0);
+      citations.push({
+        time: ts,
+        start,
+        speaker: item.speaker || "Speaker",
+        snippet: snip.slice(0, 260),
+      });
+      const prefix = start > 0 ? `[${ts}] ` : "";
+      lines.push(`- ${prefix}${snip}`);
+    }
+
+    const title = meta.episode?.title || episode.episode_id;
+    const intro = qIsZh
+      ? `基于本期节目《${title}》的原文与结构化笔记，最相关的核心依据如下：`
+      : `Grounded answer from **${title}**:`;
+    return {
+      answer: `${intro}\n\n${lines.join("\n")}`,
+      citations,
+      mode: "grounded",
+      provider: null,
+    };
+  }
+
+  async function apiAskEpisode(episode, question) {
+    if (IS_STATIC) {
+      return askEpisodeStatic(episode, question);
+    }
+    const resp = await fetch(`/api/episodes/${encodeURIComponent(episode.episode_id)}/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, llm: "auto" }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || "Ask request failed");
+    return data;
+  }
+
+  function getStarterChips(episode) {
+    if (episode.episode_id === "demo-apple-silicon-local-podwise") {
+      return [
+        "Why Senko instead of HuggingFace Pyannote?",
+        "What achieves 75× real-time speed on Apple Silicon?",
+        "总结这期播客最核心的 3 个工程取舍",
+      ];
+    }
+    if (!episode.notes?.is_bilingual) {
+      return [
+        "这期播客最核心的 3 个观点是什么？",
+        "本地跑 Ollama 需要多大内存？",
+        "为什么推荐结合 Obsidian 做播客笔记？",
+      ];
+    }
+    return [
+      "What are the 3 most important takeaways from this episode?",
+      "Which quotes stood out most?",
+      "总结这期节目的核心结论",
+    ];
+  }
+
+  function formatInlineCitationsAndBold(rawText) {
+    // Strictly escape HTML first, then convert **bold** and [HH:MM:SS] / [MM:SS] timestamps safely
+    let html = escapeHtml(rawText || "");
+    html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    html = html.replace(/\[(\d{1,2}:\d{2}(?::\d{2})?)\]/g, (_, ts) => {
+      const sec = parseTimestampSeconds(ts);
+      return `<button class="ts-pill ask-inline-ts" type="button" data-seek="${sec}" title="Jump audio to ${ts}">▶ ${ts}</button>`;
+    });
+    return html;
+  }
+
+  function renderAnswerHtml(answerText) {
+    const lines = String(answerText || "").split(/\n+/);
+    const blocks = [];
+    let bulletBuf = [];
+    const flushBullets = () => {
+      if (bulletBuf.length) {
+        blocks.push(`<ul>${bulletBuf.map((b) => `<li>${formatInlineCitationsAndBold(b)}</li>`).join("")}</ul>`);
+        bulletBuf = [];
+      }
+    };
+    for (const raw of lines) {
+      const ln = raw.trim();
+      if (!ln) continue;
+      if (/^[-•*]\s+/.test(ln)) {
+        bulletBuf.push(ln.replace(/^[-•*]\s+/, ""));
+      } else {
+        flushBullets();
+        blocks.push(`<p>${formatInlineCitationsAndBold(ln)}</p>`);
+      }
+    }
+    flushBullets();
+    return blocks.join("") || `<p>${escapeHtml(answerText)}</p>`;
+  }
+
+  function renderAskMessages() {
+    if (!state.activeEpisode) return;
+    const epId = state.activeEpisode.episode_id;
+    const history = state.askHistoryByEpisode.get(epId) || [];
+
+    if (!history.length) {
+      const chips = getStarterChips(state.activeEpisode)
+        .map((q) => `<button class="ask-chip" type="button" data-ask-q="${escapeHtml(q)}">✦ ${escapeHtml(q)}</button>`)
+        .join("");
+      els.askMessages.innerHTML = `
+        <div class="ask-welcome-card">
+          <div class="ask-welcome-title">Chat with this episode</div>
+          <div class="ask-welcome-desc">
+            Ask in English or Chinese. Every answer cites exact moments in the episode — click any <strong>[MM:SS]</strong> pill to seek the audio player.
+          </div>
+          <div class="ask-chips">${chips}</div>
+        </div>
+      `;
+      els.askMessages.querySelectorAll(".ask-chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const q = btn.getAttribute("data-ask-q");
+          if (q) submitAskQuestion(q);
+        });
+      });
+      return;
+    }
+
+    els.askMessages.innerHTML = history
+      .map((msg) => {
+        if (msg.role === "user") {
+          return `<div class="ask-msg"><div class="ask-msg-user">${escapeHtml(msg.text)}</div></div>`;
+        }
+        const modeLabel =
+          msg.mode === "llm"
+            ? `Local LLM${msg.provider ? ` · ${msg.provider}` : ""}`
+            : IS_STATIC
+            ? "Grounded RAG · Live Demo"
+            : "Grounded Citations";
+        const citations = (msg.citations || []).filter((c) => c && c.snippet);
+        const citationsHtml = citations.length
+          ? `
+            <div class="ask-citations">
+              <div class="ask-citations-label">Cited Moments (${citations.length})</div>
+              ${citations
+                .slice(0, 4)
+                .map(
+                  (c) => `
+                    <div class="ask-citation-card">
+                      <div class="ask-citation-top">
+                        <button class="ts-pill" type="button" data-seek="${escapeHtml(c.start || 0)}" title="Jump audio to ${escapeHtml(c.time)}">
+                          ▶ ${escapeHtml(c.time || formatTime(c.start || 0))}
+                        </button>
+                        <span class="ask-citation-speaker">${escapeHtml(c.speaker || "Speaker")}</span>
+                      </div>
+                      <div class="ask-citation-snippet">${escapeHtml(c.snippet)}</div>
+                    </div>
+                  `
+                )
+                .join("")}
+            </div>
+          `
+          : "";
+
+        return `
+          <div class="ask-msg">
+            <div class="ask-msg-assistant">
+              <div class="ask-msg-meta">
+                <span>✦ PodLocal Answer</span>
+                <span class="mini-pill pill-bilingual">${escapeHtml(modeLabel)}</span>
+              </div>
+              <div class="ask-answer-body">${renderAnswerHtml(msg.answer)}</div>
+              ${citationsHtml}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    bindSeekButtons(els.askMessages);
+    // Keep the latest user question bubble framed at the top of the drawer viewport
+    const userBubbles = els.askMessages.querySelectorAll(".ask-msg-user");
+    if (userBubbles.length) {
+      const lastUserMsg = userBubbles[userBubbles.length - 1].closest(".ask-msg");
+      if (lastUserMsg) {
+        els.askMessages.scrollTop = Math.max(0, lastUserMsg.offsetTop - 14);
+      }
+    } else {
+      els.askMessages.scrollTop = els.askMessages.scrollHeight;
+    }
+  }
+
+  function refreshAskDrawerForEpisode(episode) {
+    const title = episode?.metadata?.episode?.title || episode?.episode_id || "";
+    els.askDrawerSub.textContent = title || "Grounded answers with clickable [MM:SS] timestamps";
+    els.askModePill.textContent = IS_STATIC ? "Static RAG" : "Cited RAG";
+    renderAskMessages();
+  }
+
+  function openAskDrawer() {
+    state.askOpen = true;
+    els.askDrawer.classList.remove("hidden");
+    els.topbarAskBtn.classList.add("is-active");
+    renderAskMessages();
+    els.askInput.focus();
+  }
+
+  function closeAskDrawer() {
+    state.askOpen = false;
+    els.askDrawer.classList.add("hidden");
+    els.topbarAskBtn.classList.remove("is-active");
+  }
+
+  function toggleAskDrawer() {
+    if (state.askOpen) closeAskDrawer();
+    else openAskDrawer();
+  }
+
+  async function submitAskQuestion(question) {
+    const q = String(question || "").trim();
+    if (!q || !state.activeEpisode || state.askBusy) return;
+    if (!state.askOpen) openAskDrawer();
+
+    const epId = state.activeEpisode.episode_id;
+    const history = state.askHistoryByEpisode.get(epId) || [];
+    history.push({ role: "user", text: q });
+    state.askHistoryByEpisode.set(epId, history);
+    els.askInput.value = "";
+    state.askBusy = true;
+    els.askSendBtn.disabled = true;
+    renderAskMessages();
+
+    try {
+      const res = await apiAskEpisode(state.activeEpisode, q);
+      history.push({
+        role: "assistant",
+        answer: res.answer || "",
+        citations: res.citations || [],
+        mode: res.mode || "grounded",
+        provider: res.provider || null,
+      });
+      els.askModePill.textContent = res.mode === "llm" ? "Local LLM" : "Grounded RAG";
+    } catch (err) {
+      history.push({
+        role: "assistant",
+        answer: `Could not answer right now: ${err.message}`,
+        citations: [],
+        mode: "grounded",
+      });
+    } finally {
+      state.askBusy = false;
+      els.askSendBtn.disabled = false;
+      renderAskMessages();
+    }
+  }
+
+  function setupAskDrawer() {
+    els.topbarAskBtn.addEventListener("click", toggleAskDrawer);
+    els.askCloseBtn.addEventListener("click", closeAskDrawer);
+    els.askClearBtn.addEventListener("click", () => {
+      if (state.activeEpisode) {
+        state.askHistoryByEpisode.set(state.activeEpisode.episode_id, []);
+        renderAskMessages();
+      }
+    });
+    els.askForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitAskQuestion(els.askInput.value);
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // Add Podcast Modal, RSS Feeds & OPML Import, Live Background Pipeline
+  // --------------------------------------------------------------------------
+
+  function switchModalTab(tab) {
+    state.modalTab = tab;
+    els.modalTabs.querySelectorAll(".modal-tab").forEach((btn) => {
+      const active = btn.getAttribute("data-modal-tab") === tab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
     if (IS_STATIC) {
       els.addPodcastForm.classList.add("hidden");
+      els.feedsPanel.classList.add("hidden");
       els.staticDemoInstallBox.classList.remove("hidden");
+      return;
+    }
+    els.staticDemoInstallBox.classList.add("hidden");
+    els.addPodcastForm.classList.toggle("hidden", tab !== "single");
+    els.feedsPanel.classList.toggle("hidden", tab !== "feeds");
+    if (tab === "feeds") {
+      loadSubscribedFeeds();
     } else {
-      els.staticDemoInstallBox.classList.add("hidden");
-      els.addPodcastForm.classList.remove("hidden");
       els.jobUrlInput.focus();
     }
+  }
+
+  async function loadSubscribedFeeds() {
+    if (IS_STATIC) return;
+    try {
+      const resp = await fetch("/api/feeds");
+      if (!resp.ok) return;
+      const data = await resp.json();
+      renderSubscribedFeeds(data.feeds || []);
+    } catch (_) {}
+  }
+
+  function renderSubscribedFeeds(feeds) {
+    els.feedsCount.textContent = String(feeds.length);
+    if (!feeds.length) {
+      els.feedsList.innerHTML = `<div class="feeds-empty">No RSS feeds subscribed yet. Add a feed or import OPML, then run <code>podlocal watch</code>.</div>`;
+      return;
+    }
+    els.feedsList.innerHTML = feeds
+      .map(
+        (f) => `
+          <div class="feed-row">
+            <div class="feed-row-meta">
+              <div class="feed-row-title">${escapeHtml(f.title || f.url)}</div>
+              <div class="feed-row-url">${escapeHtml(f.url)}</div>
+            </div>
+            <button class="feed-remove-btn" type="button" data-remove-feed="${escapeHtml(f.id)}" title="Unsubscribe" aria-label="Remove feed">×</button>
+          </div>
+        `
+      )
+      .join("");
+    els.feedsList.querySelectorAll("[data-remove-feed]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-remove-feed");
+        if (!id) return;
+        const resp = await fetch(`/api/feeds/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (resp.ok) {
+          const data = await resp.json();
+          renderSubscribedFeeds(data.feeds || []);
+          showToast("Removed RSS feed");
+        }
+      });
+    });
+  }
+
+  function openAddModal(tab = "single") {
+    els.addModalBackdrop.classList.remove("hidden");
+    els.modalTabs.classList.toggle("hidden", IS_STATIC);
+    switchModalTab(tab);
   }
 
   function closeAddModal() {
@@ -1324,12 +1819,69 @@
   }
 
   function setupAddPodcastModal() {
-    els.addPodcastBtn.addEventListener("click", openAddModal);
+    els.addPodcastBtn.addEventListener("click", () => openAddModal("single"));
     els.closeModalBtn.addEventListener("click", closeAddModal);
     els.cancelModalBtn.addEventListener("click", closeAddModal);
     els.closeStaticModalBtn.addEventListener("click", closeAddModal);
     els.addModalBackdrop.addEventListener("click", (e) => {
       if (e.target === els.addModalBackdrop) closeAddModal();
+    });
+
+    els.modalTabs.querySelectorAll(".modal-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        switchModalTab(btn.getAttribute("data-modal-tab") || "single");
+      });
+    });
+
+    // Add single RSS feed
+    els.addFeedBtn.addEventListener("click", async () => {
+      const url = els.feedUrlInput.value.trim();
+      if (!url) return;
+      try {
+        const resp = await fetch("/api/feeds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Could not add feed");
+        els.feedUrlInput.value = "";
+        renderSubscribedFeeds(data.feeds || []);
+        showToast("Subscribed to RSS feed");
+      } catch (err) {
+        showToast(`Feed error: ${err.message}`);
+      }
+    });
+
+    // Load OPML file into textarea on selection
+    els.opmlFileInput.addEventListener("change", async () => {
+      const file = els.opmlFileInput.files && els.opmlFileInput.files[0];
+      if (!file) return;
+      els.opmlTextInput.value = await file.text();
+    });
+
+    // Import OPML XML
+    els.importOpmlBtn.addEventListener("click", async () => {
+      const opml = els.opmlTextInput.value.trim();
+      if (!opml) {
+        showToast("Select an .opml file or paste OPML XML first");
+        return;
+      }
+      try {
+        const resp = await fetch("/api/feeds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ opml }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "OPML import failed");
+        els.opmlTextInput.value = "";
+        renderSubscribedFeeds(data.feeds || []);
+        const addedCount = (data.added || []).length;
+        showToast(`Imported ${addedCount} RSS feed${addedCount === 1 ? "" : "s"}`);
+      } catch (err) {
+        showToast(`OPML error: ${err.message}`);
+      }
     });
 
     els.addPodcastForm.addEventListener("submit", async (e) => {
@@ -1410,9 +1962,15 @@
         els.globalSearchInput.select();
         return;
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        toggleAskDrawer();
+        return;
+      }
       if (e.key === "Escape") {
         els.globalSearchResults.classList.add("hidden");
         closeAddModal();
+        if (state.askOpen && !typing) closeAskDrawer();
         return;
       }
       if (typing) return;
@@ -1476,6 +2034,7 @@
 
     setupAudioListeners();
     setupGlobalSearch();
+    setupAskDrawer();
     setupAddPodcastModal();
     setupKeyboardShortcuts();
 
@@ -1485,13 +2044,20 @@
       els.readerContainer.innerHTML = `<div class="empty-state">Failed to connect to PodLocal API: ${escapeHtml(err.message)}</div>`;
     }
 
-    // Optional URL search query preload (e.g. ?q=CoreML)
+    // Optional URL search query preload (e.g. ?q=CoreML) or Ask drawer preload (?ask=1 or ?ask=<question>)
     const params = new URLSearchParams(window.location.search);
     const q = params.get("q");
     if (q) {
       els.globalSearchInput.value = q;
       const data = await apiSearch(q);
       renderGlobalSearchResults(data);
+    }
+    const askParam = params.get("ask");
+    if (askParam) {
+      openAskDrawer();
+      if (askParam !== "1" && askParam !== "true") {
+        await submitAskQuestion(askParam);
+      }
     }
   }
 

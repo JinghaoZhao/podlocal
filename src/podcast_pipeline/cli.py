@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Sequence
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 DEFAULT_EPISODES_DIR = "episodes"
 SUPPORTED_EXPORT_FORMATS = ("obsidian", "notion-md", "srt", "vtt", "html", "notion-api")
@@ -212,6 +212,7 @@ def _cmd_transcribe(args: argparse.Namespace) -> int:
     payload = run_transcription_pipeline(
         args.episode_dir,
         output_dir=args.out_dir,
+        asr_backend=args.asr_backend,
         asr_model=args.asr_model,
         diarization_backend=args.backend,
         num_speakers=args.num_speakers,
@@ -223,7 +224,8 @@ def _cmd_transcribe(args: argparse.Namespace) -> int:
     )
     print(
         f"[transcribe] Completed {payload['turn_count']} turns "
-        f"({payload['total_chars']} chars, RTF={payload['runtime_seconds']['rtf_total']:.3f})"
+        f"({payload['total_chars']} chars, backend={payload['models'].get('asr_backend', 'mlx')}, "
+        f"RTF={payload['runtime_seconds']['rtf_total']:.3f})"
     )
     return 0
 
@@ -311,9 +313,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
     print(f"      -> {ep_dir} ({meta.episode.title})")
 
     # Stage 2: Transcribe
-    print(f"[2/4] Transcribing locally (diarization backend={args.backend})...")
+    print(f"[2/4] Transcribing locally (asr_backend={args.asr_backend}, diarization={args.backend})...")
     run_transcription_pipeline(
         ep_dir,
+        asr_backend=args.asr_backend,
         diarization_backend=args.backend,
         num_speakers=args.num_speakers,
         language=args.language,
@@ -344,6 +347,92 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(json.dumps({"status": "ok", "episode_dir": str(ep_dir), "exports": results}, ensure_ascii=False, indent=2))
     else:
         print(f"[4/4] Done! Episode artifacts saved in {ep_dir}")
+    return 0
+
+
+def _resolve_feeds_file(episodes_dir: str, feeds_file: Optional[str]) -> Path:
+    if feeds_file:
+        return Path(feeds_file)
+    return Path(episodes_dir) / "feeds.json"
+
+
+def _cmd_feed_add(args: argparse.Namespace) -> int:
+    from podcast_pipeline.feeds import FeedError, add_feed
+
+    feeds_path = _resolve_feeds_file(args.episodes_dir, args.feeds_file)
+    try:
+        entry = add_feed(args.url, feeds_file=feeds_path, title=args.title)
+    except FeedError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"status": "ok", "feed": entry}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_feed_import(args: argparse.Namespace) -> int:
+    from podcast_pipeline.feeds import FeedError, import_opml
+
+    feeds_path = _resolve_feeds_file(args.episodes_dir, args.feeds_file)
+    try:
+        result = import_opml(args.opml_file, feeds_file=feeds_path)
+    except FeedError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"status": "ok", **result}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_feed_list(args: argparse.Namespace) -> int:
+    from podcast_pipeline.feeds import list_feeds
+
+    feeds_path = _resolve_feeds_file(args.episodes_dir, args.feeds_file)
+    feeds = list_feeds(feeds_file=feeds_path)
+    if args.as_json:
+        print(json.dumps({"feeds": feeds}, ensure_ascii=False, indent=2))
+        return 0
+    if not feeds:
+        print(f"No subscribed feeds in {feeds_path}. Add one with `podlocal feed add <rss_url>`.")
+        return 0
+    for f in feeds:
+        print(f"- [{f['id']}] {f.get('title') or '(untitled)'} — {f['url']}")
+    return 0
+
+
+def _cmd_feed_remove(args: argparse.Namespace) -> int:
+    from podcast_pipeline.feeds import remove_feed
+
+    feeds_path = _resolve_feeds_file(args.episodes_dir, args.feeds_file)
+    removed = remove_feed(args.feed_id, feeds_file=feeds_path)
+    if not removed:
+        print(f"ERROR: Feed {args.feed_id!r} not found in {feeds_path}.", file=sys.stderr)
+        return 1
+    print(json.dumps({"status": "ok", "removed": args.feed_id}, ensure_ascii=False))
+    return 0
+
+
+def _cmd_watch(args: argparse.Namespace) -> int:
+    from podcast_pipeline.feeds import watch_feeds
+
+    try:
+        formats = parse_export_formats(args.export) if args.export else []
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    feeds_path = _resolve_feeds_file(args.episodes_dir, args.feeds_file)
+    summary = watch_feeds(
+        episodes_dir=args.episodes_dir,
+        feeds_file=feeds_path,
+        once=args.once,
+        interval=args.interval,
+        limit_per_feed=args.limit,
+        llm=args.llm,
+        export_formats=formats,
+        backend=args.backend,
+        asr_backend=args.asr_backend,
+        verbose=True,
+    )
+    print(json.dumps({"status": "ok", **summary}, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -399,6 +488,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated export formats: obsidian,notion-md,srt,vtt,html,notion-api,all (default: obsidian,notion-md,srt,html).",
     )
     p_run.add_argument("--out-dir", default=DEFAULT_EPISODES_DIR, help="Root directory for episode folders (default: episodes).")
+    p_run.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend: auto (MLX on Apple Silicon, faster-whisper elsewhere), mlx, or faster-whisper.")
     p_run.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
     p_run.add_argument("--language", default=None, help="Optional ASR language hint (e.g. Chinese, English).")
     p_run.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
@@ -422,8 +512,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_ing.set_defaults(func=_cmd_ingest)
 
     # transcribe
-    p_tr = sub.add_parser("transcribe", help="Stage 2: Local speaker diarization + MLX Qwen3-ASR transcription.")
+    p_tr = sub.add_parser("transcribe", help="Stage 2: Local speaker diarization + ASR transcription (MLX or faster-whisper).")
     p_tr.add_argument("episode_dir", help="Path to episode directory or audio file.")
+    p_tr.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend: auto, mlx, or faster-whisper (default: auto).")
     p_tr.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
     p_tr.add_argument("--asr-model", default="mlx-community/Qwen3-ASR-1.7B-8bit", help="MLX Qwen3-ASR model ID.")
     p_tr.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
@@ -461,6 +552,48 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--notion-token", default=None, help="Optional Notion integration token (defaults to NOTION_TOKEN env var).")
     p_exp.add_argument("--notion-database-id", default=None, help="Optional Notion database ID (defaults to NOTION_DATABASE_ID env var).")
     p_exp.set_defaults(func=_cmd_export)
+
+    # feed
+    p_feed = sub.add_parser("feed", help="Manage subscribed RSS podcast feeds and OPML imports.")
+    feed_sub = p_feed.add_subparsers(dest="feed_command", required=True)
+
+    p_fa = feed_sub.add_parser("add", help="Subscribe to an RSS/Atom podcast feed URL.")
+    p_fa.add_argument("url", help="RSS or Atom podcast feed URL.")
+    p_fa.add_argument("--title", default=None, help="Optional display title override.")
+    p_fa.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
+    p_fa.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
+    p_fa.set_defaults(func=_cmd_feed_add)
+
+    p_fi = feed_sub.add_parser("import", help="Import podcast subscriptions from an OPML file.")
+    p_fi.add_argument("opml_file", help="Path to .opml subscription export file.")
+    p_fi.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
+    p_fi.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
+    p_fi.set_defaults(func=_cmd_feed_import)
+
+    p_fl = feed_sub.add_parser("list", help="List subscribed podcast feeds.")
+    p_fl.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
+    p_fl.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
+    p_fl.add_argument("--json", action="store_true", dest="as_json", help="Print feeds list as JSON.")
+    p_fl.set_defaults(func=_cmd_feed_list)
+
+    p_fr = feed_sub.add_parser("remove", help="Remove a subscribed podcast feed by ID or URL.")
+    p_fr.add_argument("feed_id", help="Feed ID (from `podlocal feed list`) or exact URL.")
+    p_fr.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
+    p_fr.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
+    p_fr.set_defaults(func=_cmd_feed_remove)
+
+    # watch
+    p_watch = sub.add_parser("watch", help="Check subscribed RSS feeds and auto-process new episodes.")
+    p_watch.add_argument("--once", action="store_true", help="Run a single check cycle and exit (cron-friendly).")
+    p_watch.add_argument("--interval", type=int, default=3600, help="Polling interval in seconds when daemonized (default: 3600).")
+    p_watch.add_argument("--limit", type=int, default=1, help="Max new episodes to pull per feed per check (default: 1).")
+    p_watch.add_argument("--llm", default="auto", help="LLM provider for synthesis (default: auto, or none).")
+    p_watch.add_argument("--export", default="obsidian,srt,html", help="Comma-separated export formats (default: obsidian,srt,html).")
+    p_watch.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
+    p_watch.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
+    p_watch.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend (default: auto).")
+    p_watch.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
+    p_watch.set_defaults(func=_cmd_watch)
 
     # ui
     p_ui = sub.add_parser("ui", help="Launch the local PodLocal Interactive Web Reader.")

@@ -300,6 +300,131 @@ class WebServerTestCase(unittest.TestCase):
         index_html = (out_dir / "index.html").read_text(encoding="utf-8")
         self.assertIn("PODLOCAL_STATIC_MODE = true", index_html)
         self.assertIn('href="./styles.css"', index_html)
+        self.assertIn("ask-drawer", index_html)
+        app_js = (out_dir / "app.js").read_text(encoding="utf-8")
+        self.assertIn("askEpisodeStatic", app_js)
+
+    def test_ask_episode_endpoint_and_validation(self) -> None:
+        # Valid English grounded question
+        body = json.dumps(
+            {"question": "Why Senko instead of HuggingFace Pyannote?", "llm": "none"}
+        ).encode("utf-8")
+        st, _, raw = self._request(
+            "POST",
+            f"/api/episodes/{DEMO_EPISODE_ID}/ask",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(body))},
+            body=body,
+        )
+        self.assertEqual(st, 200)
+        res = json.loads(raw)
+        self.assertEqual(res["mode"], "grounded")
+        self.assertTrue(res["answer"])
+        self.assertGreater(len(res["citations"]), 0)
+        first_cite = res["citations"][0]
+        self.assertIn("time", first_cite)
+        self.assertIn("start", first_cite)
+        self.assertIn("snippet", first_cite)
+
+        # Valid Chinese grounded question
+        zh_body = json.dumps(
+            {"question": "CoreML Senko 如何免去 HuggingFace Token？", "llm": "none"}
+        ).encode("utf-8")
+        st, _, raw = self._request(
+            "POST",
+            f"/api/episodes/{DEMO_EPISODE_ID}/ask",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(zh_body))},
+            body=zh_body,
+        )
+        self.assertEqual(st, 200)
+        zh_res = json.loads(raw)
+        self.assertGreater(len(zh_res["citations"]), 0)
+
+        # Empty question -> 400
+        empty_body = json.dumps({"question": "   "}).encode("utf-8")
+        st, _, _ = self._request(
+            "POST",
+            f"/api/episodes/{DEMO_EPISODE_ID}/ask",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(empty_body))},
+            body=empty_body,
+        )
+        self.assertEqual(st, 400)
+
+        # Missing episode -> 404
+        st, _, _ = self._request(
+            "POST",
+            "/api/episodes/nonexistent_ep_123/ask",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(body))},
+            body=body,
+        )
+        self.assertEqual(st, 404)
+
+        # Path traversal -> 400
+        st, _, _ = self._request(
+            "POST",
+            "/api/episodes/..%2Fpyproject.toml/ask",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(body))},
+            body=body,
+        )
+        self.assertEqual(st, 400)
+
+    def test_feeds_and_opml_endpoints(self) -> None:
+        # Initially empty
+        st, _, raw = self._request("GET", "/api/feeds")
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(raw)["total"], 0)
+
+        # Add single RSS feed
+        add_body = json.dumps({"url": "https://example.com/show1.xml", "title": "Show One"}).encode("utf-8")
+        st, _, raw = self._request(
+            "POST",
+            "/api/feeds",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(add_body))},
+            body=add_body,
+        )
+        self.assertEqual(st, 201)
+        added_resp = json.loads(raw)
+        feed_id = added_resp["feed"]["id"]
+        self.assertEqual(len(added_resp["feeds"]), 1)
+
+        # Import OPML with 1 duplicate + 1 new feed
+        opml_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<opml version="2.0"><body>'
+            '<outline text="Show One" xmlUrl="https://example.com/show1.xml" />'
+            '<outline text="Show Two" xmlUrl="https://example.com/show2.xml" />'
+            "</body></opml>"
+        )
+        opml_body = json.dumps({"opml": opml_xml}).encode("utf-8")
+        st, _, raw = self._request(
+            "POST",
+            "/api/feeds",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(opml_body))},
+            body=opml_body,
+        )
+        self.assertEqual(st, 201)
+        opml_resp = json.loads(raw)
+        self.assertEqual(len(opml_resp["added"]), 1)
+        self.assertGreaterEqual(opml_resp["skipped"], 1)
+        self.assertEqual(len(opml_resp["feeds"]), 2)
+
+        # Reject bad scheme / invalid OPML
+        bad_feed = json.dumps({"url": "javascript:alert(1)"}).encode("utf-8")
+        st, _, _ = self._request(
+            "POST",
+            "/api/feeds",
+            headers={"Content-Type": "application/json", "Content-Length": str(len(bad_feed))},
+            body=bad_feed,
+        )
+        self.assertEqual(st, 400)
+
+        # Delete feed
+        st, _, raw = self._request("DELETE", f"/api/feeds/{feed_id}")
+        self.assertEqual(st, 200)
+        self.assertEqual(len(json.loads(raw)["feeds"]), 1)
+
+        # Deleting missing feed -> 404
+        st, _, _ = self._request("DELETE", "/api/feeds/does_not_exist_99")
+        self.assertEqual(st, 404)
 
 
 if __name__ == "__main__":

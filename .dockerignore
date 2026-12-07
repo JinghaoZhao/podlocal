@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+episodes
+docs/demo
+assets
+tests
+.pytest_cache

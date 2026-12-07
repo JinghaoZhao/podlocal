@@ -1,8 +1,9 @@
-"""Diarize-first turn-aware local ASR pipeline using Qwen3-ASR via MLX."""
+"""Diarize-first turn-aware local ASR pipeline (MLX Qwen3-ASR on Apple Silicon, faster-whisper cross-platform)."""
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import time
@@ -10,7 +11,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-import mlx.core as mx
 import numpy as np
 
 from .audio import format_timestamp, load_wav_mono_float32, normalize_to_wav, probe_audio
@@ -23,6 +23,165 @@ from .diarize import (
 )
 
 DEFAULT_ASR_MODEL = "mlx-community/Qwen3-ASR-1.7B-8bit"
+DEFAULT_WHISPER_MODEL = "small"
+DEFAULT_ASR_BACKEND = "auto"
+
+_WHISPER_LANGUAGE_CODES: Dict[str, str] = {
+    "chinese": "zh",
+    "mandarin": "zh",
+    "zh": "zh",
+    "zh-cn": "zh",
+    "zh-tw": "zh",
+    "english": "en",
+    "en": "en",
+    "en-us": "en",
+    "en-gb": "en",
+    "japanese": "ja",
+    "ja": "ja",
+    "korean": "ko",
+    "ko": "ko",
+    "french": "fr",
+    "fr": "fr",
+    "german": "de",
+    "de": "de",
+    "spanish": "es",
+    "es": "es",
+}
+
+
+def resolve_asr_backend(asr_backend: str = DEFAULT_ASR_BACKEND) -> str:
+    """Resolve `auto|mlx|faster-whisper` into the concrete ASR backend name."""
+    choice = (asr_backend or DEFAULT_ASR_BACKEND).strip().lower()
+    if choice not in ("auto", "mlx", "faster-whisper"):
+        raise ValueError(
+            f"Unsupported --asr-backend {asr_backend!r}. Choose from: auto, mlx, faster-whisper."
+        )
+    if choice == "mlx":
+        return "mlx"
+    if choice == "faster-whisper":
+        return "faster-whisper"
+
+    if importlib.util.find_spec("mlx") is not None and importlib.util.find_spec("mlx_audio") is not None:
+        return "mlx"
+    if importlib.util.find_spec("faster_whisper") is not None:
+        return "faster-whisper"
+    raise RuntimeError(
+        "No local ASR backend is installed.\n"
+        "  - On Apple Silicon macOS: install `mlx-audio` (`uv sync` or `pip install -e .`)\n"
+        "  - On Linux / Windows / Intel Mac / Docker: install `faster-whisper` (`pip install 'podlocal[whisper]'`)"
+    )
+
+
+def _clear_mlx_cache() -> None:
+    try:
+        import mlx.core as mx
+
+        mx.clear_cache()
+    except ImportError:
+        pass
+
+
+def _normalize_whisper_language(language: Optional[str]) -> Optional[str]:
+    if not language:
+        return None
+    key = language.strip().lower()
+    if key in _WHISPER_LANGUAGE_CODES:
+        return _WHISPER_LANGUAGE_CODES[key]
+    if len(key) == 2 and key.isalpha():
+        return key
+    return None
+
+
+def _assign_speaker_by_overlap(
+    start: float,
+    end: float,
+    diar_turns: Sequence[DiarizationTurn],
+    speaker_map: Optional[Dict[str, str]] = None,
+) -> str:
+    if not diar_turns:
+        return (speaker_map or {}).get("Speaker 1", "Speaker 1")
+    overlaps: Dict[str, float] = {}
+    for dt in diar_turns:
+        ov = min(end, dt.end) - max(start, dt.start)
+        if ov > 0:
+            overlaps[dt.speaker] = overlaps.get(dt.speaker, 0.0) + ov
+    if overlaps:
+        raw_spk = max(overlaps.items(), key=lambda kv: kv[1])[0]
+    else:
+        mid = 0.5 * (start + end)
+        nearest = min(diar_turns, key=lambda dt: abs(0.5 * (dt.start + dt.end) - mid))
+        raw_spk = nearest.speaker
+    return (speaker_map or {}).get(raw_spk, raw_spk)
+
+
+def _transcribe_with_faster_whisper(
+    wav_path: Path,
+    *,
+    model_name: str,
+    language: Optional[str],
+    diar_turns: Sequence[DiarizationTurn],
+    speaker_map: Optional[Dict[str, str]] = None,
+    verbose: bool = True,
+) -> Tuple[List["TranscriptTurn"], str]:
+    """Run cross-platform CPU/CUDA transcription using `faster-whisper`."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise RuntimeError(
+            "faster-whisper is not installed. Install with: `pip install 'podlocal[whisper]'`"
+        ) from exc
+
+    device = "cpu"
+    compute_type = "int8"
+    try:
+        import ctranslate2
+
+        if ctranslate2.get_cuda_device_count() > 0:
+            device = "cuda"
+            compute_type = "float16"
+    except Exception:
+        pass
+
+    eff_model = model_name
+    if not eff_model or eff_model == DEFAULT_ASR_MODEL or eff_model.startswith("mlx-community/"):
+        eff_model = DEFAULT_WHISPER_MODEL
+
+    if verbose:
+        print(
+            f"[asr] Loading faster-whisper model={eff_model!r} "
+            f"(device={device}, compute_type={compute_type}) ..."
+        )
+
+    model = WhisperModel(eff_model, device=device, compute_type=compute_type)
+    lang_code = _normalize_whisper_language(language)
+    segments, info = model.transcribe(
+        str(wav_path),
+        language=lang_code,
+        vad_filter=True,
+    )
+    detected_lang = getattr(info, "language", None) or lang_code or "unknown"
+
+    turns: List[TranscriptTurn] = []
+    for seg in segments:
+        txt = _clean_text(getattr(seg, "text", "") or "")
+        if not _is_meaningful_text(txt):
+            continue
+        seg_start = round(float(getattr(seg, "start", 0.0)), 3)
+        seg_end = round(float(getattr(seg, "end", seg_start)), 3)
+        spk = _assign_speaker_by_overlap(seg_start, seg_end, diar_turns, speaker_map=speaker_map)
+        turns.append(
+            TranscriptTurn(
+                index=len(turns) + 1,
+                start=seg_start,
+                end=seg_end,
+                time=format_timestamp(seg_start),
+                speaker=spk,
+                text=txt,
+                language=str(detected_lang),
+            )
+        )
+
+    return turns, f"faster-whisper/{eff_model}"
 
 
 @dataclass
@@ -345,7 +504,7 @@ def _transcribe_plans_batched(
                 texts[idx] = _clean_text(txt)
                 langs[idx] = seg_lang or "unknown"
 
-            mx.clear_cache()
+            _clear_mlx_cache()
             done_count += len(batch_idxs)
             if verbose and (done_count % (batch_size * 4) == 0 or done_count == n):
                 elapsed = time.perf_counter() - t_start
@@ -373,7 +532,7 @@ def _transcribe_plans_batched(
                 langs[idx] = str(out.language[0] or language or "unknown")
             elif isinstance(out.language, str) and out.language:
                 langs[idx] = out.language
-            mx.clear_cache()
+            _clear_mlx_cache()
             done_count += 1
             if verbose and (done_count % 20 == 0 or done_count == n):
                 elapsed = time.perf_counter() - t_start
@@ -429,6 +588,7 @@ def run_transcription_pipeline(
     input_path: Path | str,
     *,
     output_dir: Optional[Path | str] = None,
+    asr_backend: str = DEFAULT_ASR_BACKEND,
     asr_model: str = DEFAULT_ASR_MODEL,
     diarization_backend: str = DEFAULT_DIARIZATION_BACKEND,
     diarization_model: Optional[str] = None,
@@ -442,7 +602,7 @@ def run_transcription_pipeline(
     force_diarize: bool = False,
     verbose: bool = True,
 ) -> Dict[str, Any]:
-    """Run full local audio prep -> diarization -> turn-aware Qwen3-ASR pipeline."""
+    """Run full local audio prep -> diarization -> ASR pipeline (MLX or faster-whisper)."""
     t_total_0 = time.perf_counter()
 
     target = Path(input_path).expanduser().resolve()
@@ -488,96 +648,119 @@ def run_transcription_pipeline(
             f"{audio_info.sample_rate}Hz mono) in {t_norm:.1f}s"
         )
 
-    # Stage 2: Speaker Diarization (Senko CoreML CAM++ default, Sortformer auto-fallback)
+    resolved_asr_backend = resolve_asr_backend(asr_backend)
+
+    # Stage 2: Speaker Diarization (Senko CoreML CAM++ default, Sortformer auto-fallback;
+    # gracefully skipped on non-Apple Silicon hosts when using faster-whisper)
     diar_cache = out_dir / "diarization.json"
     t_diar_0 = time.perf_counter()
-    diar_result: DiarizationResult = diarize_audio(
-        wav_path,
-        backend=diarization_backend,
-        model_id=diarization_model,
-        num_speakers=eff_num_speakers,
-        cache_path=diar_cache,
-        force=force_diarize,
-        verbose=verbose,
-    )
-    # Guard against Senko collapsing same-gender interview voices into a single mega-cluster
-    # (leaving e.g. >96% under Speaker 1 and <4% on BGM/outro). Auto-fallback to neural Sortformer.
-    top_share = max((s.share_pct for s in diar_result.speaker_stats), default=100.0)
-    if (
-        diarization_backend == "senko"
-        and audio_info.duration_seconds >= 600.0
-        and (eff_num_speakers is None or eff_num_speakers >= 2)
-        and (len(diar_result.turns) < 10 or top_share >= 96.0)
-    ):
-        if verbose:
-            print(
-                f"[diarize] Senko output looks collapsed ({len(diar_result.turns)} turns, "
-                f"top_share={top_share:.1f}%); falling back to MLX Sortformer v2.1 ..."
-            )
-        sf_result = diarize_audio(
+    diar_result: Optional[DiarizationResult] = None
+    diar_model_used = "none"
+    try:
+        diar_result = diarize_audio(
             wav_path,
-            backend="sortformer",
-            model_id=None,
+            backend=diarization_backend,
+            model_id=diarization_model,
             num_speakers=eff_num_speakers,
             cache_path=diar_cache,
-            force=True,
+            force=force_diarize,
             verbose=verbose,
         )
-        sf_top = max((s.share_pct for s in sf_result.speaker_stats), default=100.0)
-        if len(sf_result.turns) > len(diar_result.turns) and sf_top < top_share:
-            diar_result = sf_result
+        # Guard against Senko collapsing same-gender interview voices into a single mega-cluster
+        # (leaving e.g. >96% under Speaker 1 and <4% on BGM/outro). Auto-fallback to neural Sortformer.
+        top_share = max((s.share_pct for s in diar_result.speaker_stats), default=100.0)
+        if (
+            diarization_backend == "senko"
+            and audio_info.duration_seconds >= 600.0
+            and (eff_num_speakers is None or eff_num_speakers >= 2)
+            and (len(diar_result.turns) < 10 or top_share >= 96.0)
+        ):
+            if verbose:
+                print(
+                    f"[diarize] Senko output looks collapsed ({len(diar_result.turns)} turns, "
+                    f"top_share={top_share:.1f}%); falling back to MLX Sortformer v2.1 ..."
+                )
+            sf_result = diarize_audio(
+                wav_path,
+                backend="sortformer",
+                model_id=None,
+                num_speakers=eff_num_speakers,
+                cache_path=diar_cache,
+                force=True,
+                verbose=verbose,
+            )
+            sf_top = max((s.share_pct for s in sf_result.speaker_stats), default=100.0)
+            if len(sf_result.turns) > len(diar_result.turns) and sf_top < top_share:
+                diar_result = sf_result
+        diar_model_used = diar_result.model_id
+    except Exception as exc:
+        if resolved_asr_backend != "faster-whisper":
+            raise
+        if verbose:
+            print(f"[diarize] Skipping local Apple Silicon diarization ({exc}); continuing with faster-whisper.")
+        diar_result = None
     t_diar = time.perf_counter() - t_diar_0
 
-    # Stage 3: Prepare speaker-aware audio slices + run Qwen3-ASR
-    waveform, sr = load_wav_mono_float32(wav_path, expected_sr=16000)
-    plans = _build_asr_plan(
-        diar_result.turns,
-        waveform,
-        sr,
-        audio_info.duration_seconds,
-        max_chunk_duration=max_chunk_duration,
-    )
-    if verbose:
-        print(
-            f"[asr] Prepared {len(plans)} speaker-aware segments "
-            f"(from {len(diar_result.turns)} diarized turns; language={eff_language}, "
-            f"hotwords={len(eff_hotwords or [])}, batch_size={batch_size})"
-        )
-        print(f"[asr] Loading {asr_model} ...")
-
+    # Stage 3: Run selected ASR backend
     t_asr_0 = time.perf_counter()
-    from mlx_audio.stt import load as load_stt
-
-    stt_model = load_stt(asr_model)
-    seg_texts, seg_langs = _transcribe_plans_batched(
-        stt_model,
-        plans,
-        waveform,
-        sr,
-        language=eff_language,
-        hotwords=eff_hotwords,
-        batch_size=batch_size,
-        verbose=verbose,
-    )
-    t_asr = time.perf_counter() - t_asr_0
-
-    # Assemble clean transcript turns
-    raw_turns: List[TranscriptTurn] = []
-    for p, txt, lang in zip(plans, seg_texts, seg_langs):
-        if not _is_meaningful_text(txt):
-            continue
-        spk_label = (speaker_map or {}).get(p.speaker, p.speaker)
-        raw_turns.append(
-            TranscriptTurn(
-                index=len(raw_turns) + 1,
-                start=round(p.start, 3),
-                end=round(p.end, 3),
-                time=format_timestamp(p.start),
-                speaker=spk_label,
-                text=txt,
-                language=lang,
-            )
+    if resolved_asr_backend == "faster-whisper":
+        raw_turns, asr_model_used = _transcribe_with_faster_whisper(
+            wav_path,
+            model_name=asr_model,
+            language=eff_language,
+            diar_turns=diar_result.turns if diar_result else [],
+            speaker_map=speaker_map,
+            verbose=verbose,
         )
+    else:
+        assert diar_result is not None
+        waveform, sr = load_wav_mono_float32(wav_path, expected_sr=16000)
+        plans = _build_asr_plan(
+            diar_result.turns,
+            waveform,
+            sr,
+            audio_info.duration_seconds,
+            max_chunk_duration=max_chunk_duration,
+        )
+        if verbose:
+            print(
+                f"[asr] Prepared {len(plans)} speaker-aware segments "
+                f"(from {len(diar_result.turns)} diarized turns; language={eff_language}, "
+                f"hotwords={len(eff_hotwords or [])}, batch_size={batch_size})"
+            )
+            print(f"[asr] Loading {asr_model} ...")
+
+        from mlx_audio.stt import load as load_stt
+
+        stt_model = load_stt(asr_model)
+        seg_texts, seg_langs = _transcribe_plans_batched(
+            stt_model,
+            plans,
+            waveform,
+            sr,
+            language=eff_language,
+            hotwords=eff_hotwords,
+            batch_size=batch_size,
+            verbose=verbose,
+        )
+        raw_turns = []
+        for p, txt, lang in zip(plans, seg_texts, seg_langs):
+            if not _is_meaningful_text(txt):
+                continue
+            spk_label = (speaker_map or {}).get(p.speaker, p.speaker)
+            raw_turns.append(
+                TranscriptTurn(
+                    index=len(raw_turns) + 1,
+                    start=round(p.start, 3),
+                    end=round(p.end, 3),
+                    time=format_timestamp(p.start),
+                    speaker=spk_label,
+                    text=txt,
+                    language=lang,
+                )
+            )
+        asr_model_used = asr_model
+    t_asr = time.perf_counter() - t_asr_0
 
     final_turns = _merge_consecutive_same_speaker_turns(raw_turns)
 
@@ -609,8 +792,9 @@ def run_transcription_pipeline(
         "language_hint": eff_language,
         "hotwords_used": eff_hotwords or [],
         "models": {
-            "diarization": diar_result.model_id,
-            "asr": asr_model,
+            "diarization": diar_model_used,
+            "asr": asr_model_used,
+            "asr_backend": resolved_asr_backend,
         },
         "runtime_seconds": {
             "audio_normalize": round(t_norm, 2),
@@ -650,6 +834,12 @@ def main() -> None:
     )
     parser.add_argument("input", help="Path to audio file or episode directory")
     parser.add_argument("-o", "--output-dir", default=None, help="Output directory")
+    parser.add_argument(
+        "--asr-backend",
+        choices=["auto", "mlx", "faster-whisper"],
+        default=DEFAULT_ASR_BACKEND,
+        help="ASR backend: auto (MLX on Apple Silicon, faster-whisper elsewhere), mlx, or faster-whisper",
+    )
     parser.add_argument("--asr-model", default=DEFAULT_ASR_MODEL)
     parser.add_argument(
         "--diarization-backend",
@@ -678,6 +868,7 @@ def main() -> None:
     run_transcription_pipeline(
         args.input,
         output_dir=args.output_dir,
+        asr_backend=args.asr_backend,
         asr_model=args.asr_model,
         diarization_backend=args.diarization_backend,
         diarization_model=args.diarization_model,

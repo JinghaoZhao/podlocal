@@ -1,0 +1,36 @@
+services:
+  podlocal:
+    build: .
+    container_name: podlocal
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./episodes:/data/episodes
+    environment:
+      # Points to optional Ollama sidecar (`docker compose --profile ollama up -d`)
+      # Override to http://host.docker.internal:11434 to use host Ollama instead.
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434}
+      # Optional cloud / OpenAI-compatible LLM & Notion REST API credentials:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - NOTION_TOKEN=${NOTION_TOKEN:-}
+      - NOTION_DATABASE_ID=${NOTION_DATABASE_ID:-}
+    restart: unless-stopped
+
+  # Optional 100% local LLM sidecar for standalone synthesis & Ask-Episode Q&A:
+  #   docker compose --profile ollama up -d
+  #   docker compose exec ollama ollama pull qwen3:8b
+  ollama:
+    image: ollama/ollama:latest
+    container_name: podlocal-ollama
+    profiles:
+      - ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama_models:

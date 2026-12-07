@@ -1136,3 +1136,342 @@ def synthesize_episode(
     if verbose:
         print(f"[synthesize] Saved {dest}")
     return notes
+
+
+# ---------------------------------------------------------------------------
+# Interactive "Ask This Episode" Grounded Retrieval & Q&A (RAG)
+# ---------------------------------------------------------------------------
+
+_EN_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9_.-]{1,}")
+_EN_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "that", "this", "with", "from", "what", "why",
+        "how", "are", "was", "were", "does", "did", "about", "into", "their",
+        "they", "them", "have", "has", "had", "not", "but", "can", "could",
+        "would", "should", "will", "just", "than", "then", "also", "very",
+        "more", "most", "some", "any", "all", "one", "two", "its", "our",
+        "you", "your", "episode", "podcast", "key", "main",
+    }
+)
+
+
+def _tokenize_bilingual(text: str) -> List[str]:
+    """Tokenize English words and CJK characters/bigrams for bilingual retrieval."""
+    raw = str(text or "").lower()
+    if not raw.strip():
+        return []
+    tokens: List[str] = [
+        tok for tok in _EN_TOKEN_RE.findall(raw) if tok not in _EN_STOPWORDS
+    ]
+    cjk_runs = re.findall(r"[\u4e00-\u9fff]+", raw)
+    for run in cjk_runs:
+        for ch in run:
+            tokens.append(ch)
+        for idx in range(len(run) - 1):
+            tokens.append(run[idx : idx + 2])
+    return tokens
+
+
+def retrieve_episode_context(
+    notes: Dict[str, Any],
+    query: str,
+    *,
+    top_k: int = 6,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Rank episode turns, highlights, Q&As, and takeaways relevant to `query`.
+
+    Pure stdlib BM25-inspired bilingual scorer (supports English & Chinese queries).
+    Returns up to `top_k` context chunks with `kind`, `time`, `start`, `speaker`,
+    `snippet`, `translation`, and `score`.
+    """
+    norm = normalize_notes_for_ui(notes, fallback_transcript=fallback_transcript)
+    q_tokens = _tokenize_bilingual(query)
+    q_set = set(q_tokens)
+
+    docs: List[Dict[str, Any]] = []
+
+    # 1. Transcript turns (primary timestamped evidence)
+    for ch in norm.get("chapters") or []:
+        ch_title = str(ch.get("title") or "")
+        for turn in ch.get("turns") or []:
+            text = str(turn.get("text") or "").strip()
+            if not text:
+                continue
+            tr = str(turn.get("translation") or "").strip() or None
+            docs.append(
+                {
+                    "kind": "turn",
+                    "time": str(turn.get("time") or "00:00:00"),
+                    "start": float(turn.get("start") or 0.0),
+                    "speaker": str(turn.get("speaker") or "Speaker"),
+                    "snippet": text,
+                    "translation": tr,
+                    "searchable": f"{ch_title} {turn.get('speaker', '')} {text} {tr or ''}",
+                    "boost": 1.0,
+                }
+            )
+
+    # 2. Highlights (timestamped verbatim quotes)
+    for hl in norm.get("highlights") or []:
+        text = str(hl.get("text") or "").strip()
+        if not text:
+            continue
+        tr = str(hl.get("translation") or "").strip() or None
+        docs.append(
+            {
+                "kind": "highlight",
+                "time": str(hl.get("time") or "00:00:00"),
+                "start": float(hl.get("start") or 0.0),
+                "speaker": str(hl.get("speaker") or "Highlight"),
+                "snippet": text,
+                "translation": tr,
+                "searchable": f"{text} {tr or ''}",
+                "boost": 1.35,
+            }
+        )
+
+    # 3. Q&As (high-signal synthesized answers)
+    for qa in norm.get("qas") or []:
+        q_txt = str(qa.get("question") or "").strip()
+        a_txt = str(qa.get("answer") or "").strip()
+        if not (q_txt or a_txt):
+            continue
+        q_zh = str(qa.get("question_zh") or "").strip()
+        a_zh = str(qa.get("answer_zh") or "").strip()
+        combined = f"{q_txt} — {a_txt}" if q_txt else a_txt
+        combined_zh = (f"{q_zh} — {a_zh}" if q_zh else a_zh) or None
+        docs.append(
+            {
+                "kind": "qa",
+                "time": "00:00:00",
+                "start": 0.0,
+                "speaker": "Q&A",
+                "snippet": combined,
+                "translation": combined_zh,
+                "searchable": f"{q_txt} {a_txt} {q_zh} {a_zh}",
+                "boost": 1.45,
+            }
+        )
+
+    # 4. Takeaways
+    for tw in norm.get("takeaways") or []:
+        text = str(tw.get("text") or "").strip()
+        if not text:
+            continue
+        tr = str(tw.get("translation") or "").strip() or None
+        docs.append(
+            {
+                "kind": "takeaway",
+                "time": "00:00:00",
+                "start": 0.0,
+                "speaker": "Takeaway",
+                "snippet": text,
+                "translation": tr,
+                "searchable": f"{text} {tr or ''}",
+                "boost": 1.15,
+            }
+        )
+
+    if not docs:
+        return []
+
+    # Compute document frequencies for IDF weighting
+    tokenized_docs = [_tokenize_bilingual(d["searchable"]) for d in docs]
+    n_docs = len(docs)
+    df: Dict[str, int] = {}
+    for toks in tokenized_docs:
+        for tok in set(toks):
+            df[tok] = df.get(tok, 0) + 1
+
+    import math
+
+    avgdl = sum(len(toks) for toks in tokenized_docs) / max(1, n_docs)
+    k1 = 1.5
+    b = 0.75
+    raw_q_low = (query or "").strip().lower()
+
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for doc, toks in zip(docs, tokenized_docs):
+        if not q_set:
+            score = doc["boost"]
+        else:
+            tf_map: Dict[str, int] = {}
+            for tok in toks:
+                if tok in q_set:
+                    tf_map[tok] = tf_map.get(tok, 0) + 1
+            dl = max(1, len(toks))
+            score = 0.0
+            for tok, tf in tf_map.items():
+                idf = math.log(1.0 + (n_docs - df.get(tok, 0) + 0.5) / (df.get(tok, 0) + 0.5))
+                denom = tf + k1 * (1.0 - b + b * dl / max(1.0, avgdl))
+                score += idf * (tf * (k1 + 1.0)) / max(1e-6, denom)
+            # Phrase match bonus
+            if raw_q_low and len(raw_q_low) >= 4 and raw_q_low in doc["searchable"].lower():
+                score += 4.0
+            score *= doc["boost"]
+
+        if score > 0:
+            scored.append((score, doc))
+
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+
+    # If no lexical overlap (e.g. broad question like "summarize the core takeaways"),
+    # fall back to top highlights + earliest turns so the user still gets grounded citations.
+    if not scored:
+        fallback_items = [d for d in docs if d["kind"] in ("highlight", "takeaway", "turn")][:top_k]
+        scored = [(0.1, d) for d in fallback_items]
+
+    results: List[Dict[str, Any]] = []
+    seen_snippets: set[str] = set()
+    for score, doc in scored:
+        sig = f"{doc['time']}::{doc['snippet'][:80]}"
+        if sig in seen_snippets:
+            continue
+        seen_snippets.add(sig)
+        results.append(
+            {
+                "kind": doc["kind"],
+                "time": doc["time"],
+                "start": doc["start"],
+                "speaker": doc["speaker"],
+                "snippet": doc["snippet"],
+                "translation": doc["translation"],
+                "score": round(float(score), 4),
+            }
+        )
+        if len(results) >= max(1, int(top_k)):
+            break
+    return results
+
+
+def _build_grounded_answer(
+    question: str,
+    contexts: Sequence[Dict[str, Any]],
+    notes: Dict[str, Any],
+) -> str:
+    """Assemble a clean, concise extractive answer with `[HH:MM:SS]` citations."""
+    q_is_zh = len(_CJK_RE.findall(question or "")) >= 2
+    if not contexts:
+        summary_text = str((notes.get("summary") or {}).get("text") or "").strip()
+        if summary_text:
+            return summary_text
+        return "No matching transcript segments were found for this question."
+
+    lines: List[str] = []
+    if q_is_zh:
+        lines.append("根据本期节目内容与逐字稿定位，最相关的要点如下：")
+    else:
+        lines.append("Based on this episode's notes and transcript, here are the most relevant points:")
+
+    for item in contexts[:4]:
+        ts = item["time"]
+        spk = item["speaker"]
+        body = (
+            item["translation"]
+            if (q_is_zh and item.get("translation"))
+            else item["snippet"]
+        )
+        clipped = body if len(body) <= 260 else (body[:257].rstrip() + "...")
+        if item["kind"] in ("turn", "highlight"):
+            lines.append(f"- [{ts}] **{spk}**: {clipped}")
+        else:
+            lines.append(f"- **{spk}**: {clipped}")
+    return "\n".join(lines)
+
+
+def ask_episode(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    question: str,
+    llm: str = "auto",
+    *,
+    top_k: int = 6,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+    llm_caller: Optional[Callable[..., str]] = None,
+    ollama_probe: Optional[Callable[[Optional[str]], List[str]]] = None,
+) -> Dict[str, Any]:
+    """Answer a question about a single episode with clickable `[HH:MM:SS]` citations.
+
+    Attempts LLM synthesis if a provider is configured and `llm != "none"`; cleanly
+    falls back to grounded extractive retrieval (`mode="grounded"`) when running
+    100% offline without an LLM.
+    """
+    q = str(question or "").strip()
+    if not q:
+        raise ValueError("Question must be a non-empty string.")
+
+    norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
+    contexts = retrieve_episode_context(norm, q, top_k=top_k)
+
+    # Prefer timestamped turns/highlights for clickable audio citations
+    timestamped = [c for c in contexts if c["kind"] in ("turn", "highlight")]
+    if not timestamped:
+        # Grab top timestamped turns from the episode as fallback citations
+        for ch in norm.get("chapters") or []:
+            for t in (ch.get("turns") or [])[:2]:
+                timestamped.append(
+                    {
+                        "time": t["time"],
+                        "start": t["start"],
+                        "speaker": t["speaker"],
+                        "snippet": t["text"],
+                    }
+                )
+            if len(timestamped) >= 3:
+                break
+
+    citations = [
+        {
+            "time": str(c["time"]),
+            "start": round(float(c["start"]), 3),
+            "speaker": str(c["speaker"]),
+            "snippet": str(c["snippet"])[:220],
+        }
+        for c in timestamped[:5]
+    ]
+
+    if (llm or "").strip().lower() != "none":
+        try:
+            config = resolve_llm_config(llm, ollama_probe=ollama_probe)
+            caller = llm_caller or call_llm
+            ep_title = str(
+                (metadata.get("episode") or {}).get("title")
+                or metadata.get("title")
+                or norm.get("episode_id")
+                or "Podcast Episode"
+            )
+            ctx_lines = [
+                f"[{c['time']}] ({c['kind']} / {c['speaker']}): {c['snippet']}"
+                + (f"\n  ZH: {c['translation']}" if c.get("translation") else "")
+                for c in contexts
+            ]
+            sys_prompt = (
+                "You are PodLocal's episode Q&A assistant. Answer the user's question concisely and "
+                "accurately grounded ONLY in the provided episode excerpts. Cite timestamps inline "
+                "like [00:14:22] when referencing speakers or quotes. Match the user's language."
+            )
+            user_prompt = (
+                f"Episode: {ep_title}\n"
+                f"Summary: {norm['summary'].get('text', '')[:1200]}\n\n"
+                f"Retrieved excerpts:\n" + "\n".join(ctx_lines) + "\n\n"
+                f"User question: {q}"
+            )
+            answer_text = caller(config, sys_prompt, user_prompt, temperature=0.2, max_tokens=1024).strip()
+            if answer_text:
+                return {
+                    "answer": answer_text,
+                    "citations": citations,
+                    "mode": "llm",
+                    "provider": f"{config.provider}:{config.model}",
+                }
+        except SynthesisError:
+            pass
+
+    return {
+        "answer": _build_grounded_answer(q, contexts, norm),
+        "citations": citations,
+        "mode": "grounded",
+        "provider": None,
+    }
+

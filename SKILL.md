@@ -10,7 +10,7 @@ description: >-
   exports to Obsidian, Notion (MCP or REST API), SRT/VTT subtitles, and
   standalone HTML.
 license: MIT
-compatibility: macOS Apple Silicon (M1-M5), Python 3.12+, Optional Ollama / Notion MCP
+compatibility: macOS Apple Silicon (MLX + CoreML) or Linux/Windows/Docker (faster-whisper), Python 3.12+, Optional Ollama / Notion MCP
 ---
 
 # PodLocal — Open-Source Local Podwise Skill & CLI
