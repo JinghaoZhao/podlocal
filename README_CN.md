@@ -6,6 +6,7 @@
 
 **开源、本地优先的 Podwise 平替 —— Apple Silicon 约 75× 实时（MLX + CoreML）或 Linux / Windows / Docker（`faster-whisper`）本地运行，将任意播客转化为交互式双语 Web 阅读器、带时间戳溯源的播客问答与可检索逐字稿，零外部转录 API，一键导出 Obsidian / Notion / SRT / HTML。**
 
+[![CI](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml/badge.svg)](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
 [![Platform: Apple Silicon + Docker](https://img.shields.io/badge/Platform-Apple_Silicon_MLX_%C2%B7_Linux%2FWin_Docker-111827?style=flat-square&logo=docker&logoColor=white)](#快速安装)
 [![Engine: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#apple-silicon-本地性能实测)

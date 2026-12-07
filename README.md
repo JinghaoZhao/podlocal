@@ -6,6 +6,7 @@
 
 **Open-source, local-first Podwise alternative — turn any podcast into an interactive bilingual Web Reader, mindmaps, cited episode Q&A & searchable transcripts on Apple Silicon (~75× RT MLX) or Linux/Windows/Docker (`faster-whisper`) with zero transcription API keys.**
 
+[![CI](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml/badge.svg)](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
 [![Platform: Apple Silicon + Docker](https://img.shields.io/badge/Platform-Apple_Silicon_MLX_%C2%B7_Linux%2FWin_Docker-111827?style=flat-square&logo=docker&logoColor=white)](#quick-install)
 [![Engine: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#local-apple-silicon-performance)
