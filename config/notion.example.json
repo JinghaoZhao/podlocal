@@ -1,0 +1,49 @@
+{
+  "database_name": "Podwise Database",
+  "database_id": "YOUR_NOTION_DATABASE_ID",
+  "data_source_id": "YOUR_NOTION_DATA_SOURCE_ID",
+  "data_source_url": "collection://YOUR_NOTION_DATA_SOURCE_ID",
+  "properties": {
+    "title": {
+      "name": "Episode",
+      "type": "title"
+    },
+    "podcast": {
+      "name": "Podcast",
+      "type": "text"
+    },
+    "link": {
+      "name": "Link",
+      "type": "url"
+    },
+    "publish_time": {
+      "name": "Publish Time",
+      "type": "date",
+      "mcp_start_key": "date:Publish Time:start",
+      "mcp_is_datetime_key": "date:Publish Time:is_datetime"
+    },
+    "created_time": {
+      "name": "Created time",
+      "type": "created_time",
+      "read_only": true
+    }
+  },
+  "mcp_safe_property_keys": [
+    "Episode",
+    "Podcast",
+    "Link"
+  ],
+  "icon_source": "episode_cover_or_podcast_cover",
+  "styling": {
+    "bilingual_translation_color": "purple_bg",
+    "highlight_callout_icon": "💡",
+    "highlight_callout_color": "gray_bg",
+    "chapter_callout_icon": "📝",
+    "toc_color": "gray",
+    "timestamp_color": "gray"
+  },
+  "chunking": {
+    "max_chunk_chars": 9000,
+    "split_strategy": "section_and_chapter_boundary_with_atomic_turn_fallback"
+  }
+}

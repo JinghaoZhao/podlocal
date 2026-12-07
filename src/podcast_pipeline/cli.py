@@ -1,0 +1,484 @@
+"""Unified CLI for PodLocal (`podlocal` / `podcast-notes` / `python -m podcast_pipeline`).
+
+All subcommands use lazy imports so lightweight commands (`ui`, `export`,
+`synthesize`, `ingest`, `--help`) start instantaneously without importing MLX.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+from typing import Any, Dict, List, Optional, Sequence
+
+__version__ = "0.1.0"
+
+DEFAULT_EPISODES_DIR = "episodes"
+SUPPORTED_EXPORT_FORMATS = ("obsidian", "notion-md", "srt", "vtt", "html", "notion-api")
+ALL_FILE_EXPORT_FORMATS = ("obsidian", "notion-md", "srt", "vtt", "html")
+
+_FORMAT_ALIASES = {
+    "obsidian": "obsidian",
+    "md": "obsidian",
+    "markdown": "obsidian",
+    "notion-md": "notion-md",
+    "notion": "notion-md",
+    "srt": "srt",
+    "vtt": "vtt",
+    "webvtt": "vtt",
+    "html": "html",
+    "notion-api": "notion-api",
+    "notion-rest": "notion-api",
+}
+
+
+def parse_export_formats(raw: str) -> List[str]:
+    """Parse comma-separated `--export` / `--format` values into normalized format names."""
+    if not raw or not raw.strip():
+        return []
+    out: List[str] = []
+    for token in raw.split(","):
+        key = token.strip().lower()
+        if not key:
+            continue
+        if key == "all":
+            for fmt in ALL_FILE_EXPORT_FORMATS:
+                if fmt not in out:
+                    out.append(fmt)
+            continue
+        if key not in _FORMAT_ALIASES:
+            valid = ", ".join((*SUPPORTED_EXPORT_FORMATS, "all"))
+            raise ValueError(f"Unknown export format {token!r}. Valid options: {valid}")
+        canonical = _FORMAT_ALIASES[key]
+        if canonical not in out:
+            out.append(canonical)
+    return out
+
+
+def _load_episode_data(episode_dir: Path) -> tuple[Dict[str, Any], Dict[str, Any], Optional[List[Dict[str, Any]]]]:
+    meta_path = episode_dir / "metadata.json"
+    notes_path = episode_dir / "notes.json"
+    transcript_path = episode_dir / "transcript_raw.json"
+
+    metadata: Dict[str, Any] = (
+        json.loads(meta_path.read_text(encoding="utf-8"))
+        if meta_path.exists()
+        else {"episode_id": episode_dir.name}
+    )
+
+    fallback_transcript: Optional[List[Dict[str, Any]]] = None
+    if transcript_path.exists():
+        raw_t = json.loads(transcript_path.read_text(encoding="utf-8"))
+        if isinstance(raw_t, list):
+            fallback_transcript = raw_t
+        elif isinstance(raw_t, dict):
+            fallback_transcript = raw_t.get("turns") or raw_t.get("transcript") or raw_t.get("transcripts")
+
+    if notes_path.exists():
+        notes: Dict[str, Any] = json.loads(notes_path.read_text(encoding="utf-8"))
+    elif fallback_transcript is not None:
+        notes = {"episode_id": str(metadata.get("episode_id") or episode_dir.name), "turns": fallback_transcript}
+    else:
+        raise FileNotFoundError(
+            f"Neither `notes.json` nor `transcript_raw.json` was found in {episode_dir}."
+        )
+
+    return metadata, notes, fallback_transcript
+
+
+def export_episode_formats(
+    episode_dir: Path | str,
+    formats: Sequence[str],
+    *,
+    out_path: Optional[Path | str] = None,
+    notion_token: Optional[str] = None,
+    notion_database_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Export an episode directory into one or more target formats."""
+    from podcast_pipeline.exporters import (
+        export_notion_rest_api,
+        export_obsidian,
+        export_srt,
+        export_standalone_html,
+        export_vtt,
+    )
+    from podcast_pipeline.render_notion_md import render_episode_files
+
+    ep_dir = Path(episode_dir).expanduser().resolve()
+    metadata, notes, fallback_transcript = _load_episode_data(ep_dir)
+
+    single_custom_out = Path(out_path).expanduser().resolve() if (out_path and len(formats) == 1) else None
+    out_root = Path(out_path).expanduser().resolve() if (out_path and len(formats) > 1) else ep_dir
+    if len(formats) > 1:
+        out_root.mkdir(parents=True, exist_ok=True)
+
+    results: Dict[str, Any] = {}
+
+    for fmt in formats:
+        if fmt == "obsidian":
+            dest = single_custom_out if single_custom_out else (out_root / "obsidian.md")
+            export_obsidian(metadata, notes, out_path=dest, fallback_transcript=fallback_transcript)
+            results["obsidian"] = str(dest)
+        elif fmt == "notion-md":
+            notes_path = ep_dir / "notes.json"
+            meta_path = ep_dir / "metadata.json"
+            if notes_path.exists() and meta_path.exists():
+                target_dir = single_custom_out.parent if (single_custom_out and single_custom_out.suffix) else (single_custom_out or out_root)
+                payload = render_episode_files(
+                    meta_path,
+                    notes_path,
+                    target_dir,
+                    transcript_path=(ep_dir / "transcript_raw.json") if (ep_dir / "transcript_raw.json").exists() else None,
+                )
+                results["notion-md"] = payload["final_markdown_path"]
+            else:
+                from podcast_pipeline.exporters import export_notion_markdown
+
+                dest = single_custom_out if single_custom_out else (out_root / "final_podwise.md")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(
+                    export_notion_markdown(metadata, notes, fallback_transcript=fallback_transcript),
+                    encoding="utf-8",
+                )
+                results["notion-md"] = str(dest)
+        elif fmt == "srt":
+            dest = single_custom_out if single_custom_out else (out_root / "transcript.srt")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            content = export_srt(notes if notes.get("chapters") or notes.get("turns") else (fallback_transcript or []))
+            dest.write_text(content, encoding="utf-8")
+            results["srt"] = str(dest)
+        elif fmt == "vtt":
+            dest = single_custom_out if single_custom_out else (out_root / "transcript.vtt")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            content = export_vtt(notes if notes.get("chapters") or notes.get("turns") else (fallback_transcript or []))
+            dest.write_text(content, encoding="utf-8")
+            results["vtt"] = str(dest)
+        elif fmt == "html":
+            dest = single_custom_out if single_custom_out else (out_root / "reader.html")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            html_doc = export_standalone_html(metadata, notes, fallback_transcript=fallback_transcript)
+            dest.write_text(html_doc, encoding="utf-8")
+            results["html"] = str(dest)
+        elif fmt == "notion-api":
+            res = export_notion_rest_api(
+                metadata,
+                notes,
+                token=notion_token,
+                database_id=notion_database_id,
+                fallback_transcript=fallback_transcript,
+            )
+            results["notion-api"] = res
+
+    return results
+
+
+# ---------------------------------------------------------------------------
+# Subcommand handlers
+# ---------------------------------------------------------------------------
+
+
+def _cmd_ingest(args: argparse.Namespace) -> int:
+    from podcast_pipeline.ingest import IngestionError, ingest_episode
+
+    try:
+        meta = ingest_episode(
+            args.source,
+            output_root=args.out_dir,
+            skip_download=args.skip_download,
+            dry_run=args.dry_run,
+            episode_index=args.episode_index,
+            guid=args.guid,
+            title_match=args.title_match,
+        )
+    except IngestionError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps(meta.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        ep_dir = Path(args.out_dir) / meta.episode_id
+        print(f"[ingest] [{meta.source_platform}] {meta.podcast.title} — {meta.episode.title}")
+        print(f"  Episode ID : {meta.episode_id}")
+        print(f"  Directory  : {ep_dir}")
+        print(f"  Duration   : {meta.episode.duration_formatted} ({meta.episode.duration_seconds}s)")
+    return 0
+
+
+def _cmd_transcribe(args: argparse.Namespace) -> int:
+    from podcast_pipeline.transcribe import run_transcription_pipeline
+
+    payload = run_transcription_pipeline(
+        args.episode_dir,
+        output_dir=args.out_dir,
+        asr_model=args.asr_model,
+        diarization_backend=args.backend,
+        num_speakers=args.num_speakers,
+        language=args.language,
+        batch_size=args.batch_size,
+        max_chunk_duration=args.max_chunk_duration,
+        force_diarize=args.force_diarize,
+        verbose=True,
+    )
+    print(
+        f"[transcribe] Completed {payload['turn_count']} turns "
+        f"({payload['total_chars']} chars, RTF={payload['runtime_seconds']['rtf_total']:.3f})"
+    )
+    return 0
+
+
+def _cmd_synthesize(args: argparse.Namespace) -> int:
+    from podcast_pipeline.synthesize import SynthesisError, synthesize_episode
+
+    force_bilingual: Optional[bool] = None
+    if args.bilingual:
+        force_bilingual = True
+    elif args.single_lang:
+        force_bilingual = False
+
+    try:
+        notes = synthesize_episode(
+            args.episode_dir,
+            llm=args.llm,
+            force_bilingual=force_bilingual,
+            max_transcript_chars=args.max_transcript_chars,
+            out_path=args.out,
+            verbose=True,
+        )
+    except SynthesisError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"[synthesize] Done | bilingual={notes['is_bilingual']} | "
+        f"takeaways={len(notes['takeaways'])} | qas={len(notes['qas'])} | "
+        f"chapters={len(notes['chapters'])}"
+    )
+    return 0
+
+
+def _cmd_export(args: argparse.Namespace) -> int:
+    try:
+        formats = parse_export_formats(args.format)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    if not formats:
+        print("ERROR: --format must specify at least one export target.", file=sys.stderr)
+        return 2
+
+    try:
+        results = export_episode_formats(
+            args.episode_dir,
+            formats,
+            out_path=args.out,
+            notion_token=args.notion_token,
+            notion_database_id=args.notion_database_id,
+        )
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    print(json.dumps({"status": "ok", "exports": results}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    from podcast_pipeline.ingest import IngestionError, ingest_episode
+    from podcast_pipeline.synthesize import SynthesisError, synthesize_episode
+    from podcast_pipeline.transcribe import run_transcription_pipeline
+
+    try:
+        export_formats = parse_export_formats(args.export) if args.export else []
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    # Stage 1: Ingest
+    print(f"[1/4] Ingesting: {args.source}")
+    try:
+        meta = ingest_episode(
+            args.source,
+            output_root=args.out_dir,
+            skip_download=args.skip_download,
+        )
+    except IngestionError as exc:
+        print(f"ERROR (ingest): {exc}", file=sys.stderr)
+        return 1
+
+    ep_dir = Path(args.out_dir).expanduser().resolve() / meta.episode_id
+    print(f"      -> {ep_dir} ({meta.episode.title})")
+
+    # Stage 2: Transcribe
+    print(f"[2/4] Transcribing locally (diarization backend={args.backend})...")
+    run_transcription_pipeline(
+        ep_dir,
+        diarization_backend=args.backend,
+        num_speakers=args.num_speakers,
+        language=args.language,
+        verbose=True,
+    )
+
+    # Stage 3: Synthesize
+    skip_synth = args.no_synthesize or (args.llm or "").strip().lower() == "none"
+    if not skip_synth:
+        print(f"[3/4] Synthesizing Podwise notes (llm={args.llm})...")
+        force_bi: Optional[bool] = True if args.bilingual else (False if args.single_lang else None)
+        try:
+            synthesize_episode(ep_dir, llm=args.llm, force_bilingual=force_bi, verbose=True)
+        except SynthesisError as exc:
+            print(f"ERROR (synthesize): {exc}", file=sys.stderr)
+            return 1
+    else:
+        print("[3/4] Skipping LLM synthesis (--no-synthesize / --llm none).")
+
+    # Stage 4: Export
+    if export_formats:
+        print(f"[4/4] Exporting formats: {', '.join(export_formats)}")
+        try:
+            results = export_episode_formats(ep_dir, export_formats)
+        except (FileNotFoundError, ValueError, RuntimeError) as exc:
+            print(f"ERROR (export): {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps({"status": "ok", "episode_dir": str(ep_dir), "exports": results}, ensure_ascii=False, indent=2))
+    else:
+        print(f"[4/4] Done! Episode artifacts saved in {ep_dir}")
+    return 0
+
+
+def _cmd_ui(args: argparse.Namespace) -> int:
+    try:
+        from podcast_pipeline.web.server import serve
+    except ImportError as exc:
+        print(f"ERROR: Local Web UI module is unavailable: {exc}", file=sys.stderr)
+        return 1
+
+    serve(
+        episodes_dir=Path(args.episodes_dir),
+        host=args.host,
+        port=args.port,
+        demo=args.demo,
+        open_browser=not args.no_open,
+    )
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Parser builder & entrypoint
+# ---------------------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the unified `podlocal` / `podcast-notes` argument parser."""
+    parser = argparse.ArgumentParser(
+        prog="podlocal",
+        description=(
+            "PodLocal — Open-Source Local Podwise on Apple Silicon: "
+            "ingest, diarize, transcribe, synthesize, export, and browse podcasts locally."
+        ),
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    # run
+    p_run = sub.add_parser(
+        "run",
+        help="Run the full end-to-end pipeline (ingest -> transcribe -> synthesize -> export).",
+    )
+    p_run.add_argument("source", help="Podcast URL (Xiaoyuzhou, Apple, Spotify, YouTube, RSS) or local audio path.")
+    p_run.add_argument(
+        "--llm",
+        default="auto",
+        help="LLM provider for synthesis: auto | none | ollama:<model> | openai:<model> | anthropic:<model> (default: auto).",
+    )
+    p_run.add_argument(
+        "--export",
+        default="obsidian,notion-md,srt,html",
+        help="Comma-separated export formats: obsidian,notion-md,srt,vtt,html,notion-api,all (default: obsidian,notion-md,srt,html).",
+    )
+    p_run.add_argument("--out-dir", default=DEFAULT_EPISODES_DIR, help="Root directory for episode folders (default: episodes).")
+    p_run.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
+    p_run.add_argument("--language", default=None, help="Optional ASR language hint (e.g. Chinese, English).")
+    p_run.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
+    p_run.add_argument("--skip-download", action="store_true", help="Do not re-download audio if already present.")
+    p_run.add_argument("--no-synthesize", action="store_true", help="Stop after transcription (skip Stage-3 LLM synthesis).")
+    bi_grp_run = p_run.add_mutually_exclusive_group()
+    bi_grp_run.add_argument("--bilingual", action="store_true", help="Force EN->ZH bilingual notes output.")
+    bi_grp_run.add_argument("--single-lang", action="store_true", help="Force single-language notes output.")
+    p_run.set_defaults(func=_cmd_run)
+
+    # ingest
+    p_ing = sub.add_parser("ingest", help="Stage 1: Fetch metadata, shownotes, and audio from URL or local file.")
+    p_ing.add_argument("source", help="Episode URL, share text, RSS feed URL, or local audio file.")
+    p_ing.add_argument("--out-dir", default=DEFAULT_EPISODES_DIR, help="Root directory for episode folders (default: episodes).")
+    p_ing.add_argument("--skip-download", action="store_true", help="Fetch metadata/shownotes only without downloading audio.")
+    p_ing.add_argument("--dry-run", action="store_true", help="Parse metadata without writing files.")
+    p_ing.add_argument("--episode-index", type=int, default=0, help="RSS item index (default: 0).")
+    p_ing.add_argument("--guid", default=None, help="Match specific RSS episode GUID.")
+    p_ing.add_argument("--title-match", default=None, help="Match RSS episode by title substring.")
+    p_ing.add_argument("--json", action="store_true", dest="as_json", help="Print EpisodeMetadata as JSON.")
+    p_ing.set_defaults(func=_cmd_ingest)
+
+    # transcribe
+    p_tr = sub.add_parser("transcribe", help="Stage 2: Local speaker diarization + MLX Qwen3-ASR transcription.")
+    p_tr.add_argument("episode_dir", help="Path to episode directory or audio file.")
+    p_tr.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
+    p_tr.add_argument("--asr-model", default="mlx-community/Qwen3-ASR-1.7B-8bit", help="MLX Qwen3-ASR model ID.")
+    p_tr.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
+    p_tr.add_argument("--language", default=None, help="Optional ASR language hint.")
+    p_tr.add_argument("--batch-size", type=int, default=8, help="ASR batch size (default: 8).")
+    p_tr.add_argument("--max-chunk-duration", type=float, default=28.0, help="Max speech slice duration in seconds.")
+    p_tr.add_argument("--force-diarize", action="store_true", help="Re-run diarization even if diarization.json exists.")
+    p_tr.add_argument("--out-dir", default=None, help="Optional output directory override.")
+    p_tr.set_defaults(func=_cmd_transcribe)
+
+    # synthesize
+    p_syn = sub.add_parser("synthesize", help="Stage 3: Standalone LLM synthesis & EN->ZH bilingual translation.")
+    p_syn.add_argument("episode_dir", help="Episode directory containing transcript_raw.json.")
+    p_syn.add_argument(
+        "--llm",
+        default="auto",
+        help="LLM specifier: auto | ollama:<model> | openai:<model> | anthropic:<model> (default: auto).",
+    )
+    bi_grp = p_syn.add_mutually_exclusive_group()
+    bi_grp.add_argument("--bilingual", action="store_true", help="Force EN->ZH bilingual output.")
+    bi_grp.add_argument("--single-lang", action="store_true", help="Force single-language output.")
+    p_syn.add_argument("--max-transcript-chars", type=int, default=48_000, help="Context threshold before chunking turns.")
+    p_syn.add_argument("--out", default=None, help="Optional output path for notes.json.")
+    p_syn.set_defaults(func=_cmd_synthesize)
+
+    # export
+    p_exp = sub.add_parser("export", help="Stage 4: Export episode notes/transcript to Obsidian, Notion, SRT, VTT, or HTML.")
+    p_exp.add_argument("episode_dir", help="Episode directory containing notes.json (or transcript_raw.json).")
+    p_exp.add_argument(
+        "--format",
+        required=True,
+        help="Export format(s): obsidian | notion-md | srt | vtt | html | notion-api | all (comma-separated allowed).",
+    )
+    p_exp.add_argument("--out", default=None, help="Optional output file path (single format) or directory (multiple formats).")
+    p_exp.add_argument("--notion-token", default=None, help="Optional Notion integration token (defaults to NOTION_TOKEN env var).")
+    p_exp.add_argument("--notion-database-id", default=None, help="Optional Notion database ID (defaults to NOTION_DATABASE_ID env var).")
+    p_exp.set_defaults(func=_cmd_export)
+
+    # ui
+    p_ui = sub.add_parser("ui", help="Launch the local PodLocal Interactive Web Reader.")
+    p_ui.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    p_ui.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765).")
+    p_ui.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes library directory (default: episodes).")
+    p_ui.add_argument("--demo", action="store_true", help="Include built-in bilingual demo episode & synthesized audio.")
+    p_ui.add_argument("--no-open", action="store_true", help="Do not automatically open the default web browser.")
+    p_ui.set_defaults(func=_cmd_ui)
+
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

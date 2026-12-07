@@ -1,0 +1,29 @@
+# Local environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Personal config, secrets & local archives
+config/notion.json
+.env
+.env.*
+episodes/
+.local_notes/
+
+# Media files
+*.mp3
+*.m4a
+*.wav
+*.flac
+*.ogg
+*.opus
+*.mp4
+*.webm
+
+# OS / IDE clutter
+.DS_Store
+.vscode/
+.idea/

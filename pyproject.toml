@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "podlocal"
+version = "0.1.0"
+description = "Open-source local-first Podwise alternative — Turn any podcast into interactive bilingual notes, mindmaps & searchable transcripts on Apple Silicon (Web UI, Obsidian, Notion, SRT/VTT, CLI & Agent Skill)"
+license = { text = "MIT" }
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "mlx-audio>=0.4.0",
+    "senko @ git+https://github.com/narcotic-sh/senko.git",
+    "soundfile>=0.12.1",
+    "numpy>=1.26.0",
+    "scipy>=1.13.0",
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+]
+
+[project.optional-dependencies]
+notion = [
+    "notion-client>=3.1.0",
+]
+youtube = [
+    "yt-dlp>=2025.1.0",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+podlocal = "podcast_pipeline.cli:main"
+podcast-notes = "podcast_pipeline.cli:main"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/podcast_pipeline"]
