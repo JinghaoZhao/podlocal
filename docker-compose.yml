@@ -1,6 +1,8 @@
 services:
   podlocal:
-    build: .
+    image: ghcr.io/jinghaozhao/podlocal:latest
+    # Uncomment below to build locally instead of pulling the prebuilt GHCR image:
+    # build: .
     container_name: podlocal
     ports:
       - "8765:8765"

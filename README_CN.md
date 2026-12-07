@@ -44,8 +44,12 @@
 
 ## 四种使用方式
 
-### 1. Docker Compose 自托管（Linux / Windows / NAS / NVIDIA GPU）
-一条命令启动 Web 阅读器 + `faster-whisper` 本地转录（加上 `--profile ollama` 即可附带 100% 离线本地大模型）：
+### 1. Docker 自托管（Linux / Windows / NAS / NVIDIA GPU）
+无需克隆仓库，直接拉取 GHCR 预构建多架构（`amd64`/`arm64`）镜像一行启动：
+```bash
+docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
+```
+或使用 Docker Compose 附带 100% 离线本地 Ollama 容器：
 ```bash
 git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal
 docker compose --profile ollama up -d
@@ -115,7 +119,15 @@ npx skills add JinghaoZhao/podlocal -g
 
 ## 快速安装
 
-### 方案 A：Docker Compose 自托管（Linux / Windows / NAS / 服务器）
+### 方案 A：Docker / Docker Compose 自托管（Linux / Windows / NAS / 服务器）
+
+无需克隆仓库，直接通过预构建多架构镜像（`linux/amd64` + `linux/arm64`）启动：
+
+```bash
+docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
+```
+
+或使用 `docker-compose.yml`（默认直接拉取 `ghcr.io/jinghaozhao/podlocal:latest`，可选 `--profile ollama` 附带本地 Ollama）：
 
 ```bash
 git clone https://github.com/JinghaoZhao/podlocal.git

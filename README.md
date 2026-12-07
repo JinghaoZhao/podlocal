@@ -44,8 +44,12 @@
 
 ## Four Ways to Use PodLocal
 
-### 1. Self-Hosted Docker Compose (Linux / Windows / NAS / NVIDIA GPU)
-Spin up the Web Reader + `faster-whisper` ASR in one command (add `--profile ollama` for a 100% offline local LLM sidecar):
+### 1. Self-Hosted Docker (Linux / Windows / NAS / NVIDIA GPU)
+Zero-clone 1-liner using the prebuilt multi-arch (`amd64`/`arm64`) GHCR image:
+```bash
+docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
+```
+Or spin up Docker Compose with an optional 100% offline local Ollama sidecar:
 ```bash
 git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal
 docker compose --profile ollama up -d
@@ -115,7 +119,15 @@ npx skills add JinghaoZhao/podlocal -g
 
 ## Quick Install
 
-### Option A: Docker Compose (Linux / Windows / NAS / Self-Hosted)
+### Option A: Docker / Docker Compose (Linux / Windows / NAS / Self-Hosted)
+
+Run immediately without cloning the repo (prebuilt `linux/amd64` + `linux/arm64` image on GHCR):
+
+```bash
+docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
+```
+
+Or use `docker-compose.yml` (pulls `ghcr.io/jinghaozhao/podlocal:latest` automatically; add `--profile ollama` for a 100% offline local LLM sidecar):
 
 ```bash
 git clone https://github.com/JinghaoZhao/podlocal.git

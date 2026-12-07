@@ -1,6 +1,10 @@
 # PodLocal — Self-Hosted Open-Source Local Podwise (Cross-Platform CPU/CUDA)
 FROM python:3.12-slim
 
+LABEL org.opencontainers.image.source="https://github.com/JinghaoZhao/podlocal" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.description="Open-source local-first Podwise alternative — Web Reader, faster-whisper, RSS auto-watch & Ask Episode Q&A"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \

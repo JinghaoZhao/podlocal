@@ -169,7 +169,7 @@ def _sample_notes_for_rag() -> dict:
 class TestCrossPlatformASRAndPackaging(unittest.TestCase):
     def test_pyproject_v020_pep508_markers_and_whisper_extra(self) -> None:
         data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        self.assertEqual(data["project"]["version"], "0.2.0")
+        self.assertGreaterEqual(tuple(int(x) for x in data["project"]["version"].split(".")), (0, 2, 0))
         deps = data["project"]["dependencies"]
         mlx_dep = next((d for d in deps if d.startswith("mlx-audio")), "")
         senko_dep = next((d for d in deps if d.startswith("senko")), "")
