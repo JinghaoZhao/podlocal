@@ -346,20 +346,36 @@
 
       <!-- Static Demo Info View (shown only on GitHub Pages static demo) -->
       <div class="modal-body hidden" id="static-demo-install-box">
+        <div class="static-add-notice hidden" id="static-add-notice"></div>
         <div class="callout-info">
           <strong>You are viewing the live static GitHub Pages demo.</strong><br />
           Run PodLocal locally on Apple Silicon (75× RT MLX) or Linux/Docker (`faster-whisper`) to transcribe episodes &amp; auto-watch RSS/OPML feeds:
         </div>
-        <pre class="code-snippet"><code>git clone https://github.com/JinghaoZhao/podlocal.git
+        <pre class="code-snippet"><code>uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
+# Or clone locally:
+git clone https://github.com/JinghaoZhao/podlocal.git
 cd podlocal &amp;&amp; uv sync
-podlocal ui --demo                     # Interactive Web UI + Ask AI
 podlocal run &lt;podcast_url&gt;             # Ingest → ASR → Notes
-podlocal feed import podcasts.opml     # Subscribe via OPML
-podlocal watch --interval 3600         # Auto-watch new episodes</code></pre>
+podlocal watch --interval 3600         # Auto-watch RSS / OPML feeds</code></pre>
         <div class="modal-footer">
           <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
           <button class="btn-secondary" id="close-static-modal-btn" type="button">Keep Exploring Demo</button>
         </div>
+      </div>
+
+      <!-- 1-Click Browser Capture Bookmarklet Helper Bar -->
+      <div class="bookmarklet-bar" id="bookmarklet-bar">
+        <div class="bookmarklet-copy">
+          <div class="bookmarklet-label">1-Click Browser Capture</div>
+          <div class="bookmarklet-hint">Drag to your bookmarks bar — click on any Xiaoyuzhou, Apple Podcasts, Spotify, or YouTube page to send straight to PodLocal!</div>
+        </div>
+        <a
+          class="bookmarklet-pill"
+          id="bookmarklet-link"
+          href="javascript:void(window.open('http://127.0.0.1:8765/?add='+encodeURIComponent(location.href),'_blank'))"
+          draggable="true"
+          title="Drag to your bookmarks bar — click on any Xiaoyuzhou, Apple Podcasts, Spotify, or YouTube page to send straight to PodLocal!"
+        >🎙️ Send to PodLocal</a>
       </div>
     </div>
   </div>
