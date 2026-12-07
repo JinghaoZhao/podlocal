@@ -62,6 +62,9 @@ class WebServerTestCase(unittest.TestCase):
         self.assertIn("text/html", hdrs.get("content-type", ""))
         self.assertEqual(hdrs.get("x-content-type-options"), "nosniff")
         self.assertIn(b"PodLocal", body)
+        self.assertIn(b"bookmarklet-link", body)
+        self.assertIn(b"Send to PodLocal", body)
+        self.assertIn(b"/?add=", body)
 
         for asset, expected_ct in (
             ("/static/styles.css", "text/css"),
@@ -301,8 +304,11 @@ class WebServerTestCase(unittest.TestCase):
         self.assertIn("PODLOCAL_STATIC_MODE = true", index_html)
         self.assertIn('href="./styles.css"', index_html)
         self.assertIn("ask-drawer", index_html)
+        self.assertIn("bookmarklet-link", index_html)
+        self.assertIn("Send to PodLocal", index_html)
         app_js = (out_dir / "app.js").read_text(encoding="utf-8")
         self.assertIn("askEpisodeStatic", app_js)
+        self.assertIn("handleAddQueryParam", app_js)
 
     def test_ask_episode_endpoint_and_validation(self) -> None:
         # Valid English grounded question

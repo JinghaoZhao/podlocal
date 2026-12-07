@@ -57,11 +57,12 @@ docker compose exec ollama ollama pull qwen3:8b
 # Open http://localhost:8765
 ```
 
-### 2. Instant 2-Second Local Demo
-Preview the full interactive Web Reader locally with zero model downloads:
+### 2. Instant 2-Second Zero-Clone Try (`uvx`)
+Launch the full interactive Web Reader locally with **zero `git clone` and zero venv setup**:
 ```bash
-podlocal ui --demo
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
 ```
+*(Already cloned? Just run `podlocal ui --demo`.)*
 
 ### 3. One-Command Standalone CLI + RSS Auto-Watch
 Process any single episode or subscribe to your podcast feeds automatically:
@@ -145,6 +146,14 @@ docker compose exec ollama ollama pull qwen3:8b
 
 ### Option B: Native Apple Silicon (~75× RT MLX + CoreML)
 
+**Zero-clone 1-liner** with [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (`uvx`):
+
+```bash
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
+```
+
+Or clone for full local CLI & development:
+
 ```bash
 git clone https://github.com/JinghaoZhao/podlocal.git
 cd podlocal
@@ -161,6 +170,10 @@ uv pip install --python .venv/bin/python -e .
 ```
 
 *(First Apple Silicon transcription downloads open `Qwen3-ASR-1.7B-8bit` MLX weights (~2 GB) and Senko CoreML weights automatically — **no HuggingFace token required**.)*
+
+### 1-Click Browser Capture (Bookmarklet)
+
+Open the **"+ Add Podcast"** modal inside `podlocal ui` and drag the **`🎙️ Send to PodLocal`** pill onto your browser's bookmarks bar. Clicking it on any **Xiaoyuzhou**, **Apple Podcasts**, **Spotify**, or **YouTube** episode page opens PodLocal with `/?add=<url>` prefilled and ready to run in one click.
 
 ### Option C: Install as an AI Agent Skill (Antigravity / Claude Code / Codex / Cursor)
 

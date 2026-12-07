@@ -57,11 +57,12 @@ docker compose exec ollama ollama pull qwen3:8b
 # 浏览器打开 http://localhost:8765
 ```
 
-### 2. 2 秒本地启动交互式 Demo
-无需下载任何模型权重，立刻在浏览器预览完整 PodLocal 界面：
+### 2. 零克隆一行体验（`uvx`）
+无需 `git clone`、无需手动建虚拟环境，一行命令立刻在本地启动完整交互式阅读器：
 ```bash
-podlocal ui --demo
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
 ```
+*（若已克隆仓库，直接运行 `podlocal ui --demo` 即可。）*
 
 ### 3. 一条命令独立 CLI + RSS 自动追更
 单期即时处理，或导入 OPML 开启自动订阅追更：
@@ -145,6 +146,14 @@ docker compose exec ollama ollama pull qwen3:8b
 
 ### 方案 B：Apple Silicon 原生安装（~75× 实时 MLX + CoreML）
 
+**零克隆一行启动**（使用 [`uv`](https://docs.astral.sh/uv/getting-started/installation/) 自带的 `uvx`）：
+
+```bash
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
+```
+
+或克隆仓库用于完整本地 CLI 与开发：
+
 ```bash
 git clone https://github.com/JinghaoZhao/podlocal.git
 cd podlocal
@@ -161,6 +170,10 @@ uv pip install --python .venv/bin/python -e .
 ```
 
 *（Apple Silicon 首次转录会自动下载开源 `Qwen3-ASR-1.7B-8bit` MLX 权重约 2 GB 与 Senko CoreML 权重，**无需 HuggingFace Token**。）*
+
+### 浏览器一键采集（书签小工具 Bookmarklet）
+
+在 `podlocal ui` 中点开 **「+ Add Podcast」** 弹窗，将底部的 **`🎙️ Send to PodLocal`** 胶囊拖拽到浏览器书签栏。以后逛 **小宇宙**、**Apple Podcasts**、**Spotify** 或 **YouTube** 播客页时点一下书签，即可自动通过 `/?add=<url>` 预填链接并一键触发本地处理。
 
 ### 方案 C：安装为 AI Agent Skill（Antigravity / Claude Code / Codex / Cursor）
 

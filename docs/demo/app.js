@@ -101,6 +101,8 @@
     feedsCount: $("feeds-count"),
     feedsList: $("feeds-list"),
     staticDemoInstallBox: $("static-demo-install-box"),
+    staticAddNotice: $("static-add-notice"),
+    bookmarkletLink: $("bookmarklet-link"),
     jobUrlInput: $("job-url-input"),
     jobBackendSelect: $("job-backend-select"),
     jobLlmSelect: $("job-llm-select"),
@@ -1818,8 +1820,47 @@
     clearInterval(state.jobPollTimer);
   }
 
+  function setupBookmarklet() {
+    if (!els.bookmarkletLink) return;
+    const baseOrigin =
+      !IS_STATIC && window.location && /^https?:\/\//i.test(window.location.origin)
+        ? window.location.origin
+        : "http://127.0.0.1:8765";
+    const safeOrigin = baseOrigin.replace(/'/g, "");
+    els.bookmarkletLink.setAttribute(
+      "href",
+      `javascript:void(window.open('${safeOrigin}/?add='+encodeURIComponent(location.href),'_blank'))`
+    );
+    els.bookmarkletLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      showToast("Drag '🎙️ Send to PodLocal' to your bookmarks bar!");
+    });
+  }
+
+  function handleAddQueryParam(rawAddUrl) {
+    const cleanUrl = String(rawAddUrl || "").trim();
+    if (!cleanUrl || /^(javascript|data):/i.test(cleanUrl)) return;
+    openAddModal("single");
+    if (IS_STATIC) {
+      if (els.staticAddNotice) {
+        els.staticAddNotice.textContent = `Local server required to process new URLs — run \`podlocal ui\` locally! Captured URL: ${cleanUrl}`;
+        els.staticAddNotice.classList.remove("hidden");
+      }
+      return;
+    }
+    if (els.staticAddNotice) {
+      els.staticAddNotice.classList.add("hidden");
+    }
+    els.jobUrlInput.value = cleanUrl;
+    els.startJobBtn.focus();
+  }
+
   function setupAddPodcastModal() {
-    els.addPodcastBtn.addEventListener("click", () => openAddModal("single"));
+    setupBookmarklet();
+    els.addPodcastBtn.addEventListener("click", () => {
+      if (els.staticAddNotice) els.staticAddNotice.classList.add("hidden");
+      openAddModal("single");
+    });
     els.closeModalBtn.addEventListener("click", closeAddModal);
     els.cancelModalBtn.addEventListener("click", closeAddModal);
     els.closeStaticModalBtn.addEventListener("click", closeAddModal);
@@ -2058,6 +2099,10 @@
       if (askParam !== "1" && askParam !== "true") {
         await submitAskQuestion(askParam);
       }
+    }
+    const addParam = params.get("add");
+    if (addParam) {
+      handleAddQueryParam(addParam);
     }
   }
 
