@@ -17,6 +17,7 @@ episodes/
 *.mp3
 *.m4a
 *.wav
+!docs/demo/data/audio/*.wav
 *.flac
 *.ogg
 *.opus
