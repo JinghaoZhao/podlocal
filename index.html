@@ -137,7 +137,7 @@
             <div class="ask-drawer-title-wrap">
               <div class="ask-drawer-title">
                 <span class="ask-badge-icon" aria-hidden="true">✦</span>
-                <span>Ask This Episode</span>
+                <span id="ask-drawer-heading">Ask This Episode</span>
                 <span class="ask-mode-pill" id="ask-mode-pill">Cited RAG</span>
               </div>
               <div class="ask-drawer-sub" id="ask-drawer-sub">Grounded answers with clickable [MM:SS] timestamps</div>
@@ -157,6 +157,15 @@
                 </svg>
               </button>
             </div>
+          </div>
+
+          <div class="ask-scope-bar" id="ask-scope-bar" role="tablist" aria-label="Ask search scope">
+            <button class="ask-scope-btn is-active" id="ask-scope-episode" data-ask-scope="episode" type="button" role="tab" aria-selected="true">
+              This Episode
+            </button>
+            <button class="ask-scope-btn" id="ask-scope-library" data-ask-scope="library" type="button" role="tab" aria-selected="false" title="Search across all episodes (⌘⇧J)">
+              All Episodes <span class="ask-scope-count" id="ask-scope-count">0</span>
+            </button>
           </div>
 
           <div class="ask-messages" id="ask-messages">
