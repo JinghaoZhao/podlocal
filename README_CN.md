@@ -23,8 +23,8 @@
 
 **PodLocal** 把完整的 **Podwise** 体验搬到你自己的设备与私有服务器 —— **零月费订阅、零云端语音 API、零 HuggingFace Token、零平台锁定**。
 
-- **全平台运行（`v0.2.0`）**：Apple Silicon 原生 **~75× 实时**（**Senko CoreML + MLX `Qwen3-ASR`**），同时支持 **Linux / Windows / NAS / NVIDIA GPU** 通过 **`docker compose up`**（配合 `--profile ollama` 实现 100% 离线大模型）+ **`faster-whisper`** 自托管部署。
-- **Ask This Episode 播客问答（`⌘J`）**：直接针对任意一期播客提问，回答严格溯源至原逐字稿并附带可点击的 **`[MM:SS]`** 时间戳胶囊，点一下即可把音频精准跳到原话所在秒数。
+- **全平台运行（`v0.3.0`）**：Apple Silicon 原生 **~75× 实时**（**Senko CoreML + MLX `Qwen3-ASR`**），同时支持 **Linux / Windows / NAS / NVIDIA GPU** 通过 **`docker compose up`**（配合 `--profile ollama` 实现 100% 离线大模型）+ **`faster-whisper`** 自托管部署。
+- **单期 & 跨节目播客库问答（`⌘J` / `⌘⇧J` / `podlocal ask`）**：既可针对单期节目提问，也可一键切换「All Episodes」**跨整个播客库检索提问**，每条回答都附带可点击的 **`[MM:SS]`** 时间戳胶囊，点一下即可自动切换节目并将音频精准跳到原话所在秒数。
 - **RSS 自动追更与 OPML 导入**：支持从 Apple Podcasts / Overcast / Pocket Casts 一键导入订阅（`podlocal feed import subscriptions.opml`），运行 `podlocal watch`（或在 Web 界面直接管理订阅源），新节目发布自动转录导出。
 - **随处导出，数据完全归你**：**Obsidian**（YAML Frontmatter + Callout + `[[双链]]`）、**Notion**（Notion MCP 或直连 REST API）、**SRT / VTT** 双语字幕，以及 **单文件离线 HTML**。
 
@@ -75,6 +75,9 @@ podlocal run "https://www.xiaoyuzhoufm.com/episode/..." \
 # RSS / OPML 自动追更
 podlocal feed import subscriptions.opml
 podlocal watch --once --llm ollama:qwen3:8b --export obsidian,srt
+
+# 跨整个本地播客库提问（命令行 RAG，支持 --llm none 纯离线溯源）
+podlocal ask "这些节目里关于本地推理和 Obsidian 笔记沉淀的核心观点是什么？" --llm ollama:qwen3:8b
 ```
 
 ### 4. 作为 AI Agent Skill 使用（零额外大模型 API 费用）

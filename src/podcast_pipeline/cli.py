@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Sequence
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 DEFAULT_EPISODES_DIR = "episodes"
 SUPPORTED_EXPORT_FORMATS = ("obsidian", "notion-md", "srt", "vtt", "html", "notion-api")
@@ -436,6 +436,84 @@ def _cmd_watch(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ask(args: argparse.Namespace) -> int:
+    from podcast_pipeline.synthesize import ask_episode, ask_library
+
+    question = str(args.question or "").strip()
+    if not question:
+        print("ERROR: Question must be non-empty.", file=sys.stderr)
+        return 1
+
+    if args.episode:
+        cand = Path(args.episode).expanduser()
+        if not cand.is_dir():
+            cand = Path(args.episodes_dir).expanduser().resolve() / args.episode
+        if not cand.is_dir():
+            print(f"ERROR: Episode directory not found: {args.episode}", file=sys.stderr)
+            return 1
+        metadata, notes, fallback_transcript = _load_episode_data(cand.resolve())
+        result = ask_episode(
+            metadata,
+            notes,
+            question,
+            llm=args.llm,
+            top_k=args.top_k,
+            fallback_transcript=fallback_transcript,
+        )
+        result["scope"] = "episode"
+        result["episode_id"] = str(metadata.get("episode_id") or cand.name)
+    else:
+        root = Path(args.episodes_dir).expanduser().resolve()
+        loaded: List[Dict[str, Any]] = []
+        if root.is_dir():
+            for child in sorted(root.iterdir()):
+                if not child.is_dir():
+                    continue
+                if not ((child / "notes.json").is_file() or (child / "transcript_raw.json").is_file()):
+                    continue
+                try:
+                    meta, notes, fallback_t = _load_episode_data(child)
+                    loaded.append(
+                        {
+                            "episode_id": str(meta.get("episode_id") or child.name),
+                            "metadata": meta,
+                            "notes": notes,
+                            "fallback_transcript": fallback_t,
+                        }
+                    )
+                except Exception:
+                    continue
+        if not loaded and args.demo:
+            from podcast_pipeline.web.demo_data import get_demo_episodes
+
+            for ep_id, (meta, notes) in get_demo_episodes().items():
+                loaded.append(
+                    {
+                        "episode_id": ep_id,
+                        "metadata": meta,
+                        "notes": notes,
+                    }
+                )
+        result = ask_library(
+            loaded,
+            question,
+            llm=args.llm,
+            top_k=args.top_k,
+        )
+
+    if args.as_json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(result.get("answer", ""))
+        citations = result.get("citations") or []
+        if citations:
+            print("\nCitations:")
+            for c in citations:
+                ep_prefix = f"{c['episode_title']} · " if c.get("episode_title") else ""
+                print(f"  - [{ep_prefix}{c.get('time', '00:00:00')}] {c.get('speaker', 'Speaker')}: {c.get('snippet', '')}")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     try:
         from podcast_pipeline.web.server import serve
@@ -594,6 +672,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_watch.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend (default: auto).")
     p_watch.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
     p_watch.set_defaults(func=_cmd_watch)
+
+    # ask
+    p_ask = sub.add_parser(
+        "ask",
+        help="Ask a grounded question across your entire podcast library (or a single episode).",
+    )
+    p_ask.add_argument("question", help="Question in English or Chinese.")
+    p_ask.add_argument("--episode", default=None, help="Optional single episode ID or directory path (default: search all episodes).")
+    p_ask.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes library directory (default: episodes).")
+    p_ask.add_argument("--llm", default="auto", help="LLM provider: auto | none | ollama:<model> | openai:<model> | anthropic:<model> (default: auto).")
+    p_ask.add_argument("--top-k", type=int, default=6, help="Max retrieved context passages (default: 6).")
+    p_ask.add_argument("--demo", action="store_true", help="Fall back to built-in demo episodes when episodes-dir is empty.")
+    p_ask.add_argument("--json", action="store_true", dest="as_json", help="Print structured JSON with answer and citations.")
+    p_ask.set_defaults(func=_cmd_ask)
 
     # ui
     p_ui = sub.add_parser("ui", help="Launch the local PodLocal Interactive Web Reader.")

@@ -23,8 +23,8 @@
 
 **PodLocal** gives you the complete **Podwise** experience — **100% self-hosted and local**, with **zero monthly subscriptions**, **zero cloud transcription APIs**, and **zero vendor lock-in**.
 
-- **Runs Everywhere (`v0.2.0`)**: Blazing **~75× real-time** on Apple Silicon (**Senko CoreML + MLX `Qwen3-ASR`**) **AND** cross-platform on **Linux / Windows / NAS / NVIDIA CUDA** via **`docker compose up`** (`--profile ollama` for 100% offline LLM) + **`faster-whisper`**.
-- **Ask This Episode (`⌘J`)**: Chat with any podcast grounded in its timestamped transcript — every answer includes clickable **`[MM:SS]`** citation pills that jump the audio player straight to that exact moment.
+- **Runs Everywhere (`v0.3.0`)**: Blazing **~75× real-time** on Apple Silicon (**Senko CoreML + MLX `Qwen3-ASR`**) **AND** cross-platform on **Linux / Windows / NAS / NVIDIA CUDA** via **`docker compose up`** (`--profile ollama` for 100% offline LLM) + **`faster-whisper`**.
+- **Ask This Episode (`⌘J`) & Ask Your Library (`⌘⇧J` / `podlocal ask`)**: Chat with a single episode **or across your entire podcast archive** grounded in timestamped transcripts — clicking any **`[MM:SS]`** citation pill switches episodes and jumps the audio player straight to that exact moment.
 - **RSS Auto-Watch & OPML Import**: Import subscriptions from Apple Podcasts / Overcast / Pocket Casts (`podlocal feed import subscriptions.opml`) and run `podlocal watch` (or manage feeds in the Web UI) for set-and-forget automation.
 - **Export Anywhere**: **Obsidian** (YAML frontmatter + callouts + `[[wiki-links]]`), **Notion** (Notion MCP or direct REST API), **SRT / VTT** bilingual subtitles, and **Standalone Offline HTML**.
 
@@ -75,6 +75,9 @@ podlocal run "https://www.xiaoyuzhoufm.com/episode/..." \
 # Set-and-forget RSS / OPML automation
 podlocal feed import subscriptions.opml
 podlocal watch --once --llm ollama:qwen3:8b --export obsidian,srt
+
+# Ask a grounded question across your entire podcast library (CLI RAG)
+podlocal ask "What did guests say about local inference vs cloud APIs?" --llm ollama:qwen3:8b
 ```
 
 ### 4. Native AI Agent Skill (Zero Extra LLM API Key)

@@ -40,7 +40,9 @@
     demoMode: false,
     askOpen: false,
     askBusy: false,
+    askScope: "episode", // "episode" | "library"
     askHistoryByEpisode: new Map(),
+    askHistoryLibrary: [],
     modalTab: "single",
     jobPollTimer: null,
     searchDebounce: null,
@@ -65,8 +67,13 @@
     readerScroll: $("reader-scroll"),
     readerContainer: $("reader-container"),
     askDrawer: $("ask-drawer"),
+    askDrawerHeading: $("ask-drawer-heading"),
     askModePill: $("ask-mode-pill"),
     askDrawerSub: $("ask-drawer-sub"),
+    askScopeBar: $("ask-scope-bar"),
+    askScopeEpisodeBtn: $("ask-scope-episode"),
+    askScopeLibraryBtn: $("ask-scope-library"),
+    askScopeCount: $("ask-scope-count"),
     askClearBtn: $("ask-clear-btn"),
     askCloseBtn: $("ask-close-btn"),
     askMessages: $("ask-messages"),
@@ -997,9 +1004,15 @@
 
   function bindSeekButtons(root) {
     root.querySelectorAll("[data-seek]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const sec = parseFloat(btn.getAttribute("data-seek") || "0");
         const turnIdxAttr = btn.getAttribute("data-turn-index");
+        const targetEpId = btn.getAttribute("data-episode-id");
+        if (targetEpId && targetEpId !== state.activeEpisodeId) {
+          await selectEpisode(targetEpId, { jumpSeconds: sec });
+          seekToEpisodeTime(sec, { autoplay: true });
+          return;
+        }
         seekToEpisodeTime(sec, {
           autoplay: true,
           explicitTurnIndex: turnIdxAttr !== null ? parseInt(turnIdxAttr, 10) : null,
@@ -1498,6 +1511,184 @@
     };
   }
 
+  async function askLibraryStatic(question) {
+    const q = String(question || "").trim();
+    const qTokens = tokenizeBilingual(q);
+    const qSet = new Set(qTokens);
+    const qIsZh = /[\u4e00-\u9fff]/.test(q);
+
+    const episodes = [];
+    for (const card of state.episodes || []) {
+      try {
+        const ep = await apiGetEpisode(card.episode_id);
+        if (ep) episodes.push(ep);
+      } catch (_) {}
+    }
+
+    const candidates = [];
+    for (const ep of episodes) {
+      const notes = ep.notes || {};
+      const meta = ep.metadata || {};
+      const epId = ep.episode_id;
+      const epTitle = meta.episode?.title || epId;
+      const podName = meta.podcast?.title || meta.podcast?.name || "";
+      const head = `${epTitle} ${podName}`;
+
+      for (const qa of notes.qas || []) {
+        const blob = [head, qa.question, qa.answer, qa.question_zh, qa.answer_zh].filter(Boolean).join(" ");
+        const snip = qIsZh && qa.answer_zh ? qa.answer_zh : qa.answer || "";
+        candidates.push({
+          episode_id: epId,
+          episode_title: epTitle,
+          podcast_name: podName,
+          kind: "qa",
+          boost: 1.45,
+          time: qa.timestamp || "00:00:00",
+          start: Number(qa.start || 0),
+          speaker: qa.answer_speaker || qa.question_speaker || "Q&A",
+          snippet: snip,
+          blob,
+        });
+      }
+      for (const hl of notes.highlights || []) {
+        const blob = [head, hl.text, hl.translation, hl.speaker].filter(Boolean).join(" ");
+        const snip = qIsZh && hl.translation ? hl.translation : hl.text || "";
+        candidates.push({
+          episode_id: epId,
+          episode_title: epTitle,
+          podcast_name: podName,
+          kind: "highlight",
+          boost: 1.38,
+          time: hl.time || "00:00:00",
+          start: Number(hl.start || 0),
+          speaker: hl.speaker || "Highlight",
+          snippet: snip,
+          blob,
+        });
+      }
+      for (const ch of notes.chapters || []) {
+        for (const t of ch.turns || []) {
+          const blob = [head, t.text, t.translation, t.speaker, ch.title, ch.title_zh].filter(Boolean).join(" ");
+          const snip = qIsZh && t.translation ? t.translation : t.text || "";
+          candidates.push({
+            episode_id: epId,
+            episode_title: epTitle,
+            podcast_name: podName,
+            kind: "turn",
+            boost: 1.25,
+            time: t.time || ch.time || "00:00:00",
+            start: Number(t.start || ch.start || 0),
+            speaker: t.speaker || "Speaker",
+            snippet: snip,
+            blob,
+          });
+        }
+      }
+      for (const tk of notes.takeaways || []) {
+        const blob = [head, tk.text, tk.translation].filter(Boolean).join(" ");
+        const snip = qIsZh && tk.translation ? tk.translation : tk.text || "";
+        candidates.push({
+          episode_id: epId,
+          episode_title: epTitle,
+          podcast_name: podName,
+          kind: "takeaway",
+          boost: 1.15,
+          time: "00:00:00",
+          start: 0,
+          speaker: "Takeaway",
+          snippet: snip,
+          blob,
+        });
+      }
+    }
+
+    const scored = [];
+    for (const c of candidates) {
+      const cToks = new Set(tokenizeBilingual(c.blob));
+      let overlap = 0;
+      for (const tok of qSet) {
+        if (cToks.has(tok)) overlap += 1;
+      }
+      if (q.length >= 3 && c.blob.toLowerCase().includes(q.toLowerCase())) {
+        overlap += 3.0;
+      }
+      if (overlap > 0) {
+        scored.push({ score: (overlap / (qSet.size + 1.5)) * c.boost, item: c });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+
+    const matchedEps = new Set(scored.map((s) => s.item.episode_id));
+    const cap = matchedEps.size > 1 ? 2 : 4;
+    const perEp = new Map();
+    const top = [];
+    for (const s of scored) {
+      const id = s.item.episode_id;
+      const cnt = perEp.get(id) || 0;
+      if (cnt >= cap) continue;
+      perEp.set(id, cnt + 1);
+      top.push(s.item);
+      if (top.length >= 4) break;
+    }
+    if (!top.length) {
+      for (const ep of episodes) {
+        const first = candidates.find((c) => c.episode_id === ep.episode_id && (c.kind === "highlight" || c.kind === "qa"));
+        if (first) top.push(first);
+      }
+    }
+
+    const citations = [];
+    const seen = new Set();
+    const lines = [];
+    for (const item of top) {
+      const snip = String(item.snippet || "").trim();
+      const key = `${item.episode_id}::${snip.slice(0, 65)}`;
+      if (!snip || seen.has(key)) continue;
+      seen.add(key);
+      const ts = item.time || "00:00:00";
+      const start = Number(item.start || 0);
+      const shortEp = item.episode_title.length > 38 ? `${item.episode_title.slice(0, 35)}…` : item.episode_title;
+      citations.push({
+        episode_id: item.episode_id,
+        episode_title: item.episode_title,
+        podcast_name: item.podcast_name,
+        time: ts,
+        start,
+        speaker: item.speaker || "Speaker",
+        snippet: snip.slice(0, 240),
+      });
+      const tsPart = start > 0 ? ` [${ts}]` : "";
+      lines.push(`- **${shortEp}**${tsPart}: ${snip}`);
+    }
+
+    const spanCount = new Set(citations.map((c) => c.episode_id)).size;
+    const intro = qIsZh
+      ? `已在播客库全部 **${episodes.length}** 期节目中跨集检索（命中 **${spanCount}** 期）：`
+      : `Searched across **${episodes.length} episodes** in your library (citations from **${spanCount}** episode${spanCount === 1 ? "" : "s"}):`;
+    return {
+      answer: `${intro}\n\n${lines.join("\n")}`,
+      citations,
+      mode: "grounded",
+      provider: null,
+      scope: "library",
+      episodes_searched: episodes.length,
+    };
+  }
+
+  async function apiAskLibrary(question) {
+    if (IS_STATIC) {
+      return askLibraryStatic(question);
+    }
+    const resp = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, llm: "auto", top_k: 8 }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || "Library ask request failed");
+    return data;
+  }
+
   async function apiAskEpisode(episode, question) {
     if (IS_STATIC) {
       return askEpisodeStatic(episode, question);
@@ -1513,6 +1704,13 @@
   }
 
   function getStarterChips(episode) {
+    if (state.askScope === "library") {
+      return [
+        "Compare local Apple Silicon MLX vs Ollama/Obsidian workflows across episodes",
+        "How do these episodes avoid cloud transcription APIs?",
+        "跨节目总结本地播客笔记与 Obsidian 沉淀的核心方法",
+      ];
+    }
     if (episode.episode_id === "demo-apple-silicon-local-podwise") {
       return [
         "Why Senko instead of HuggingFace Pyannote?",
@@ -1570,19 +1768,27 @@
   }
 
   function renderAskMessages() {
-    if (!state.activeEpisode) return;
-    const epId = state.activeEpisode.episode_id;
-    const history = state.askHistoryByEpisode.get(epId) || [];
+    const isLibrary = state.askScope === "library";
+    if (!isLibrary && !state.activeEpisode) return;
+    const history = isLibrary
+      ? state.askHistoryLibrary
+      : state.askHistoryByEpisode.get(state.activeEpisode.episode_id) || [];
 
     if (!history.length) {
-      const chips = getStarterChips(state.activeEpisode)
+      const chips = getStarterChips(state.activeEpisode || {})
         .map((q) => `<button class="ask-chip" type="button" data-ask-q="${escapeHtml(q)}">✦ ${escapeHtml(q)}</button>`)
         .join("");
+      const welcomeTitle = isLibrary
+        ? `Chat across all ${(state.episodes || []).length} episodes`
+        : "Chat with this episode";
+      const welcomeDesc = isLibrary
+        ? "Search your entire podcast archive in English or Chinese. Click any citation pill to <strong>switch episodes &amp; jump straight to that timestamp</strong>."
+        : "Ask in English or Chinese. Every answer cites exact moments in the episode — click any <strong>[MM:SS]</strong> pill to seek the audio player.";
       els.askMessages.innerHTML = `
         <div class="ask-welcome-card">
-          <div class="ask-welcome-title">Chat with this episode</div>
+          <div class="ask-welcome-title">${welcomeTitle}</div>
           <div class="ask-welcome-desc">
-            Ask in English or Chinese. Every answer cites exact moments in the episode — click any <strong>[MM:SS]</strong> pill to seek the audio player.
+            ${welcomeDesc}
           </div>
           <div class="ask-chips">${chips}</div>
         </div>
@@ -1605,7 +1811,11 @@
           msg.mode === "llm"
             ? `Local LLM${msg.provider ? ` · ${msg.provider}` : ""}`
             : IS_STATIC
-            ? "Grounded RAG · Live Demo"
+            ? isLibrary
+              ? "Library RAG · Live Demo"
+              : "Grounded RAG · Live Demo"
+            : isLibrary
+            ? "Library Citations"
             : "Grounded Citations";
         const citations = (msg.citations || []).filter((c) => c && c.snippet);
         const citationsHtml = citations.length
@@ -1613,20 +1823,30 @@
             <div class="ask-citations">
               <div class="ask-citations-label">Cited Moments (${citations.length})</div>
               ${citations
-                .slice(0, 4)
-                .map(
-                  (c) => `
+                .slice(0, isLibrary ? 5 : 4)
+                .map((c) => {
+                  const epAttr = c.episode_id ? ` data-episode-id="${escapeHtml(c.episode_id)}"` : "";
+                  const epBadge =
+                    isLibrary && c.episode_title
+                      ? `<span class="ask-citation-ep" title="${escapeHtml(c.episode_title)}">${escapeHtml(c.episode_title)}</span>`
+                      : "";
+                  const jumpHint =
+                    isLibrary && c.episode_title
+                      ? `Open ${c.episode_title} at ${c.time}`
+                      : `Jump audio to ${c.time}`;
+                  return `
                     <div class="ask-citation-card">
                       <div class="ask-citation-top">
-                        <button class="ts-pill" type="button" data-seek="${escapeHtml(c.start || 0)}" title="Jump audio to ${escapeHtml(c.time)}">
+                        <button class="ts-pill" type="button" data-seek="${escapeHtml(c.start || 0)}"${epAttr} title="${escapeHtml(jumpHint)}">
                           ▶ ${escapeHtml(c.time || formatTime(c.start || 0))}
                         </button>
+                        ${epBadge}
                         <span class="ask-citation-speaker">${escapeHtml(c.speaker || "Speaker")}</span>
                       </div>
                       <div class="ask-citation-snippet">${escapeHtml(c.snippet)}</div>
                     </div>
-                  `
-                )
+                  `;
+                })
                 .join("")}
             </div>
           `
@@ -1636,7 +1856,7 @@
           <div class="ask-msg">
             <div class="ask-msg-assistant">
               <div class="ask-msg-meta">
-                <span>✦ PodLocal Answer</span>
+                <span>✦ ${isLibrary ? "PodLocal Library Answer" : "PodLocal Answer"}</span>
                 <span class="mini-pill pill-bilingual">${escapeHtml(modeLabel)}</span>
               </div>
               <div class="ask-answer-body">${renderAnswerHtml(msg.answer)}</div>
@@ -1660,18 +1880,47 @@
     }
   }
 
+  function setAskScope(scope) {
+    state.askScope = scope === "library" ? "library" : "episode";
+    if (els.askScopeEpisodeBtn && els.askScopeLibraryBtn) {
+      const isLib = state.askScope === "library";
+      els.askScopeEpisodeBtn.classList.toggle("is-active", !isLib);
+      els.askScopeEpisodeBtn.setAttribute("aria-selected", String(!isLib));
+      els.askScopeLibraryBtn.classList.toggle("is-active", isLib);
+      els.askScopeLibraryBtn.setAttribute("aria-selected", String(isLib));
+    }
+    refreshAskDrawerForEpisode(state.activeEpisode);
+  }
+
   function refreshAskDrawerForEpisode(episode) {
-    const title = episode?.metadata?.episode?.title || episode?.episode_id || "";
-    els.askDrawerSub.textContent = title || "Grounded answers with clickable [MM:SS] timestamps";
+    const isLib = state.askScope === "library";
+    const totalEps = (state.episodes || []).length;
+    if (els.askScopeCount) {
+      els.askScopeCount.textContent = String(totalEps);
+    }
+    if (els.askDrawerHeading) {
+      els.askDrawerHeading.textContent = isLib ? "Ask Your Library" : "Ask This Episode";
+    }
+    if (isLib) {
+      els.askDrawerSub.textContent = `Cross-episode RAG across ${totalEps} episode${totalEps === 1 ? "" : "s"} (⌘⇧J)`;
+      els.askInput.placeholder = `Ask across all ${totalEps} episodes…`;
+    } else {
+      const title = episode?.metadata?.episode?.title || episode?.episode_id || "";
+      els.askDrawerSub.textContent = title || "Grounded answers with clickable [MM:SS] timestamps";
+      els.askInput.placeholder = "Ask a question about this episode…";
+    }
     els.askModePill.textContent = IS_STATIC ? "Static RAG" : "Cited RAG";
     renderAskMessages();
   }
 
-  function openAskDrawer() {
+  function openAskDrawer(scope = null) {
+    if (scope === "library" || scope === "episode") {
+      state.askScope = scope;
+    }
     state.askOpen = true;
     els.askDrawer.classList.remove("hidden");
     els.topbarAskBtn.classList.add("is-active");
-    renderAskMessages();
+    setAskScope(state.askScope);
     els.askInput.focus();
   }
 
@@ -1688,20 +1937,28 @@
 
   async function submitAskQuestion(question) {
     const q = String(question || "").trim();
-    if (!q || !state.activeEpisode || state.askBusy) return;
+    const isLib = state.askScope === "library";
+    if (!q || (!isLib && !state.activeEpisode) || state.askBusy) return;
     if (!state.askOpen) openAskDrawer();
 
-    const epId = state.activeEpisode.episode_id;
-    const history = state.askHistoryByEpisode.get(epId) || [];
+    let history;
+    if (isLib) {
+      history = state.askHistoryLibrary;
+    } else {
+      const epId = state.activeEpisode.episode_id;
+      history = state.askHistoryByEpisode.get(epId) || [];
+      state.askHistoryByEpisode.set(epId, history);
+    }
     history.push({ role: "user", text: q });
-    state.askHistoryByEpisode.set(epId, history);
     els.askInput.value = "";
     state.askBusy = true;
     els.askSendBtn.disabled = true;
     renderAskMessages();
 
     try {
-      const res = await apiAskEpisode(state.activeEpisode, q);
+      const res = isLib
+        ? await apiAskLibrary(q)
+        : await apiAskEpisode(state.activeEpisode, q);
       history.push({
         role: "assistant",
         answer: res.answer || "",
@@ -1709,7 +1966,7 @@
         mode: res.mode || "grounded",
         provider: res.provider || null,
       });
-      els.askModePill.textContent = res.mode === "llm" ? "Local LLM" : "Grounded RAG";
+      els.askModePill.textContent = res.mode === "llm" ? "Local LLM" : isLib ? "Library RAG" : "Grounded RAG";
     } catch (err) {
       history.push({
         role: "assistant",
@@ -1727,8 +1984,17 @@
   function setupAskDrawer() {
     els.topbarAskBtn.addEventListener("click", toggleAskDrawer);
     els.askCloseBtn.addEventListener("click", closeAskDrawer);
+    if (els.askScopeEpisodeBtn) {
+      els.askScopeEpisodeBtn.addEventListener("click", () => setAskScope("episode"));
+    }
+    if (els.askScopeLibraryBtn) {
+      els.askScopeLibraryBtn.addEventListener("click", () => setAskScope("library"));
+    }
     els.askClearBtn.addEventListener("click", () => {
-      if (state.activeEpisode) {
+      if (state.askScope === "library") {
+        state.askHistoryLibrary = [];
+        renderAskMessages();
+      } else if (state.activeEpisode) {
         state.askHistoryByEpisode.set(state.activeEpisode.episode_id, []);
         renderAskMessages();
       }
@@ -2005,7 +2271,11 @@
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
-        toggleAskDrawer();
+        if (e.shiftKey) {
+          openAskDrawer("library");
+        } else {
+          toggleAskDrawer();
+        }
         return;
       }
       if (e.key === "Escape") {
@@ -2094,9 +2364,10 @@
       renderGlobalSearchResults(data);
     }
     const askParam = params.get("ask");
-    if (askParam) {
-      openAskDrawer();
-      if (askParam !== "1" && askParam !== "true") {
+    const scopeParam = params.get("scope") === "library" || params.get("ask_all") === "1" ? "library" : "episode";
+    if (askParam || params.get("ask_all")) {
+      openAskDrawer(scopeParam);
+      if (askParam && askParam !== "1" && askParam !== "true") {
         await submitAskQuestion(askParam);
       }
     }

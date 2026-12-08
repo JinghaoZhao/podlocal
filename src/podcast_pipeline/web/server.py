@@ -892,6 +892,49 @@ def ask_episode_via_backend(
     return _fallback_ask_episode(metadata, notes, question)
 
 
+def ask_library_via_backend(
+    episodes: List[Dict[str, Any]],
+    question: str,
+    *,
+    llm: str = "auto",
+    top_k: int = 8,
+) -> Dict[str, Any]:
+    """Call `podcast_pipeline.synthesize.ask_library` across all episodes."""
+    try:
+        from podcast_pipeline import synthesize as _synth_mod  # type: ignore
+
+        if hasattr(_synth_mod, "ask_library"):
+            res = _synth_mod.ask_library(
+                episodes,
+                question,
+                llm=llm,
+                top_k=top_k,
+            )
+            if isinstance(res, dict) and res.get("answer"):
+                res.setdefault("citations", [])
+                res.setdefault("mode", "grounded")
+                res.setdefault("provider", None)
+                res.setdefault("scope", "library")
+                res.setdefault("episodes_searched", len(episodes))
+                return res
+    except Exception:
+        pass
+    if episodes:
+        first = episodes[0]
+        res = _fallback_ask_episode(first.get("metadata") or {}, first.get("notes") or {}, question)
+        res["scope"] = "library"
+        res["episodes_searched"] = len(episodes)
+        return res
+    return {
+        "answer": "Your podcast library is currently empty. Add or process an episode first.",
+        "citations": [],
+        "mode": "grounded",
+        "provider": None,
+        "scope": "library",
+        "episodes_searched": 0,
+    }
+
+
 def _feeds_file_path(episodes_dir: Path) -> Path:
     return episodes_dir / "feeds.json"
 
@@ -1799,6 +1842,33 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
 
         if decoded_path.startswith("/api/") and (".." in raw_path or ".." in decoded_path or "\\" in decoded_path):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid path"})
+            return
+
+        # POST /api/ask (cross-episode Ask Your Library)
+        if decoded_path == "/api/ask":
+            body = self._read_json_body()
+            if body is None:
+                return
+            question = str(body.get("question") or "").strip()
+            if not question:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing required 'question' field"})
+                return
+            if len(question) > 2000:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Question too long (max 2000 chars)"})
+                return
+            llm = str(body.get("llm") or "auto").strip()
+            try:
+                top_k = max(1, min(16, int(body.get("top_k") or 8)))
+            except (TypeError, ValueError):
+                top_k = 8
+            cards, _ = self.server.library.list_episodes()
+            loaded_eps: List[Dict[str, Any]] = []
+            for card in cards:
+                ep_data = self.server.library.load_episode(card["episode_id"])
+                if ep_data is not None:
+                    loaded_eps.append(ep_data)
+            result = ask_library_via_backend(loaded_eps, question, llm=llm, top_k=top_k)
+            self._send_json(HTTPStatus.OK, result)
             return
 
         # POST /api/episodes/<id>/ask

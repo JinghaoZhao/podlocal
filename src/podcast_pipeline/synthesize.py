@@ -1475,3 +1475,370 @@ def ask_episode(
         "provider": None,
     }
 
+
+def _episode_display_meta(episode: Dict[str, Any]) -> Tuple[str, str, str]:
+    meta = episode.get("metadata") if isinstance(episode.get("metadata"), dict) else {}
+    ep_block = meta.get("episode") if isinstance(meta.get("episode"), dict) else {}
+    pod_block = meta.get("podcast") if isinstance(meta.get("podcast"), dict) else {}
+    ep_id = str(
+        episode.get("episode_id")
+        or meta.get("episode_id")
+        or (episode.get("notes") or {}).get("episode_id")
+        or "episode"
+    )
+    ep_title = str(ep_block.get("title") or meta.get("title") or ep_id).strip()
+    pod_name = str(pod_block.get("title") or pod_block.get("name") or meta.get("podcast_name") or "").strip()
+    return ep_id, ep_title, pod_name
+
+
+def retrieve_library_context(
+    episodes: Sequence[Dict[str, Any]],
+    query: str,
+    *,
+    top_k: int = 8,
+    max_per_episode: int = 3,
+) -> List[Dict[str, Any]]:
+    """Rank relevant moments across an entire podcast library using corpus-wide bilingual BM25.
+
+    Each element in `episodes` should be a dict with `episode_id`, `metadata`, `notes`,
+    and optional `fallback_transcript` / `raw_turns`. Returns up to `top_k` context chunks
+    carrying `episode_id`, `episode_title`, `podcast_name`, `kind`, `time`, `start`,
+    `speaker`, `snippet`, `translation`, and `score`.
+    """
+    q_tokens = _tokenize_bilingual(query)
+    q_set = set(q_tokens)
+    docs: List[Dict[str, Any]] = []
+
+    for ep in episodes:
+        if not isinstance(ep, dict):
+            continue
+        ep_id, ep_title, pod_name = _episode_display_meta(ep)
+        raw_notes = ep.get("notes") if isinstance(ep.get("notes"), dict) else {}
+        fallback_t = ep.get("fallback_transcript") or ep.get("raw_turns")
+        norm = normalize_notes_for_ui(raw_notes, metadata=ep.get("metadata"), fallback_transcript=fallback_t)
+        header_ctx = f"{ep_title} {pod_name}"
+
+        for ch in norm.get("chapters") or []:
+            ch_title = str(ch.get("title") or "")
+            for turn in ch.get("turns") or []:
+                text = str(turn.get("text") or "").strip()
+                if not text:
+                    continue
+                tr = str(turn.get("translation") or "").strip() or None
+                docs.append(
+                    {
+                        "episode_id": ep_id,
+                        "episode_title": ep_title,
+                        "podcast_name": pod_name,
+                        "kind": "turn",
+                        "time": str(turn.get("time") or "00:00:00"),
+                        "start": float(turn.get("start") or 0.0),
+                        "speaker": str(turn.get("speaker") or "Speaker"),
+                        "snippet": text,
+                        "translation": tr,
+                        "searchable": f"{header_ctx} {ch_title} {turn.get('speaker', '')} {text} {tr or ''}",
+                        "boost": 1.0,
+                    }
+                )
+
+        for hl in norm.get("highlights") or []:
+            text = str(hl.get("text") or "").strip()
+            if not text:
+                continue
+            tr = str(hl.get("translation") or "").strip() or None
+            docs.append(
+                {
+                    "episode_id": ep_id,
+                    "episode_title": ep_title,
+                    "podcast_name": pod_name,
+                    "kind": "highlight",
+                    "time": str(hl.get("time") or "00:00:00"),
+                    "start": float(hl.get("start") or 0.0),
+                    "speaker": str(hl.get("speaker") or "Highlight"),
+                    "snippet": text,
+                    "translation": tr,
+                    "searchable": f"{header_ctx} {text} {tr or ''}",
+                    "boost": 1.35,
+                }
+            )
+
+        for qa in norm.get("qas") or []:
+            q_txt = str(qa.get("question") or "").strip()
+            a_txt = str(qa.get("answer") or "").strip()
+            if not (q_txt or a_txt):
+                continue
+            q_zh = str(qa.get("question_zh") or "").strip()
+            a_zh = str(qa.get("answer_zh") or "").strip()
+            combined = f"{q_txt} — {a_txt}" if q_txt else a_txt
+            combined_zh = (f"{q_zh} — {a_zh}" if q_zh else a_zh) or None
+            docs.append(
+                {
+                    "episode_id": ep_id,
+                    "episode_title": ep_title,
+                    "podcast_name": pod_name,
+                    "kind": "qa",
+                    "time": "00:00:00",
+                    "start": 0.0,
+                    "speaker": "Q&A",
+                    "snippet": combined,
+                    "translation": combined_zh,
+                    "searchable": f"{header_ctx} {q_txt} {a_txt} {q_zh} {a_zh}",
+                    "boost": 1.4,
+                }
+            )
+
+        for tw in norm.get("takeaways") or []:
+            text = str(tw.get("text") or "").strip()
+            if not text:
+                continue
+            tr = str(tw.get("translation") or "").strip() or None
+            docs.append(
+                {
+                    "episode_id": ep_id,
+                    "episode_title": ep_title,
+                    "podcast_name": pod_name,
+                    "kind": "takeaway",
+                    "time": "00:00:00",
+                    "start": 0.0,
+                    "speaker": "Takeaway",
+                    "snippet": text,
+                    "translation": tr,
+                    "searchable": f"{header_ctx} {text} {tr or ''}",
+                    "boost": 1.15,
+                }
+            )
+
+    if not docs:
+        return []
+
+    tokenized_docs = [_tokenize_bilingual(d["searchable"]) for d in docs]
+    n_docs = len(docs)
+    df: Dict[str, int] = {}
+    for toks in tokenized_docs:
+        for tok in set(toks):
+            df[tok] = df.get(tok, 0) + 1
+
+    import math
+
+    avgdl = sum(len(toks) for toks in tokenized_docs) / max(1, n_docs)
+    k1 = 1.5
+    b = 0.75
+    raw_q_low = (query or "").strip().lower()
+
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for doc, toks in zip(docs, tokenized_docs):
+        if not q_set:
+            score = doc["boost"]
+        else:
+            tf_map: Dict[str, int] = {}
+            for tok in toks:
+                if tok in q_set:
+                    tf_map[tok] = tf_map.get(tok, 0) + 1
+            dl = max(1, len(toks))
+            score = 0.0
+            for tok, tf in tf_map.items():
+                idf = math.log(1.0 + (n_docs - df.get(tok, 0) + 0.5) / (df.get(tok, 0) + 0.5))
+                denom = tf + k1 * (1.0 - b + b * dl / max(1.0, avgdl))
+                score += idf * (tf * (k1 + 1.0)) / max(1e-6, denom)
+            if raw_q_low and len(raw_q_low) >= 4 and raw_q_low in doc["searchable"].lower():
+                score += 4.0
+            score *= doc["boost"]
+        if score > 0:
+            scored.append((score, doc))
+
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+
+    if not scored:
+        fallback_items = [d for d in docs if d["kind"] in ("highlight", "takeaway", "turn")][:top_k]
+        scored = [(0.1, d) for d in fallback_items]
+
+    # Gentle per-episode cap when multiple episodes matched so cross-episode answers synthesize broadly
+    matched_ep_ids = {doc["episode_id"] for _, doc in scored}
+    enforce_cap = len(matched_ep_ids) > 1 and max_per_episode > 0
+
+    results: List[Dict[str, Any]] = []
+    per_ep_counts: Dict[str, int] = {}
+    seen_snippets: set[str] = set()
+    overflow: List[Tuple[float, Dict[str, Any]]] = []
+
+    for score, doc in scored:
+        sig = f"{doc['episode_id']}::{doc['time']}::{doc['snippet'][:80]}"
+        if sig in seen_snippets:
+            continue
+        seen_snippets.add(sig)
+        if enforce_cap and per_ep_counts.get(doc["episode_id"], 0) >= max_per_episode:
+            overflow.append((score, doc))
+            continue
+        per_ep_counts[doc["episode_id"]] = per_ep_counts.get(doc["episode_id"], 0) + 1
+        results.append(
+            {
+                "episode_id": doc["episode_id"],
+                "episode_title": doc["episode_title"],
+                "podcast_name": doc["podcast_name"],
+                "kind": doc["kind"],
+                "time": doc["time"],
+                "start": doc["start"],
+                "speaker": doc["speaker"],
+                "snippet": doc["snippet"],
+                "translation": doc["translation"],
+                "score": round(float(score), 4),
+            }
+        )
+        if len(results) >= max(1, int(top_k)):
+            break
+
+    if len(results) < max(1, int(top_k)) and overflow:
+        for score, doc in overflow:
+            results.append(
+                {
+                    "episode_id": doc["episode_id"],
+                    "episode_title": doc["episode_title"],
+                    "podcast_name": doc["podcast_name"],
+                    "kind": doc["kind"],
+                    "time": doc["time"],
+                    "start": doc["start"],
+                    "speaker": doc["speaker"],
+                    "snippet": doc["snippet"],
+                    "translation": doc["translation"],
+                    "score": round(float(score), 4),
+                }
+            )
+            if len(results) >= max(1, int(top_k)):
+                break
+
+    return results
+
+
+def _build_grounded_library_answer(
+    question: str,
+    contexts: Sequence[Dict[str, Any]],
+    episodes_searched: int,
+) -> str:
+    """Assemble a concise cross-episode extractive answer citing episode titles and timestamps."""
+    q_is_zh = len(_CJK_RE.findall(question or "")) >= 2
+    if not contexts:
+        return (
+            "在播客库中未找到与该问题直接匹配的片段。"
+            if q_is_zh
+            else "No matching segments were found across your podcast library for this question."
+        )
+
+    matched_eps = len({c["episode_id"] for c in contexts})
+    lines: List[str] = []
+    if q_is_zh:
+        lines.append(
+            f"在播客库的 {episodes_searched} 期节目中检索到来自 {matched_eps} 期节目的最相关依据："
+        )
+    else:
+        lines.append(
+            f"Across {episodes_searched} episode(s) in your library, here are the most relevant points (spanning {matched_eps} episode(s)):"
+        )
+
+    for item in contexts[:5]:
+        ts = item["time"]
+        spk = item["speaker"]
+        ep_title = item["episode_title"]
+        short_title = ep_title if len(ep_title) <= 44 else (ep_title[:41].rstrip() + "…")
+        body = (
+            item["translation"]
+            if (q_is_zh and item.get("translation"))
+            else item["snippet"]
+        )
+        clipped = body if len(body) <= 240 else (body[:237].rstrip() + "...")
+        if item["kind"] in ("turn", "highlight"):
+            lines.append(f"- **{short_title}** [{ts}] ({spk}): {clipped}")
+        else:
+            lines.append(f"- **{short_title}** ({spk}): {clipped}")
+    return "\n".join(lines)
+
+
+def ask_library(
+    episodes: Sequence[Dict[str, Any]],
+    question: str,
+    llm: str = "auto",
+    *,
+    top_k: int = 8,
+    max_per_episode: int = 3,
+    llm_caller: Optional[Callable[..., str]] = None,
+    ollama_probe: Optional[Callable[[Optional[str]], List[str]]] = None,
+) -> Dict[str, Any]:
+    """Answer a question across an entire library of podcast episodes with clickable citations."""
+    q = str(question or "").strip()
+    if not q:
+        raise ValueError("Question must be a non-empty string.")
+
+    ep_list = [e for e in episodes if isinstance(e, dict)]
+    if not ep_list:
+        return {
+            "answer": "Your podcast library is currently empty. Add or process an episode first.",
+            "citations": [],
+            "mode": "grounded",
+            "provider": None,
+            "scope": "library",
+            "episodes_searched": 0,
+        }
+
+    contexts = retrieve_library_context(
+        ep_list,
+        q,
+        top_k=top_k,
+        max_per_episode=max_per_episode,
+    )
+
+    timestamped = [c for c in contexts if c["kind"] in ("turn", "highlight")]
+    citation_pool = timestamped if timestamped else contexts
+    citations = [
+        {
+            "episode_id": str(c["episode_id"]),
+            "episode_title": str(c["episode_title"]),
+            "podcast_name": str(c.get("podcast_name") or ""),
+            "time": str(c["time"]),
+            "start": round(float(c["start"]), 3),
+            "speaker": str(c["speaker"]),
+            "snippet": str(c["snippet"])[:220],
+        }
+        for c in citation_pool[:6]
+    ]
+
+    if (llm or "").strip().lower() != "none":
+        try:
+            config = resolve_llm_config(llm, ollama_probe=ollama_probe)
+            caller = llm_caller or call_llm
+            ctx_lines = [
+                f"[{c['episode_title']} · {c['time']}] ({c['kind']} / {c['speaker']}): {c['snippet']}"
+                + (f"\n  ZH: {c['translation']}" if c.get("translation") else "")
+                for c in contexts
+            ]
+            sys_prompt = (
+                "You are PodLocal's cross-episode podcast library assistant. Synthesize a concise, "
+                "accurate answer grounded ONLY in the retrieved excerpts across multiple episodes. "
+                "Always name the episode and cite timestamps like [00:14:22] when referencing quotes. "
+                "Match the user's language."
+            )
+            user_prompt = (
+                f"Episodes searched: {len(ep_list)}\n\n"
+                f"Retrieved excerpts across library:\n" + "\n".join(ctx_lines) + "\n\n"
+                f"User question: {q}"
+            )
+            answer_text = caller(config, sys_prompt, user_prompt, temperature=0.2, max_tokens=1200).strip()
+            if answer_text:
+                return {
+                    "answer": answer_text,
+                    "citations": citations,
+                    "mode": "llm",
+                    "provider": f"{config.provider}:{config.model}",
+                    "scope": "library",
+                    "episodes_searched": len(ep_list),
+                }
+        except SynthesisError:
+            pass
+
+    return {
+        "answer": _build_grounded_library_answer(q, contexts, len(ep_list)),
+        "citations": citations,
+        "mode": "grounded",
+        "provider": None,
+        "scope": "library",
+        "episodes_searched": len(ep_list),
+    }
+
