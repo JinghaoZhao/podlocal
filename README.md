@@ -78,7 +78,11 @@ docker compose exec ollama ollama pull qwen3:8b
 
 ### 4. Mobile PWA & Native SwiftUI iOS App (`apps/ios/`)
 - **Mobile PWA (iOS & Android today)**: Open your PodLocal URL on mobile Safari/Chrome and tap **Add to Home Screen** — includes `manifest.json`, Lock Screen `MediaSession` controls, and responsive reader UI.
-- **Native SwiftUI iOS App (`apps/ios/`)**: Standalone + Multi-Device Sync SwiftUI client (`iOS 17.0+`) with Apple iTunes discovery, native `AVPlayer` + Dynamic Island / Lock Screen controls, Keychain BYO AI (Gemini/DeepSeek/OpenRouter), and an iOS **Share Extension** (*"Send to PodLocal"*). Ready to build in Xcode or ship via TestFlight — see [`apps/ios/`](./apps/ios/).
+- **Native SwiftUI iOS App (`apps/ios/`)**: Standalone + Multi-Device Sync SwiftUI client (`iOS 17.0+`, zero external SPM deps) with Apple iTunes discovery, native `AVPlayer` + Dynamic Island / Lock Screen controls, Keychain BYO AI (Gemini/DeepSeek/OpenRouter), and an iOS **Share Extension** (*"Send to PodLocal"*). Build directly in Xcode (`apps/ios/PodLocal.xcodeproj`) — TestFlight public beta currently in Apple review. See [`apps/ios/`](./apps/ios/).
+
+<div align="center">
+  <img src="./assets/ios-library.png" alt="PodLocal Native SwiftUI iOS App — Standalone & Self-Hosted Sync Library" width="280" />
+</div>
 
 ### 5. AI Agent Skill (Antigravity / Claude Code / Codex / Cursor)
 Use your existing AI coding agent for zero-extra-API-key synthesis and direct Notion MCP sync:

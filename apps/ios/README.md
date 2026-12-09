@@ -2,6 +2,10 @@
 
 Native iOS 17.0+ companion and standalone podcast intelligence app for **PodLocal**.
 
+<div align="center">
+  <img src="../../assets/ios-library.png" alt="PodLocal iOS Library Screen" width="280" />
+</div>
+
 ## Features
 - **Standalone Out of the Box**: Ships with preloaded bilingual PodLocal demo episodes, live Apple iTunes Podcast Search + native RSS episode streaming (`AVPlayer` + Lock Screen / Control Center ±15s & speed controls), offline BM25 timestamped Q&A, and optional direct BYO AI (Google Gemini Free Tier, DeepSeek, OpenRouter, OpenAI, Anthropic — keys stored exclusively in iOS Keychain).
 - **1-Tap Self-Hosted Server Sync**: Connect to your Mac, NAS, or Docker `podlocal ui --host 0.0.0.0 --port 8765` (over LAN or Tailscale) to sync your full library, stream local audio, trigger 75× RT MLX transcription jobs, and query Ask Your Library.
