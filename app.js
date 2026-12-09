@@ -24,7 +24,34 @@
     youtube: "YouTube",
     rss: "RSS Feed",
     local: "Local Audio",
+    overcast: "Overcast",
+    pocket_casts: "Pocket Casts",
+    castro: "Castro",
+    substack: "Substack",
+    podbean: "Podbean",
+    castbox: "Castbox",
+    transistor: "Transistor",
+    buzzsprout: "Buzzsprout",
+    snipd: "Snipd",
+    web: "Web Podcast",
   };
+
+  const TARGET_LANG_LABELS = {
+    none: { short: "None", native: "None" },
+    zh: { short: "ZH", native: "中文" },
+    en: { short: "EN", native: "English" },
+    ja: { short: "JA", native: "日本語" },
+    ko: { short: "KO", native: "한국어" },
+    es: { short: "ES", native: "Español" },
+    fr: { short: "FR", native: "Français" },
+    de: { short: "DE", native: "Deutsch" },
+    pt: { short: "PT", native: "Português" },
+  };
+
+  function getLangMeta(code) {
+    const clean = String(code || "zh").toLowerCase().split("-")[0];
+    return TARGET_LANG_LABELS[clean] || { short: clean.toUpperCase().slice(0, 2) || "ZH", native: clean.toUpperCase() };
+  }
 
   const state = {
     episodes: [],
@@ -43,7 +70,11 @@
     askScope: "episode", // "episode" | "library"
     askHistoryByEpisode: new Map(),
     askHistoryLibrary: [],
-    modalTab: "single",
+    modalTab: "discover",
+    settingsData: null,
+    selectedProviderId: "ollama",
+    clearSavedKeyFlag: false,
+    discoverCurrentFeed: null,
     jobPollTimer: null,
     searchDebounce: null,
     toastTimer: null,
@@ -58,11 +89,13 @@
     globalSearchInput: $("global-search-input"),
     globalSearchResults: $("global-search-results"),
     addPodcastBtn: $("add-podcast-btn"),
+    discoverPodcastBtn: $("discover-podcast-btn"),
     libraryCount: $("library-count"),
     episodeList: $("episode-list"),
     modeIndicator: $("mode-indicator"),
     topbarBreadcrumb: $("topbar-breadcrumb"),
     demoBannerChip: $("demo-banner-chip"),
+    topbarSettingsBtn: $("topbar-settings-btn"),
     topbarAskBtn: $("topbar-ask-btn"),
     readerScroll: $("reader-scroll"),
     readerContainer: $("reader-container"),
@@ -98,6 +131,20 @@
     cancelModalBtn: $("cancel-modal-btn"),
     closeStaticModalBtn: $("close-static-modal-btn"),
     modalTabs: $("modal-tabs"),
+    discoverPanel: $("discover-panel"),
+    discoverStaticNote: $("discover-static-note"),
+    discoverSearchForm: $("discover-search-form"),
+    discoverQueryInput: $("discover-query-input"),
+    discoverCountrySelect: $("discover-country-select"),
+    discoverSearchBtn: $("discover-search-btn"),
+    discoverChips: $("discover-chips"),
+    discoverResults: $("discover-results"),
+    discoverEpisodesView: $("discover-episodes-view"),
+    discoverBackBtn: $("discover-back-btn"),
+    discoverEpShowTitle: $("discover-ep-show-title"),
+    discoverEpShowSub: $("discover-ep-show-sub"),
+    discoverSubFeedBtn: $("discover-sub-feed-btn"),
+    discoverEpisodesList: $("discover-episodes-list"),
     addPodcastForm: $("add-podcast-form"),
     feedsPanel: $("feeds-panel"),
     feedUrlInput: $("feed-url-input"),
@@ -113,12 +160,36 @@
     jobUrlInput: $("job-url-input"),
     jobBackendSelect: $("job-backend-select"),
     jobLlmSelect: $("job-llm-select"),
+    jobTargetLangSelect: $("job-target-lang-select"),
     startJobBtn: $("start-job-btn"),
     jobProgressBox: $("job-progress-box"),
     jobStageLabel: $("job-stage-label"),
     jobPercent: $("job-percent"),
     jobProgressFill: $("job-progress-fill"),
     jobLog: $("job-log"),
+    settingsModalBackdrop: $("settings-modal-backdrop"),
+    closeSettingsBtn: $("close-settings-btn"),
+    cancelSettingsBtn: $("cancel-settings-btn"),
+    settingsForm: $("settings-form"),
+    settingsStaticBanner: $("settings-static-banner"),
+    settingsPresetGrid: $("settings-preset-grid"),
+    settingsProviderName: $("settings-provider-name"),
+    settingsProviderBadge: $("settings-provider-badge"),
+    settingsProviderDesc: $("settings-provider-desc"),
+    settingsKeyLink: $("settings-key-link"),
+    settingsSetupHint: $("settings-setup-hint"),
+    settingsModelInput: $("settings-model-input"),
+    settingsModelChips: $("settings-model-chips"),
+    settingsBaseUrlInput: $("settings-baseurl-input"),
+    settingsApiKeyField: $("settings-apikey-field"),
+    settingsSavedKeyBadge: $("settings-saved-key-badge"),
+    settingsApiKeyInput: $("settings-apikey-input"),
+    settingsClearKeyBtn: $("settings-clear-key-btn"),
+    settingsKeylessNote: $("settings-keyless-note"),
+    settingsTestBtn: $("settings-test-btn"),
+    settingsTestStatus: $("settings-test-status"),
+    settingsTargetLang: $("settings-target-lang"),
+    saveSettingsBtn: $("save-settings-btn"),
     toast: $("toast"),
   };
 
@@ -349,9 +420,11 @@
       .map((ep) => {
         const active = ep.episode_id === state.activeEpisodeId ? "is-active" : "";
         const cover = safeUrl(ep.cover_url);
+        const origShort = getLangMeta(ep.primary_language || "en").short;
+        const tgtShort = getLangMeta(ep.target_language || "zh").short;
         const langBadge = ep.is_bilingual
-          ? `<span class="mini-pill pill-bilingual">EN↔ZH</span>`
-          : `<span class="mini-pill pill-zh">${escapeHtml((ep.primary_language || "ZH").toUpperCase().slice(0, 2))}</span>`;
+          ? `<span class="mini-pill pill-bilingual">${escapeHtml(origShort)}↔${escapeHtml(tgtShort)}</span>`
+          : `<span class="mini-pill pill-zh">${escapeHtml(origShort)}</span>`;
         const demoBadge = ep.is_demo ? `<span class="mini-pill pill-demo">Demo</span>` : "";
         return `
           <button class="episode-item ${active}" type="button" data-episode-id="${escapeHtml(ep.episode_id)}" role="option" aria-selected="${active ? "true" : "false"}">
@@ -770,14 +843,20 @@
       )
       .join("");
 
+    const origLangCode = (meta.language && meta.language.primary) || "en";
+    const origLangMeta = getLangMeta(origLangCode);
+    const targetLangCode = notes.target_language || "zh";
+    const targetLangMeta = getLangMeta(targetLangCode);
+    const origLabel = origLangMeta.short === targetLangMeta.short ? "Original" : origLangMeta.short;
+
     const langToggleHtml = isBilingual
       ? `
         <div class="segmented-control" id="lang-toggle" role="group" aria-label="Language display mode">
           <button class="seg-btn ${state.langMode === "bilingual" ? "is-active" : ""}" type="button" data-lang="bilingual">
             <span class="purple-dot"></span>Bilingual
           </button>
-          <button class="seg-btn ${state.langMode === "en" ? "is-active" : ""}" type="button" data-lang="en">EN</button>
-          <button class="seg-btn ${state.langMode === "zh" ? "is-active" : ""}" type="button" data-lang="zh">中文</button>
+          <button class="seg-btn ${state.langMode === "en" ? "is-active" : ""}" type="button" data-lang="en">${escapeHtml(origLabel)}</button>
+          <button class="seg-btn ${state.langMode === "zh" ? "is-active" : ""}" type="button" data-lang="zh">${escapeHtml(targetLangMeta.native)}</button>
         </div>
       `
       : `<span class="platform-badge">Single-Language Notes</span>`;
@@ -861,6 +940,22 @@
               </a>
               <a class="dropdown-item" href="${escapeHtml(getExportUrl(episode, "notion"))}" download>
                 <span>Notion Markdown</span><span class="ext-tag">.md</span>
+              </a>
+              <a class="dropdown-item" href="${escapeHtml(getExportUrl(episode, "logseq"))}" download>
+                <span>Logseq Outliner</span><span class="ext-tag">.md</span>
+              </a>
+              <a class="dropdown-item" href="${escapeHtml(getExportUrl(episode, "tana"))}" download>
+                <span>Tana Paste</span><span class="ext-tag">.txt</span>
+              </a>
+              <a class="dropdown-item" href="${escapeHtml(getExportUrl(episode, "markdown"))}" download>
+                <span>Clean Markdown (Bear / Apple Notes)</span><span class="ext-tag">.md</span>
+              </a>
+              <div class="dropdown-divider"></div>
+              <a class="dropdown-item" href="${escapeHtml(getExportUrl(episode, "anki"))}" download>
+                <span>Anki Flashcards</span><span class="ext-tag">.tsv</span>
+              </a>
+              <a class="dropdown-item" href="${escapeHtml(getExportUrl(episode, "readwise-csv"))}" download>
+                <span>Readwise Highlights</span><span class="ext-tag">.csv</span>
               </a>
               <div class="dropdown-divider"></div>
               <a class="dropdown-item" href="${escapeHtml(getExportUrl(episode, "srt"))}" download>
@@ -1077,6 +1172,43 @@
     els.playerDock.classList.remove("hidden");
 
     updateActiveChapterAndTurn(0, { scrollIntoView: false });
+    updateMediaSession(episode);
+  }
+
+  function updateMediaSession(episode) {
+    if (!("mediaSession" in navigator) || !episode) return;
+    try {
+      const meta = episode.metadata || {};
+      const epInfo = meta.episode || {};
+      const podInfo = meta.podcast || {};
+      const artworkUrl = safeUrl(epInfo.cover_url || podInfo.cover_url || "");
+      const artwork = artworkUrl ? [{ src: artworkUrl, sizes: "512x512" }] : [];
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: epInfo.title || episode.episode_id || "PodLocal",
+        artist: podInfo.title || "PodLocal",
+        album: "PodLocal",
+        artwork,
+      });
+      navigator.mediaSession.setActionHandler("play", () => {
+        els.audioEl.play().catch(() => {});
+      });
+      navigator.mediaSession.setActionHandler("pause", () => {
+        els.audioEl.pause();
+      });
+      navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+        const offset = (details && details.seekOffset) || 15;
+        seekToEpisodeTime(state.logicalTime - offset, { autoplay: !els.audioEl.paused });
+      });
+      navigator.mediaSession.setActionHandler("seekforward", (details) => {
+        const offset = (details && details.seekOffset) || 15;
+        seekToEpisodeTime(state.logicalTime + offset, { autoplay: !els.audioEl.paused });
+      });
+      navigator.mediaSession.setActionHandler("seekto", (details) => {
+        if (details && typeof details.seekTime === "number") {
+          seekToEpisodeTime(details.seekTime, { autoplay: !els.audioEl.paused });
+        }
+      });
+    } catch (_) {}
   }
 
   function seekToEpisodeTime(targetSeconds, { autoplay = true, explicitTurnIndex = null, scrollIntoView = true } = {}) {
@@ -2019,14 +2151,23 @@
     if (IS_STATIC) {
       els.addPodcastForm.classList.add("hidden");
       els.feedsPanel.classList.add("hidden");
-      els.staticDemoInstallBox.classList.remove("hidden");
+      const showDiscover = tab === "discover";
+      els.discoverPanel.classList.toggle("hidden", !showDiscover);
+      els.staticDemoInstallBox.classList.toggle("hidden", showDiscover);
+      if (showDiscover && els.discoverStaticNote) {
+        els.discoverStaticNote.classList.remove("hidden");
+      }
       return;
     }
     els.staticDemoInstallBox.classList.add("hidden");
+    if (els.discoverStaticNote) els.discoverStaticNote.classList.add("hidden");
+    els.discoverPanel.classList.toggle("hidden", tab !== "discover");
     els.addPodcastForm.classList.toggle("hidden", tab !== "single");
     els.feedsPanel.classList.toggle("hidden", tab !== "feeds");
     if (tab === "feeds") {
       loadSubscribedFeeds();
+    } else if (tab === "discover") {
+      els.discoverQueryInput.focus();
     } else {
       els.jobUrlInput.focus();
     }
@@ -2077,7 +2218,7 @@
 
   function openAddModal(tab = "single") {
     els.addModalBackdrop.classList.remove("hidden");
-    els.modalTabs.classList.toggle("hidden", IS_STATIC);
+    els.modalTabs.classList.remove("hidden");
     switchModalTab(tab);
   }
 
@@ -2121,12 +2262,529 @@
     els.startJobBtn.focus();
   }
 
+  // --------------------------------------------------------------------------
+  // Built-in Podcast Discovery & Episode Browser (v0.4.0)
+  // --------------------------------------------------------------------------
+
+  const STATIC_DEMO_SHOWS = [
+    {
+      title: "Lex Fridman Podcast",
+      author: "Lex Fridman",
+      feed_url: "https://lexfridman.com/feed/podcast/",
+      artwork_url: "",
+      track_count: 450,
+      genres: ["Technology", "Science"],
+    },
+    {
+      title: "Acquired",
+      author: "Ben Gilbert and David Rosenthal",
+      feed_url: "https://feeds.transistor.fm/acquired",
+      artwork_url: "",
+      track_count: 195,
+      genres: ["Business", "Technology"],
+    },
+    {
+      title: "硅谷101",
+      author: "硅谷101",
+      feed_url: "https://feeds.fireside.fm/sv101/rss",
+      artwork_url: "",
+      track_count: 260,
+      genres: ["Technology", "Business"],
+    },
+  ];
+
+  async function runPodcastDiscovery(query, country) {
+    const q = String(query || "").trim();
+    if (!q) return;
+    els.discoverEpisodesView.classList.add("hidden");
+    els.discoverResults.classList.remove("hidden");
+
+    if (IS_STATIC) {
+      const qLow = q.toLowerCase();
+      const filtered = STATIC_DEMO_SHOWS.filter(
+        (s) => s.title.toLowerCase().includes(qLow) || s.author.toLowerCase().includes(qLow)
+      );
+      renderDiscoverShows(filtered.length ? filtered : STATIC_DEMO_SHOWS);
+      return;
+    }
+
+    els.discoverResults.innerHTML = `<div class="feeds-empty">Searching podcasts for “${escapeHtml(q)}”…</div>`;
+    els.discoverSearchBtn.disabled = true;
+    try {
+      const resp = await fetch(
+        `/api/podcasts/search?q=${encodeURIComponent(q)}&country=${encodeURIComponent(country || "us")}&limit=12`
+      );
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Podcast search failed");
+      renderDiscoverShows(data.results || []);
+    } catch (err) {
+      els.discoverResults.innerHTML = `<div class="feeds-empty">Search error: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      els.discoverSearchBtn.disabled = false;
+    }
+  }
+
+  function renderDiscoverShows(shows) {
+    if (!shows.length) {
+      els.discoverResults.innerHTML = `<div class="feeds-empty">No matching podcasts found. Try another title or storefront country.</div>`;
+      return;
+    }
+    els.discoverResults.innerHTML = shows
+      .map((show, idx) => {
+        const art = safeUrl(show.artwork_url || "");
+        const genre = (show.genres && show.genres[0]) || "Podcast";
+        const countTag = show.track_count ? `${show.track_count} eps` : "";
+        return `
+          <div class="discover-card">
+            ${art ? `<img class="discover-art" src="${escapeHtml(art)}" alt="" loading="lazy" />` : `<div class="discover-art" aria-hidden="true"></div>`}
+            <div class="discover-meta">
+              <div class="discover-title">${escapeHtml(show.title)}</div>
+              <div class="discover-author">${escapeHtml(show.author || "Podcast")}</div>
+              <div class="discover-tags">
+                <span class="mini-pill">${escapeHtml(genre)}</span>
+                ${countTag ? `<span class="mini-pill">${escapeHtml(countTag)}</span>` : ""}
+              </div>
+            </div>
+            <div class="discover-actions">
+              <button class="btn-primary" type="button" data-browse-idx="${idx}">Browse Episodes</button>
+              <button class="btn-secondary" type="button" data-sub-idx="${idx}">+ Subscribe RSS</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    els.discoverResults.querySelectorAll("[data-browse-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const show = shows[parseInt(btn.getAttribute("data-browse-idx") || "0", 10)];
+        if (show) openDiscoverEpisodes(show);
+      });
+    });
+
+    els.discoverResults.querySelectorAll("[data-sub-idx]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const show = shows[parseInt(btn.getAttribute("data-sub-idx") || "0", 10)];
+        if (!show) return;
+        if (IS_STATIC) {
+          showToast("Run `podlocal ui` locally to subscribe to RSS feeds");
+          return;
+        }
+        try {
+          const resp = await fetch("/api/feeds", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: show.feed_url, title: show.title }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || "Could not subscribe");
+          btn.textContent = "✓ Subscribed";
+          btn.disabled = true;
+          showToast(`Subscribed to ${show.title}`);
+        } catch (err) {
+          showToast(`Subscribe error: ${err.message}`);
+        }
+      });
+    });
+  }
+
+  async function openDiscoverEpisodes(show) {
+    if (IS_STATIC) {
+      showToast("Run `podlocal ui` locally to browse & transcribe live RSS episodes");
+      return;
+    }
+    state.discoverCurrentFeed = show;
+    els.discoverResults.classList.add("hidden");
+    els.discoverEpisodesView.classList.remove("hidden");
+    els.discoverEpShowTitle.textContent = show.title || "Podcast";
+    els.discoverEpShowSub.textContent = "Loading recent episodes from RSS…";
+    els.discoverSubFeedBtn.textContent = "+ Subscribe RSS";
+    els.discoverSubFeedBtn.disabled = false;
+    els.discoverEpisodesList.innerHTML = `<div class="feeds-empty">Fetching RSS feed…</div>`;
+
+    try {
+      const resp = await fetch(`/api/podcasts/episodes?feed_url=${encodeURIComponent(show.feed_url)}&limit=15`);
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Could not load feed episodes");
+      const eps = data.episodes || [];
+      els.discoverEpShowSub.textContent = `${eps.length} recent of ${data.total_in_feed || eps.length} episodes`;
+      if (!eps.length) {
+        els.discoverEpisodesList.innerHTML = `<div class="feeds-empty">No playable audio episodes found in this feed.</div>`;
+        return;
+      }
+      els.discoverEpisodesList.innerHTML = eps
+        .map(
+          (ep, idx) => `
+            <div class="discover-ep-row">
+              <div class="discover-ep-body">
+                <div class="discover-ep-title">${escapeHtml(ep.title)}</div>
+                <div class="discover-ep-info">${escapeHtml(ep.published || "")}${ep.duration ? ` · ${escapeHtml(ep.duration)}` : ""}</div>
+                ${ep.summary ? `<div class="discover-ep-summary">${escapeHtml(ep.summary)}</div>` : ""}
+              </div>
+              <button class="btn-primary" type="button" data-proc-ep="${idx}" style="height:31px;font-size:12px;padding:0 12px;">Process</button>
+            </div>
+          `
+        )
+        .join("");
+
+      els.discoverEpisodesList.querySelectorAll("[data-proc-ep]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ep = eps[parseInt(btn.getAttribute("data-proc-ep") || "0", 10)];
+          if (!ep) return;
+          startPipelineJob({
+            url: show.feed_url,
+            guid: ep.guid || undefined,
+            episode_index: ep.episode_index || 0,
+            displayTitle: ep.title,
+          });
+        });
+      });
+    } catch (err) {
+      els.discoverEpisodesList.innerHTML = `<div class="feeds-empty">Failed to load episodes: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  async function startPipelineJob({ url, guid, episode_index, displayTitle } = {}) {
+    switchModalTab("single");
+    els.jobUrlInput.value = url || "";
+    els.startJobBtn.disabled = true;
+    els.jobProgressBox.classList.remove("hidden");
+    els.jobStageLabel.textContent = displayTitle ? `Starting: ${displayTitle}` : "Submitting job…";
+    els.jobPercent.textContent = "5%";
+    els.jobProgressFill.style.width = "5%";
+    els.jobLog.textContent = "";
+
+    const payload = {
+      url,
+      backend: els.jobBackendSelect.value,
+      llm: els.jobLlmSelect.value,
+    };
+    const chosenTarget = els.jobTargetLangSelect ? els.jobTargetLangSelect.value : "";
+    if (chosenTarget) payload.target_lang = chosenTarget;
+    if (guid) payload.guid = guid;
+    if (episode_index) payload.episode_index = episode_index;
+
+    try {
+      const resp = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const job = await resp.json();
+      if (!resp.ok) throw new Error(job.error || "Could not start job");
+      pollJob(job.job_id);
+    } catch (err) {
+      els.jobStageLabel.textContent = `Error: ${err.message}`;
+      els.startJobBtn.disabled = false;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // AI & Language Settings Modal (v0.4.0)
+  // --------------------------------------------------------------------------
+
+  async function loadSettingsData() {
+    const url = IS_STATIC ? "./data/settings_presets.json" : "/api/settings";
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`Failed to load settings (${resp.status})`);
+    const data = await resp.json();
+    state.settingsData = data;
+    return data;
+  }
+
+  function renderSettingsPresetGrid() {
+    const data = state.settingsData;
+    if (!data) return;
+    const presets = data.presets || [];
+    const statuses = data.providers_status || {};
+
+    els.settingsPresetGrid.innerHTML = presets
+      .map((p) => {
+        const selected = p.id === state.selectedProviderId ? "is-selected" : "";
+        const st = statuses[p.id] || {};
+        const isReady = !p.requires_api_key || Boolean(st.has_api_key);
+        return `
+          <button
+            class="preset-card ${selected}"
+            type="button"
+            role="radio"
+            aria-checked="${selected ? "true" : "false"}"
+            data-preset-id="${escapeHtml(p.id)}"
+          >
+            <div class="preset-card-top">
+              <span class="preset-card-name">${escapeHtml(p.name)}</span>
+              ${isReady && !IS_STATIC ? `<span class="preset-ready-dot" title="Ready"></span>` : ""}
+            </div>
+            ${p.badge ? `<span class="preset-card-badge">${escapeHtml(p.badge)}</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    els.settingsPresetGrid.querySelectorAll(".preset-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const pid = card.getAttribute("data-preset-id");
+        if (pid) {
+          state.selectedProviderId = pid;
+          state.clearSavedKeyFlag = false;
+          renderSettingsPresetGrid();
+          renderSettingsProviderDetail(pid);
+        }
+      });
+    });
+  }
+
+  function renderSettingsProviderDetail(providerId) {
+    const data = state.settingsData;
+    if (!data) return;
+    const presets = data.presets || [];
+    const preset = presets.find((p) => p.id === providerId) || presets[0];
+    if (!preset) return;
+
+    const status = (data.providers_status && data.providers_status[preset.id]) || {};
+    const activeLlm = data.llm || {};
+    const isActiveProvider = activeLlm.provider === preset.id;
+
+    els.settingsProviderName.textContent = preset.name;
+    els.settingsProviderBadge.textContent = preset.badge || preset.id;
+    els.settingsProviderBadge.classList.toggle("hidden", !preset.badge);
+    els.settingsProviderDesc.textContent = preset.description || "";
+
+    const linkUrl = safeUrl(preset.key_url || preset.docs_url || "");
+    if (linkUrl) {
+      els.settingsKeyLink.href = linkUrl;
+      els.settingsKeyLink.textContent = !preset.requires_api_key
+        ? "Download / Docs ↗"
+        : preset.key_url
+        ? preset.badge && /free/i.test(preset.badge)
+          ? "Get Free Key ↗"
+          : "Get API Key ↗"
+        : "Setup Docs ↗";
+      els.settingsKeyLink.classList.remove("hidden");
+    } else {
+      els.settingsKeyLink.classList.add("hidden");
+    }
+
+    if (preset.setup_hint) {
+      els.settingsSetupHint.textContent = preset.setup_hint;
+      els.settingsSetupHint.classList.remove("hidden");
+    } else {
+      els.settingsSetupHint.classList.add("hidden");
+    }
+
+    const savedModel = status.model || (isActiveProvider ? activeLlm.model : "") || preset.default_model || "";
+    const savedBase = status.base_url || (isActiveProvider ? activeLlm.base_url : "") || preset.default_base_url || "";
+    els.settingsModelInput.value = savedModel;
+    els.settingsBaseUrlInput.value = savedBase;
+
+    const suggested = preset.suggested_models || [];
+    els.settingsModelChips.innerHTML = suggested
+      .slice(0, 4)
+      .map((m) => `<button class="model-chip" type="button" data-model-chip="${escapeHtml(m)}">${escapeHtml(m)}</button>`)
+      .join("");
+    els.settingsModelChips.querySelectorAll("[data-model-chip]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        els.settingsModelInput.value = btn.getAttribute("data-model-chip") || "";
+      });
+    });
+
+    const requiresKey = Boolean(preset.requires_api_key);
+    els.settingsApiKeyField.classList.toggle("hidden", !requiresKey);
+    els.settingsKeylessNote.classList.toggle("hidden", requiresKey);
+    els.settingsApiKeyInput.value = "";
+    els.settingsTestStatus.classList.add("hidden");
+
+    if (requiresKey) {
+      const hasKey = Boolean(status.has_api_key) && !state.clearSavedKeyFlag;
+      const masked = status.api_key_masked || (isActiveProvider ? activeLlm.api_key_masked : "") || "";
+      if (hasKey && masked) {
+        const srcTag = status.api_key_source === "env" ? "env" : "saved";
+        els.settingsSavedKeyBadge.textContent = `${srcTag}: ${masked}`;
+        els.settingsSavedKeyBadge.classList.remove("hidden");
+        els.settingsClearKeyBtn.classList.toggle("hidden", status.api_key_source !== "config");
+      } else {
+        els.settingsSavedKeyBadge.classList.add("hidden");
+        els.settingsClearKeyBtn.classList.add("hidden");
+      }
+    }
+  }
+
+  function renderSettingsTargetLanguages() {
+    const data = state.settingsData;
+    if (!data) return;
+    const langs = data.target_languages || [];
+    els.settingsTargetLang.innerHTML = langs
+      .map(
+        (l) =>
+          `<option value="${escapeHtml(l.code)}" ${l.code === data.target_language ? "selected" : ""}>${escapeHtml(
+            l.label || l.native_label || l.code
+          )}</option>`
+      )
+      .join("");
+  }
+
+  async function openSettingsModal() {
+    els.settingsModalBackdrop.classList.remove("hidden");
+    els.settingsStaticBanner.classList.toggle("hidden", !IS_STATIC);
+    els.saveSettingsBtn.textContent = IS_STATIC ? "Close Demo Preview" : "Save Settings";
+    try {
+      const data = await loadSettingsData();
+      state.selectedProviderId = (data.llm && data.llm.provider) || "ollama";
+      state.clearSavedKeyFlag = false;
+      renderSettingsPresetGrid();
+      renderSettingsProviderDetail(state.selectedProviderId);
+      renderSettingsTargetLanguages();
+    } catch (err) {
+      showToast(`Could not load settings: ${err.message}`);
+    }
+  }
+
+  function closeSettingsModal() {
+    els.settingsModalBackdrop.classList.add("hidden");
+  }
+
+  function setupSettingsModal() {
+    els.topbarSettingsBtn.addEventListener("click", openSettingsModal);
+    els.closeSettingsBtn.addEventListener("click", closeSettingsModal);
+    els.cancelSettingsBtn.addEventListener("click", closeSettingsModal);
+    els.settingsModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.settingsModalBackdrop) closeSettingsModal();
+    });
+
+    els.settingsClearKeyBtn.addEventListener("click", () => {
+      state.clearSavedKeyFlag = true;
+      els.settingsApiKeyInput.value = "";
+      els.settingsSavedKeyBadge.classList.add("hidden");
+      els.settingsClearKeyBtn.classList.add("hidden");
+      showToast("Saved key marked for removal — click Save Settings to apply");
+    });
+
+    els.settingsTestBtn.addEventListener("click", async () => {
+      if (IS_STATIC) {
+        els.settingsTestStatus.textContent = "Demo mode — run `podlocal ui` locally to test live connections";
+        els.settingsTestStatus.className = "test-status is-ok";
+        return;
+      }
+      els.settingsTestBtn.disabled = true;
+      els.settingsTestStatus.textContent = "Testing connection…";
+      els.settingsTestStatus.className = "test-status";
+      try {
+        const resp = await fetch("/api/settings/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: state.selectedProviderId,
+            model: els.settingsModelInput.value.trim(),
+            base_url: els.settingsBaseUrlInput.value.trim(),
+            api_key: els.settingsApiKeyInput.value.trim(),
+          }),
+        });
+        const res = await resp.json();
+        const ok = Boolean(res.ok);
+        const ms = res.latency_ms ? ` · ${res.latency_ms}ms` : "";
+        els.settingsTestStatus.textContent = `${ok ? "✓" : "✕"} ${res.message || (ok ? "Connected" : "Failed")}${ms}`;
+        els.settingsTestStatus.className = `test-status ${ok ? "is-ok" : "is-err"}`;
+      } catch (err) {
+        els.settingsTestStatus.textContent = `✕ ${err.message}`;
+        els.settingsTestStatus.className = "test-status is-err";
+      } finally {
+        els.settingsTestBtn.disabled = false;
+      }
+    });
+
+    els.settingsForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (IS_STATIC) {
+        closeSettingsModal();
+        return;
+      }
+      els.saveSettingsBtn.disabled = true;
+      try {
+        const payload = {
+          provider: state.selectedProviderId,
+          model: els.settingsModelInput.value.trim(),
+          base_url: els.settingsBaseUrlInput.value.trim(),
+          target_language: els.settingsTargetLang.value,
+        };
+        const keyVal = els.settingsApiKeyInput.value.trim();
+        if (keyVal) {
+          payload.api_key = keyVal;
+        } else if (state.clearSavedKeyFlag) {
+          payload.clear_api_key = true;
+        }
+
+        const resp = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const updated = await resp.json();
+        if (!resp.ok) throw new Error(updated.error || "Could not save settings");
+        state.settingsData = updated;
+        state.clearSavedKeyFlag = false;
+        showToast(`Saved ${state.selectedProviderId} + target language (${updated.target_language})`);
+        closeSettingsModal();
+      } catch (err) {
+        showToast(`Save failed: ${err.message}`);
+      } finally {
+        els.saveSettingsBtn.disabled = false;
+      }
+    });
+  }
+
   function setupAddPodcastModal() {
     setupBookmarklet();
     els.addPodcastBtn.addEventListener("click", () => {
       if (els.staticAddNotice) els.staticAddNotice.classList.add("hidden");
       openAddModal("single");
     });
+    if (els.discoverPodcastBtn) {
+      els.discoverPodcastBtn.addEventListener("click", () => {
+        if (els.staticAddNotice) els.staticAddNotice.classList.add("hidden");
+        openAddModal("discover");
+      });
+    }
+    if (els.discoverSearchForm) {
+      els.discoverSearchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runPodcastDiscovery(els.discoverQueryInput.value, els.discoverCountrySelect.value);
+      });
+    }
+    if (els.discoverChips) {
+      els.discoverChips.querySelectorAll("[data-discover-q]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const q = chip.getAttribute("data-discover-q") || "";
+          const c = chip.getAttribute("data-discover-country") || "us";
+          els.discoverQueryInput.value = q;
+          els.discoverCountrySelect.value = c;
+          runPodcastDiscovery(q, c);
+        });
+      });
+    }
+    if (els.discoverBackBtn) {
+      els.discoverBackBtn.addEventListener("click", () => {
+        els.discoverEpisodesView.classList.add("hidden");
+        els.discoverResults.classList.remove("hidden");
+      });
+    }
+    if (els.discoverSubFeedBtn) {
+      els.discoverSubFeedBtn.addEventListener("click", async () => {
+        const show = state.discoverCurrentFeed;
+        if (!show || IS_STATIC) return;
+        try {
+          const resp = await fetch("/api/feeds", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: show.feed_url, title: show.title }),
+          });
+          if (!resp.ok) throw new Error("Subscribe failed");
+          els.discoverSubFeedBtn.textContent = "✓ Subscribed";
+          els.discoverSubFeedBtn.disabled = true;
+          showToast(`Subscribed to ${show.title}`);
+        } catch (err) {
+          showToast(`Subscribe error: ${err.message}`);
+        }
+      });
+    }
     els.closeModalBtn.addEventListener("click", closeAddModal);
     els.cancelModalBtn.addEventListener("click", closeAddModal);
     els.closeStaticModalBtn.addEventListener("click", closeAddModal);
@@ -2195,31 +2853,7 @@
       e.preventDefault();
       const url = els.jobUrlInput.value.trim();
       if (!url) return;
-
-      els.startJobBtn.disabled = true;
-      els.jobProgressBox.classList.remove("hidden");
-      els.jobStageLabel.textContent = "Submitting job…";
-      els.jobPercent.textContent = "5%";
-      els.jobProgressFill.style.width = "5%";
-      els.jobLog.textContent = "";
-
-      try {
-        const resp = await fetch("/api/jobs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            url,
-            backend: els.jobBackendSelect.value,
-            llm: els.jobLlmSelect.value,
-          }),
-        });
-        const job = await resp.json();
-        if (!resp.ok) throw new Error(job.error || "Could not start job");
-        pollJob(job.job_id);
-      } catch (err) {
-        els.jobStageLabel.textContent = `Error: ${err.message}`;
-        els.startJobBtn.disabled = false;
-      }
+      await startPipelineJob({ url });
     });
   }
 
@@ -2278,9 +2912,15 @@
         }
         return;
       }
+      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+        e.preventDefault();
+        openSettingsModal();
+        return;
+      }
       if (e.key === "Escape") {
         els.globalSearchResults.classList.add("hidden");
         closeAddModal();
+        closeSettingsModal();
         if (state.askOpen && !typing) closeAskDrawer();
         return;
       }
@@ -2347,6 +2987,7 @@
     setupGlobalSearch();
     setupAskDrawer();
     setupAddPodcastModal();
+    setupSettingsModal();
     setupKeyboardShortcuts();
 
     try {
@@ -2374,6 +3015,11 @@
     const addParam = params.get("add");
     if (addParam) {
       handleAddQueryParam(addParam);
+    }
+    if (params.get("settings") === "1") {
+      await openSettingsModal();
+    } else if (params.get("discover") === "1") {
+      openAddModal("discover");
     }
   }
 

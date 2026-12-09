@@ -70,6 +70,7 @@
     "schema_version": "1.0",
     "episode_id": "demo-mlx-edge-agents-zh",
     "is_bilingual": false,
+    "target_language": null,
     "speaker_map": {
       "Speaker 1": "林舟",
       "Speaker 2": "陈默"

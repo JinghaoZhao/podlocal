@@ -1,0 +1,328 @@
+{
+  "schema_version": "1.0",
+  "llm": {
+    "provider": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://localhost:11434/v1",
+    "has_api_key": false,
+    "api_key_masked": ""
+  },
+  "providers_status": {},
+  "target_language": "zh",
+  "presets": [
+    {
+      "id": "ollama",
+      "name": "Ollama (Local)",
+      "api_style": "openai",
+      "default_base_url": "http://localhost:11434/v1",
+      "default_model": "qwen3:8b",
+      "suggested_models": [
+        "qwen3:8b",
+        "qwen2.5:7b",
+        "llama3.2",
+        "gemma3:4b"
+      ],
+      "requires_api_key": false,
+      "env_var": "OLLAMA_API_KEY",
+      "badge": "100% Free Local",
+      "setup_hint": "ollama pull qwen3:8b",
+      "key_url": "https://ollama.com/download",
+      "docs_url": "https://ollama.com/download",
+      "description": "100% free & private offline synthesis on your own machine."
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "api_style": "openai",
+      "default_base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "default_model": "gemini-2.5-flash",
+      "suggested_models": [
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+        "gemini-2.0-flash"
+      ],
+      "requires_api_key": true,
+      "env_var": "GEMINI_API_KEY",
+      "badge": "Free Tier",
+      "setup_hint": "Free API key at Google AI Studio — 1M context window for long podcasts.",
+      "key_url": "https://aistudio.google.com/apikey",
+      "docs_url": "https://ai.google.dev/gemini-api/docs",
+      "description": "Generous free tier with huge context window, ideal for 2+ hour episodes."
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "api_style": "openai",
+      "default_base_url": "https://api.deepseek.com/v1",
+      "default_model": "deepseek-chat",
+      "suggested_models": [
+        "deepseek-chat",
+        "deepseek-reasoner"
+      ],
+      "requires_api_key": true,
+      "env_var": "DEEPSEEK_API_KEY",
+      "badge": "Low Cost / CN-Friendly",
+      "setup_hint": "Fast, ultra-low-cost synthesis and bilingual translation.",
+      "key_url": "https://platform.deepseek.com/api_keys",
+      "docs_url": "https://api-docs.deepseek.com/",
+      "description": "Ultra-low-cost high-quality synthesis; works directly in Mainland China."
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "api_style": "openai",
+      "default_base_url": "https://openrouter.ai/api/v1",
+      "default_model": "google/gemini-2.5-flash",
+      "suggested_models": [
+        "google/gemini-2.5-flash",
+        "deepseek/deepseek-chat-v3-0324:free",
+        "anthropic/claude-sonnet-4",
+        "openai/gpt-4o-mini"
+      ],
+      "requires_api_key": true,
+      "env_var": "OPENROUTER_API_KEY",
+      "badge": "300+ Models",
+      "setup_hint": "One key for 300+ models including free-tier endpoints.",
+      "key_url": "https://openrouter.ai/keys",
+      "docs_url": "https://openrouter.ai/docs",
+      "description": "Unified gateway to 300+ models with free-tier options."
+    },
+    {
+      "id": "siliconflow",
+      "name": "SiliconFlow (硅基流动)",
+      "api_style": "openai",
+      "default_base_url": "https://api.siliconflow.cn/v1",
+      "default_model": "Qwen/Qwen3-8B",
+      "suggested_models": [
+        "Qwen/Qwen3-8B",
+        "Qwen/Qwen2.5-7B-Instruct",
+        "deepseek-ai/DeepSeek-V3"
+      ],
+      "requires_api_key": true,
+      "env_var": "SILICONFLOW_API_KEY",
+      "badge": "CN Free Tier",
+      "setup_hint": "Free open-weight Qwen & DeepSeek endpoints in Mainland China.",
+      "key_url": "https://cloud.siliconflow.cn/account/ak",
+      "docs_url": "https://docs.siliconflow.cn/",
+      "description": "CN-friendly API hosting free Qwen3 & DeepSeek models."
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "api_style": "openai",
+      "default_base_url": "https://api.openai.com/v1",
+      "default_model": "gpt-4o-mini",
+      "suggested_models": [
+        "gpt-4o-mini",
+        "gpt-4.1-mini",
+        "gpt-4.1"
+      ],
+      "requires_api_key": true,
+      "env_var": "OPENAI_API_KEY",
+      "badge": "Cloud",
+      "setup_hint": "Official OpenAI API key.",
+      "key_url": "https://platform.openai.com/api-keys",
+      "docs_url": "https://platform.openai.com/docs",
+      "description": "Fast structured JSON synthesis via OpenAI."
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic Claude",
+      "api_style": "anthropic",
+      "default_base_url": "https://api.anthropic.com/v1",
+      "default_model": "claude-sonnet-4-20250514",
+      "suggested_models": [
+        "claude-sonnet-4-20250514",
+        "claude-3-5-haiku-latest"
+      ],
+      "requires_api_key": true,
+      "env_var": "ANTHROPIC_API_KEY",
+      "badge": "Top Quality",
+      "setup_hint": "Official Anthropic Messages API key.",
+      "key_url": "https://console.anthropic.com/settings/keys",
+      "docs_url": "https://docs.anthropic.com/",
+      "description": "Best-in-class nuance for long-form editorial notes & translation."
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "api_style": "openai",
+      "default_base_url": "https://api.groq.com/openai/v1",
+      "default_model": "llama-3.3-70b-versatile",
+      "suggested_models": [
+        "llama-3.3-70b-versatile",
+        "qwen/qwen3-32b",
+        "llama-3.1-8b-instant"
+      ],
+      "requires_api_key": true,
+      "env_var": "GROQ_API_KEY",
+      "badge": "Ultra-Fast Free Tier",
+      "setup_hint": "Blazing-fast LPU inference with a generous free developer tier.",
+      "key_url": "https://console.groq.com/keys",
+      "docs_url": "https://console.groq.com/docs",
+      "description": "Ultra-fast open-weight inference with free developer rate limits."
+    },
+    {
+      "id": "together",
+      "name": "Together AI",
+      "api_style": "openai",
+      "default_base_url": "https://api.together.xyz/v1",
+      "default_model": "Qwen/Qwen2.5-72B-Instruct-Turbo",
+      "suggested_models": [
+        "Qwen/Qwen2.5-72B-Instruct-Turbo",
+        "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        "deepseek-ai/DeepSeek-V3"
+      ],
+      "requires_api_key": true,
+      "env_var": "TOGETHER_API_KEY",
+      "badge": "Open-Weight Cloud",
+      "setup_hint": "Hosted open-weight Qwen, Llama & DeepSeek models at low cost.",
+      "key_url": "https://api.together.xyz/settings/api-keys",
+      "docs_url": "https://docs.together.ai/",
+      "description": "High-throughput open-weight cloud endpoints for Qwen, Llama & DeepSeek."
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI",
+      "api_style": "openai",
+      "default_base_url": "https://api.mistral.ai/v1",
+      "default_model": "mistral-small-latest",
+      "suggested_models": [
+        "mistral-small-latest",
+        "mistral-large-latest",
+        "open-mistral-nemo"
+      ],
+      "requires_api_key": true,
+      "env_var": "MISTRAL_API_KEY",
+      "badge": "EU / Open-Weight",
+      "setup_hint": "European-hosted models strong in EN/FR/DE/ES/PT languages.",
+      "key_url": "https://console.mistral.ai/api-keys",
+      "docs_url": "https://docs.mistral.ai/",
+      "description": "EU-hosted open & commercial models with strong European language quality."
+    },
+    {
+      "id": "xai",
+      "name": "xAI Grok",
+      "api_style": "openai",
+      "default_base_url": "https://api.x.ai/v1",
+      "default_model": "grok-3-mini",
+      "suggested_models": [
+        "grok-3-mini",
+        "grok-3"
+      ],
+      "requires_api_key": true,
+      "env_var": "XAI_API_KEY",
+      "badge": "Grok",
+      "setup_hint": "Official xAI OpenAI-compatible API endpoint.",
+      "key_url": "https://console.x.ai",
+      "docs_url": "https://docs.x.ai/",
+      "description": "Fast synthesis via xAI Grok models."
+    },
+    {
+      "id": "lmstudio",
+      "name": "LM Studio (Local)",
+      "api_style": "openai",
+      "default_base_url": "http://localhost:1234/v1",
+      "default_model": "local-model",
+      "suggested_models": [
+        "local-model"
+      ],
+      "requires_api_key": false,
+      "env_var": "",
+      "badge": "Local GUI",
+      "setup_hint": "Start LM Studio Local Server on http://localhost:1234/v1.",
+      "key_url": "https://lmstudio.ai/",
+      "docs_url": "https://lmstudio.ai/docs",
+      "description": "Zero-key local GUI inference server via OpenAI-compatible API."
+    },
+    {
+      "id": "vllm",
+      "name": "vLLM / MLX-LM / llama.cpp",
+      "api_style": "openai",
+      "default_base_url": "http://localhost:8000/v1",
+      "default_model": "default",
+      "suggested_models": [
+        "default",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "requires_api_key": false,
+      "env_var": "",
+      "badge": "Self-Hosted Server",
+      "setup_hint": "Point to your local vLLM, mlx_lm.server, or llama-server on port 8000.",
+      "key_url": "https://docs.vllm.ai/",
+      "docs_url": "https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html",
+      "description": "Self-hosted GPU/Apple Silicon OpenAI-compatible inference server."
+    },
+    {
+      "id": "custom",
+      "name": "Custom OpenAI-Compatible",
+      "api_style": "openai",
+      "default_base_url": "",
+      "default_model": "",
+      "suggested_models": [],
+      "requires_api_key": false,
+      "env_var": "OPENAI_API_KEY",
+      "badge": "Custom URL",
+      "setup_hint": "Any vLLM, MLX-LM, OneAPI, or self-hosted OpenAI-compatible /v1 endpoint.",
+      "key_url": "",
+      "docs_url": "",
+      "description": "Connect any OpenAI-compatible chat completions endpoint."
+    }
+  ],
+  "target_languages": [
+    {
+      "code": "none",
+      "label": "None (Monolingual)",
+      "native_label": "Original Only",
+      "english_name": "None"
+    },
+    {
+      "code": "zh",
+      "label": "中文 (Chinese)",
+      "native_label": "中文",
+      "english_name": "Simplified Chinese"
+    },
+    {
+      "code": "en",
+      "label": "English",
+      "native_label": "English",
+      "english_name": "English"
+    },
+    {
+      "code": "ja",
+      "label": "日本語 (Japanese)",
+      "native_label": "日本語",
+      "english_name": "Japanese"
+    },
+    {
+      "code": "ko",
+      "label": "한국어 (Korean)",
+      "native_label": "한국어",
+      "english_name": "Korean"
+    },
+    {
+      "code": "es",
+      "label": "Español (Spanish)",
+      "native_label": "Español",
+      "english_name": "Spanish"
+    },
+    {
+      "code": "fr",
+      "label": "Français (French)",
+      "native_label": "Français",
+      "english_name": "French"
+    },
+    {
+      "code": "de",
+      "label": "Deutsch (German)",
+      "native_label": "Deutsch",
+      "english_name": "German"
+    },
+    {
+      "code": "pt",
+      "label": "Português (Portuguese)",
+      "native_label": "Português",
+      "english_name": "Portuguese"
+    }
+  ]
+}
