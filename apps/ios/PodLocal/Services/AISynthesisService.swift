@@ -1,0 +1,510 @@
+import Foundation
+
+/// Live AI connection tester + standalone on-iPhone Podwise 7-section note synthesis
+/// (plus optional Groq Free / OpenAI Whisper audio transcription).
+enum AISynthesisService {
+    struct ConnectionTestResult: Sendable {
+        let ok: Bool
+        let latencyMs: Int
+        let message: String
+    }
+
+    enum SynthesisError: LocalizedError {
+        case missingConfiguration(String)
+        case invalidEndpoint(String)
+        case httpFailure(Int, String)
+        case invalidJSON(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .missingConfiguration(let msg): return msg
+            case .invalidEndpoint(let url): return "Invalid API Base URL: \(url)"
+            case .httpFailure(_, let detail): return detail
+            case .invalidJSON(let detail): return "Could not parse AI notes JSON: \(detail)"
+            }
+        }
+    }
+
+    // MARK: - 1. Live AI Connection Probe
+
+    static func testConnection(
+        preset: AIProviderPreset,
+        baseURL: String,
+        model: String,
+        apiKey: String
+    ) async -> ConnectionTestResult {
+        let cleanedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if preset.requiresAPIKey && cleanedKey.isEmpty {
+            return ConnectionTestResult(ok: false, latencyMs: 0, message: "Paste your \(preset.name) API key first.")
+        }
+
+        let started = Date()
+        do {
+            let reply = try await callChatCompletion(
+                preset: preset,
+                baseURL: baseURL,
+                model: model,
+                apiKey: cleanedKey,
+                systemPrompt: "Reply with exactly: OK",
+                userPrompt: "Ping",
+                maxTokens: 16
+            )
+            let ms = Int(Date().timeIntervalSince(started) * 1000)
+            let preview = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+            return ConnectionTestResult(
+                ok: true,
+                latencyMs: ms,
+                message: "Connected to \(preset.name) (\(model)) in \(ms)ms · \(preview.prefix(24))"
+            )
+        } catch {
+            let ms = Int(Date().timeIntervalSince(started) * 1000)
+            return ConnectionTestResult(ok: false, latencyMs: ms, message: error.localizedDescription)
+        }
+    }
+
+    // MARK: - 2. Standalone On-iPhone Podwise 7-Section Note Synthesis
+
+    static func synthesizePodwiseNotes(
+        for episode: EpisodeDetail,
+        shownotesText: String?,
+        progressHandler: @escaping @Sendable (String) -> Void
+    ) async throws -> EpisodeNotes {
+        let cfg = SharedConfigStore.shared
+        let preset = AIProviderPreset.preset(for: cfg.aiProviderID)
+        let baseURL = cfg.customBaseURL(for: preset.id)
+        let model = cfg.customModel(for: preset.id)
+        let apiKey = cfg.aiAPIKey(for: preset.id)
+
+        if preset.requiresAPIKey && apiKey.isEmpty {
+            throw SynthesisError.missingConfiguration("Add a free Gemini or Groq API key in Settings → AI Providers to generate notes on iPhone.")
+        }
+
+        // Gather existing transcript OR optionally transcribe via Groq/OpenAI Whisper if audio is available
+        var transcriptSegments: [TranscriptTurn] = episode.allTurns
+
+        if transcriptSegments.isEmpty,
+           let audioRaw = episode.audioURL,
+           let audioURL = URL(string: audioRaw),
+           let whisperCreds = resolveWhisperCredentials(cfg: cfg) {
+            progressHandler("Transcribing audio via \(whisperCreds.preset.name) Whisper…")
+            if let transcribed = try? await transcribeViaWhisper(
+                audioURL: audioURL,
+                preset: whisperCreds.preset,
+                apiKey: whisperCreds.apiKey
+            ), !transcribed.isEmpty {
+                transcriptSegments = transcribed
+            }
+        }
+
+        let targetLang = cfg.targetLanguage
+        let wantBilingual = targetLang != "none"
+        let targetLangLabel = TargetLanguageOption.all.first(where: { $0.code == targetLang })?.label ?? targetLang
+
+        progressHandler("Synthesizing Podwise notes with \(preset.name)…")
+
+        let sourceMaterial: String
+        if !transcriptSegments.isEmpty {
+            sourceMaterial = transcriptSegments.prefix(120).map { t in
+                "[\(t.time)] \(t.speaker): \(t.text)"
+            }.joined(separator: "\n")
+        } else {
+            let fallbackNotes = [
+                shownotesText,
+                episode.metadata.podcast?.description,
+                episode.notes.summary?.text
+            ]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n\n")
+
+            sourceMaterial = fallbackNotes.isEmpty
+                ? "Podcast: \(episode.podcastTitle)\nEpisode Title: \(episode.displayTitle)"
+                : "Podcast: \(episode.podcastTitle)\nEpisode Title: \(episode.displayTitle)\n\nEpisode Description & Shownotes:\n\(String(fallbackNotes.prefix(12000)))"
+        }
+
+        let bilingualRule = wantBilingual
+            ? "Include natural \(targetLangLabel) translations in every `translation`, `question_zh`, `answer_zh`, `term_zh`, `description_zh`, and `title_zh` field."
+            : "Leave all `translation` and `*_zh` fields as null."
+
+        let systemPrompt = """
+        You are PodLocal, an expert podcast intelligence editor replicating Podwise's structured notes.
+        Return ONLY valid raw JSON (no markdown fences, no commentary) matching this exact schema:
+        {
+          "is_bilingual": \(wantBilingual ? "true" : "false"),
+          "target_language": "\(targetLang)",
+          "speakers": ["Host", "Guest"],
+          "summary": { "text": "Concise 3-4 sentence executive summary", "translation": null },
+          "takeaways": [
+            { "text": "Actionable insight 1", "translation": null }
+          ],
+          "qas": [
+            { "question": "Key question discussed", "question_zh": null, "answer": "Grounded concise answer", "answer_zh": null, "timestamp": "00:00", "start": 0 }
+          ],
+          "keywords": [
+            { "term": "Concept or entity", "term_zh": null, "description": "Clear 1-sentence explanation", "description_zh": null, "category": "Concept" }
+          ],
+          "highlights": [
+            { "time": "00:00", "start": 0, "speaker": "Speaker", "text": "Memorable core quote or thesis", "translation": null }
+          ],
+          "mindmap": [
+            {
+              "title": "Part 1: Core Theme",
+              "title_zh": null,
+              "chapters": [
+                {
+                  "title": "Topic 1",
+                  "title_zh": null,
+                  "bullets": [{ "text": "Key point", "translation": null }]
+                }
+              ]
+            }
+          ],
+          "chapters": [
+            { "title": "Chapter Title", "title_zh": null, "time": "00:00", "start": 0, "summary": "1-sentence chapter recap", "summary_zh": null }
+          ]
+        }
+        Requirements:
+        - Produce 4-6 crisp takeaways, 3-5 Q&As, 5-8 glossary keywords, 3-5 highlights, 2-3 mindmap parts, and 3-6 logical chapters.
+        - \(bilingualRule)
+        - Stay strictly faithful to the provided material; do not invent facts.
+        """
+
+        let rawReply = try await callChatCompletion(
+            preset: preset,
+            baseURL: baseURL,
+            model: model,
+            apiKey: apiKey,
+            systemPrompt: systemPrompt,
+            userPrompt: sourceMaterial,
+            maxTokens: 4096
+        )
+
+        let jsonString = extractJSONObject(from: rawReply)
+        guard let data = jsonString.data(using: .utf8) else {
+            throw SynthesisError.invalidJSON("Empty response")
+        }
+
+        let decoded: EpisodeNotes
+        do {
+            decoded = try JSONDecoder().decode(EpisodeNotes.self, from: data)
+        } catch {
+            throw SynthesisError.invalidJSON(error.localizedDescription)
+        }
+
+        // Attach real Whisper/existing transcript turns onto the generated chapters so synced playback works!
+        let mergedChapters = attachTurns(transcriptSegments, to: decoded.chapters, fallbackText: shownotesText)
+        return EpisodeNotes(
+            isBilingual: wantBilingual || decoded.hasAnyTranslation,
+            targetLanguage: targetLang,
+            speakers: decoded.speakers.isEmpty ? ["Host"] : decoded.speakers,
+            summary: decoded.summary,
+            takeaways: decoded.takeaways,
+            qas: decoded.qas,
+            keywords: decoded.keywords,
+            highlights: decoded.highlights,
+            mindmap: decoded.mindmap,
+            chapters: mergedChapters
+        )
+    }
+
+    // MARK: - 3. Optional Whisper Transcription via Groq Free / OpenAI
+
+    private static func resolveWhisperCredentials(cfg: SharedConfigStore) -> (preset: AIProviderPreset, apiKey: String)? {
+        // Prefer active provider if it supports Whisper; otherwise check Groq (free!) then OpenAI
+        let orderedIDs = [cfg.aiProviderID, "groq", "openai"]
+        for id in orderedIDs {
+            let preset = AIProviderPreset.preset(for: id)
+            if preset.supportsWhisper {
+                let key = cfg.aiAPIKey(for: id)
+                if !key.isEmpty {
+                    return (preset, key)
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func transcribeViaWhisper(
+        audioURL: URL,
+        preset: AIProviderPreset,
+        apiKey: String
+    ) async throws -> [TranscriptTurn] {
+        // Check Content-Length first so we stay cleanly under Whisper's 24 MB single-request limit
+        var headReq = URLRequest(url: audioURL, timeoutInterval: 12)
+        headReq.httpMethod = "HEAD"
+        if let (_, headResp) = try? await URLSession.shared.data(for: headReq),
+           let http = headResp as? HTTPURLResponse,
+           let lenStr = http.value(forHTTPHeaderField: "Content-Length"),
+           let bytes = Int64(lenStr),
+           bytes > 24 * 1024 * 1024 {
+            return []
+        }
+
+        let (audioData, audioResp) = try await URLSession.shared.data(from: audioURL)
+        guard let httpAudio = audioResp as? HTTPURLResponse,
+              (200..<300).contains(httpAudio.statusCode),
+              audioData.count <= 24 * 1024 * 1024 else {
+            return []
+        }
+
+        let cleanBase = preset.defaultBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: "\(cleanBase)/audio/transcriptions") else { return [] }
+
+        let boundary = "PodLocalBoundary-\(UUID().uuidString)"
+        var body = Data()
+        func appendField(_ name: String, _ value: String) {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".utf8))
+            body.append(Data("\(value)\r\n".utf8))
+        }
+
+        appendField("model", preset.whisperModel ?? "whisper-large-v3-turbo")
+        appendField("response_format", "verbose_json")
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"episode.mp3\"\r\n".utf8))
+        body.append(Data("Content-Type: audio/mpeg\r\n\r\n".utf8))
+        body.append(audioData)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+
+        var req = URLRequest(url: url, timeoutInterval: 90)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        req.httpBody = body
+
+        let (respData, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let obj = try? JSONSerialization.jsonObject(with: respData) as? [String: Any],
+              let segments = obj["segments"] as? [[String: Any]] else {
+            return []
+        }
+
+        var turns: [TranscriptTurn] = []
+        for (idx, seg) in segments.enumerated() {
+            let start = (seg["start"] as? Double) ?? 0
+            let end = (seg["end"] as? Double) ?? start
+            let text = ((seg["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            turns.append(
+                TranscriptTurn(
+                    index: idx,
+                    speaker: "Speaker",
+                    time: TimeFormatting.formatSeconds(start),
+                    start: start,
+                    end: end,
+                    text: text
+                )
+            )
+        }
+        return turns
+    }
+
+    // MARK: - Low-Level Provider Client
+
+    static func callChatCompletion(
+        preset: AIProviderPreset,
+        baseURL: String,
+        model: String,
+        apiKey: String,
+        systemPrompt: String,
+        userPrompt: String,
+        maxTokens: Int
+    ) async throws -> String {
+        let cleanBase = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+
+        switch preset.apiStyle {
+        case .openAICompatible:
+            guard let url = URL(string: "\(cleanBase)/chat/completions") else {
+                throw SynthesisError.invalidEndpoint(cleanBase)
+            }
+            var req = URLRequest(url: url, timeoutInterval: 60)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            if !apiKey.isEmpty {
+                req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            }
+            let payload: [String: Any] = [
+                "model": model,
+                "temperature": 0.2,
+                "max_tokens": maxTokens,
+                "messages": [
+                    ["role": "system", "content": systemPrompt],
+                    ["role": "user", "content": userPrompt]
+                ]
+            ]
+            req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            let (data, response): (Data, URLResponse)
+            do {
+                (data, response) = try await URLSession.shared.data(for: req)
+            } catch {
+                throw SynthesisError.missingConfiguration(
+                    friendlyNetworkError(error, providerName: preset.name, baseURL: cleanBase)
+                )
+            }
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                throw SynthesisError.httpFailure(
+                    http.statusCode,
+                    friendlyHTTPError(statusCode: http.statusCode, data: data, providerName: preset.name, model: model)
+                )
+            }
+            let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if let choices = obj?["choices"] as? [[String: Any]],
+               let message = choices.first?["message"] as? [String: Any],
+               let content = message["content"] as? String {
+                return content.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            throw SynthesisError.invalidJSON("Missing choices[0].message.content")
+
+        case .anthropic:
+            guard let url = URL(string: "\(cleanBase)/messages") else {
+                throw SynthesisError.invalidEndpoint(cleanBase)
+            }
+            var req = URLRequest(url: url, timeoutInterval: 60)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            let payload: [String: Any] = [
+                "model": model,
+                "max_tokens": maxTokens,
+                "system": systemPrompt,
+                "messages": [
+                    ["role": "user", "content": userPrompt]
+                ]
+            ]
+            req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            let (data, response): (Data, URLResponse)
+            do {
+                (data, response) = try await URLSession.shared.data(for: req)
+            } catch {
+                throw SynthesisError.missingConfiguration(
+                    friendlyNetworkError(error, providerName: preset.name, baseURL: cleanBase)
+                )
+            }
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                throw SynthesisError.httpFailure(
+                    http.statusCode,
+                    friendlyHTTPError(statusCode: http.statusCode, data: data, providerName: preset.name, model: model)
+                )
+            }
+            let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if let blocks = obj?["content"] as? [[String: Any]],
+               let text = blocks.first?["text"] as? String {
+                return text.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            throw SynthesisError.invalidJSON("Missing content[0].text")
+        }
+    }
+
+    private static func friendlyHTTPError(statusCode: Int, data: Data, providerName: String, model: String) -> String {
+        switch statusCode {
+        case 401, 403:
+            return "Invalid \(providerName) API key — check for missing characters or extra spaces and verify key permissions."
+        case 404:
+            return "Model '\(model)' was not found on \(providerName). Pick a suggested model chip or verify the Base URL."
+        case 429:
+            return "\(providerName) rate limit or free quota reached. Wait a moment or switch to another free preset (Gemini / Groq)."
+        case 500...599:
+            return "\(providerName) service is temporarily unavailable (HTTP \(statusCode)). Please retry in a few seconds."
+        default:
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let err = obj["error"] as? [String: Any],
+               let msg = err["message"] as? String, !msg.isEmpty {
+                return String(msg.prefix(180))
+            }
+            return "Unexpected response from \(providerName) (HTTP \(statusCode))."
+        }
+    }
+
+    private static func friendlyNetworkError(_ error: Error, providerName: String, baseURL: String) -> String {
+        let lowerURL = baseURL.lowercased()
+        let isLocalTarget = lowerURL.contains("localhost") || lowerURL.contains("127.0.0.1")
+        if isLocalTarget {
+            return "Cannot reach \(baseURL) from iPhone — localhost points to your phone itself. Use your Mac/NAS LAN IP (e.g. http://192.168.1.10:11434/v1) or Tailscale IP."
+        }
+        if let urlErr = error as? URLError {
+            switch urlErr.code {
+            case .notConnectedToInternet:
+                return "Your iPhone appears offline. Reconnect to Wi-Fi or cellular data to reach \(providerName)."
+            case .timedOut:
+                return "Connection to \(providerName) timed out. If using a LAN/Tailscale server, verify it is running and iOS Local Network permission is enabled."
+            case .cannotConnectToHost, .cannotFindHost:
+                return "Could not reach \(providerName) (\(baseURL)). Check the URL, LAN/Tailscale IP, and iOS Settings → PodLocal → Local Network."
+            default:
+                break
+            }
+        }
+        return "Network error reaching \(providerName): \(error.localizedDescription)"
+    }
+
+    private static func extractJSONObject(from raw: String) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("```") {
+            if let firstNewline = text.firstIndex(of: "\n") {
+                text = String(text[text.index(after: firstNewline)...])
+            }
+            if let closing = text.range(of: "```", options: .backwards) {
+                text = String(text[..<closing.lowerBound])
+            }
+        }
+        if let firstBrace = text.firstIndex(of: "{"),
+           let lastBrace = text.lastIndex(of: "}") {
+            return String(text[firstBrace...lastBrace])
+        }
+        return text
+    }
+
+    private static func attachTurns(
+        _ turns: [TranscriptTurn],
+        to chapters: [EpisodeChapter],
+        fallbackText: String?
+    ) -> [EpisodeChapter] {
+        if !turns.isEmpty {
+            if chapters.isEmpty {
+                return [
+                    EpisodeChapter(title: "Full Transcript", time: "00:00", start: 0, turns: turns)
+                ]
+            }
+            let sortedChapters = chapters.sorted { ($0.start ?? 0) < ($1.start ?? 0) }
+            var buckets: [[TranscriptTurn]] = Array(repeating: [], count: sortedChapters.count)
+            for turn in turns {
+                var targetIdx = 0
+                for (i, ch) in sortedChapters.enumerated() {
+                    if (ch.start ?? 0) <= turn.start + 1 {
+                        targetIdx = i
+                    }
+                }
+                buckets[targetIdx].append(turn)
+            }
+            return sortedChapters.enumerated().map { idx, ch in
+                EpisodeChapter(
+                    title: ch.title,
+                    titleZh: ch.titleZh,
+                    time: ch.time ?? TimeFormatting.formatSeconds(ch.start ?? 0),
+                    start: ch.start ?? 0,
+                    summary: ch.summary,
+                    summaryZh: ch.summaryZh,
+                    turns: buckets[idx]
+                )
+            }
+        }
+
+        if !chapters.isEmpty {
+            return chapters
+        }
+
+        if let notes = fallbackText, !notes.isEmpty {
+            return [
+                EpisodeChapter(
+                    title: "Episode Shownotes",
+                    time: "00:00",
+                    start: 0,
+                    turns: [
+                        TranscriptTurn(index: 0, speaker: "Shownotes", time: "00:00", start: 0, end: 0, text: notes)
+                    ]
+                )
+            ]
+        }
+        return []
+    }
+}

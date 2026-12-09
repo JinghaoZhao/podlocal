@@ -78,10 +78,14 @@ docker compose exec ollama ollama pull qwen3:8b
 
 ### 4. Mobile PWA & Native SwiftUI iOS App (`apps/ios/`)
 - **Mobile PWA (iOS & Android today)**: Open your PodLocal URL on mobile Safari/Chrome and tap **Add to Home Screen** — includes `manifest.json`, Lock Screen `MediaSession` controls, and responsive reader UI.
-- **Native SwiftUI iOS App (`apps/ios/`)**: Standalone + Multi-Device Sync SwiftUI client (`iOS 17.0+`, zero external SPM deps) with Apple iTunes discovery, native `AVPlayer` + Dynamic Island / Lock Screen controls, Keychain BYO AI (Gemini/DeepSeek/OpenRouter), and an iOS **Share Extension** (*"Send to PodLocal"*). Build directly in Xcode (`apps/ios/PodLocal.xcodeproj`) — TestFlight public beta currently in Apple review. See [`apps/ios/`](./apps/ios/).
+- **Native SwiftUI iOS App (`apps/ios/`, `v1.1`)**: Standalone + Multi-Device Sync SwiftUI client (`iOS 17.0+`, zero external SPM deps) with Podwise/Snipd-grade Now Playing (`Player | Transcript | Chapters`, live synced bilingual subtitles, 1-tap `✨ Clip Highlight`, Sleep Timer, 0.75×–3.0× speed, AirPlay), 10 visual BYO AI providers with live connection test & optional Groq/OpenAI Whisper transcription, Apple iTunes discovery + Subscriptions, synced Reader + visual Mindmap + 5-format export, and an iOS **Share Extension**. Build directly in Xcode (`apps/ios/PodLocal.xcodeproj`) — see [`apps/ios/`](./apps/ios/).
 
 <div align="center">
-  <img src="./assets/ios-library.png" alt="PodLocal Native SwiftUI iOS App — Standalone & Self-Hosted Sync Library" width="280" />
+  <img src="./assets/ios-library.png" alt="PodLocal iOS Library" width="250" />
+  &nbsp;
+  <img src="./assets/ios-player.png" alt="PodLocal iOS Now Playing with Live Bilingual Subtitles & Clip Highlight" width="250" />
+  &nbsp;
+  <img src="./assets/ios-settings.png" alt="PodLocal iOS Visual AI Provider Settings" width="250" />
 </div>
 
 ### 5. AI Agent Skill (Antigravity / Claude Code / Codex / Cursor)

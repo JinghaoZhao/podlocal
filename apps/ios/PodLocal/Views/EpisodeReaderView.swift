@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct EpisodeReaderView: View {
     enum ReaderSection: String, CaseIterable, Identifiable {
@@ -22,6 +23,30 @@ struct EpisodeReaderView: View {
     @State private var languageMode: LanguageDisplayMode = .bilingual
     @State private var showAskSheet = false
 
+    // In-episode search
+    @State private var showInEpisodeSearch = false
+    @State private var searchQuery = ""
+
+    // Synced transcript controls
+    @State private var autoFollowTranscript = true
+
+    // Mindmap expand/collapse state
+    @State private var expandedMindmapPartIDs: Set<String> = []
+    @State private var initializedMindmap = false
+
+    // Multi-format export sheet
+    @State private var exportSheetPayload: ExportPayload?
+
+    private struct ExportPayload: Identifiable {
+        let id = UUID()
+        let format: EpisodeExporter.Format
+        let content: String
+    }
+
+    private var currentDetail: EpisodeDetail? {
+        appState.episodeDetails[card.episodeID] ?? detail
+    }
+
     private var showOriginal: Bool {
         languageMode == .bilingual || languageMode == .original
     }
@@ -30,26 +55,64 @@ struct EpisodeReaderView: View {
         languageMode == .bilingual || languageMode == .translated
     }
 
+    private var isGenerating: Bool {
+        appState.generatingEpisodeIDs.contains(card.episodeID)
+    }
+
+    private var isThisEpisodeActive: Bool {
+        appState.player.currentTrack?.id == card.episodeID
+    }
+
+    private var cleanedQuery: String {
+        searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var body: some View {
         Group {
-            if let detail {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        headerCard(detail: detail)
+            if let ep = currentDetail {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            headerCard(detail: ep)
 
-                        if detail.notes.hasAnyTranslation {
-                            languagePicker(detail: detail)
+                            if needsAIGeneration(ep) || isGenerating {
+                                generateAINotesBanner(detail: ep)
+                            }
+
+                            if ep.notes.hasAnyTranslation {
+                                languagePicker(detail: ep)
+                            }
+
+                            sectionPillBar(detail: ep)
+
+                            if showInEpisodeSearch {
+                                searchFieldBar
+                            }
+
+                            sectionContent(detail: ep)
                         }
-
-                        sectionPillBar
-
-                        sectionContent(detail: detail)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
+                        .padding(.bottom, 140)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .padding(.bottom, 120)
+                    .background(Color(.systemGroupedBackground))
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 12).onChanged { _ in
+                            if selectedSection == .transcript && autoFollowTranscript {
+                                autoFollowTranscript = false
+                            }
+                        }
+                    )
+                    .onChange(of: activeTurnID(in: ep)) { _, newTurnID in
+                        guard selectedSection == .transcript,
+                              autoFollowTranscript,
+                              isThisEpisodeActive,
+                              let targetID = newTurnID else { return }
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            proxy.scrollTo(targetID, anchor: .center)
+                        }
+                    }
                 }
-                .background(Color(.systemGroupedBackground))
             } else if isLoading {
                 ProgressView("Loading episode notes…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -65,59 +128,114 @@ struct EpisodeReaderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if let detail {
+                if let ep = currentDetail {
                     Button {
-                        showAskSheet = true
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showInEpisodeSearch.toggle()
+                            if !showInEpisodeSearch {
+                                searchQuery = ""
+                            }
+                        }
                     } label: {
-                        Image(systemName: "sparkles")
+                        Image(systemName: showInEpisodeSearch ? "magnifyingglass.circle.fill" : "magnifyingglass")
                     }
-                    .accessibilityLabel("Ask This Episode")
+                    .accessibilityLabel("Search Inside Episode")
 
-                    ShareLink(item: buildShareMarkdown(detail)) {
-                        Image(systemName: "square.and.arrow.up")
+                    Menu {
+                        Section("Export Episode") {
+                            ForEach(EpisodeExporter.Format.allCases) { format in
+                                Button {
+                                    let content = EpisodeExporter.export(ep, format: format)
+                                    exportSheetPayload = ExportPayload(format: format, content: content)
+                                } label: {
+                                    Label(format.rawValue, systemImage: format.iconName)
+                                }
+                            }
+                        }
+                        Section("AI Notes") {
+                            Button {
+                                Task {
+                                    await appState.generateAINotesOnDevice(for: ep.episodeID)
+                                }
+                            } label: {
+                                Label("Regenerate / Translate AI Notes", systemImage: "sparkles")
+                            }
+                            .disabled(isGenerating)
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel("Export and AI Actions")
                 }
             }
         }
         .sheet(isPresented: $showAskSheet) {
-            if let detail {
-                NavigationStack {
-                    AskAIView(fixedEpisode: detail)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button("Done") { showAskSheet = false }
-                            }
-                        }
-                }
+            if let ep = currentDetail {
+                AskAIView(fixedEpisode: ep)
             }
+        }
+        .sheet(item: $exportSheetPayload) { payload in
+            ExportPreviewSheet(format: payload.format, content: payload.content)
         }
         .task {
             isLoading = true
-            detail = await appState.loadDetail(for: card.episodeID)
-            if let d = detail, !d.notes.hasAnyTranslation {
-                languageMode = .original
+            let loaded = await appState.loadDetail(for: card.episodeID)
+            detail = loaded
+            if let d = loaded {
+                if !d.notes.hasAnyTranslation {
+                    languageMode = .original
+                }
+                if !initializedMindmap {
+                    expandedMindmapPartIDs = Set(d.notes.mindmap.map(\.id))
+                    initializedMindmap = true
+                }
             }
+            #if DEBUG
+            if let sectionArg = appState.previewReaderSection {
+                switch sectionArg {
+                case "transcript": selectedSection = .transcript
+                case "mindmap": selectedSection = .mindmap
+                case "highlights": selectedSection = .highlights
+                case "takeaways": selectedSection = .takeaways
+                default: selectedSection = .summary
+                }
+                appState.previewReaderSection = nil
+            }
+            #endif
             isLoading = false
         }
     }
 
-    // MARK: - Header & Controls
+    private func needsAIGeneration(_ detail: EpisodeDetail) -> Bool {
+        detail.notes.takeaways.isEmpty
+            && detail.notes.qas.isEmpty
+            && detail.notes.keywords.isEmpty
+            && detail.notes.mindmap.isEmpty
+    }
+
+    private func activeTurnID(in detail: EpisodeDetail) -> String? {
+        guard isThisEpisodeActive else { return nil }
+        return appState.player.activeTurn(in: detail.allTurns)?.id
+    }
+
+    // MARK: - Compact Header + Live Progress
 
     private func headerCard(detail: EpisodeDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
                 PodcastArtworkView(
                     urlString: detail.metadata.episode?.coverURL ?? detail.metadata.podcast?.coverURL,
                     title: detail.podcastTitle,
-                    size: 76,
-                    cornerRadius: 16
+                    size: 68,
+                    cornerRadius: 14
                 )
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(detail.podcastTitle)
                         .font(.caption.weight(.bold))
                         .foregroundStyle(PodLocalTheme.primary)
                         .textCase(.uppercase)
+                        .lineLimit(1)
 
                     Text(detail.displayTitle)
                         .font(.headline)
@@ -135,41 +253,139 @@ struct EpisodeReaderView: View {
                 }
             }
 
-            HStack(spacing: 10) {
+            // Live Playing Progress Bar when active
+            if isThisEpisodeActive {
+                VStack(spacing: 4) {
+                    ProgressView(value: appState.player.progress)
+                        .tint(PodLocalTheme.primary)
+                    HStack {
+                        Text(TimeFormatting.formatSeconds(appState.player.currentTime))
+                        Spacer()
+                        Text("-\(TimeFormatting.formatSeconds(max(0, appState.player.duration - appState.player.currentTime)))")
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+            }
+
+            HStack(spacing: 8) {
                 Button {
-                    if appState.player.currentTrack?.id == detail.episodeID {
+                    if isThisEpisodeActive {
                         appState.player.togglePlayPause()
                     } else {
                         appState.playEpisode(detail)
                     }
                 } label: {
-                    let isThisPlaying = appState.player.currentTrack?.id == detail.episodeID && appState.player.isPlaying
-                    Label(isThisPlaying ? "Pause Audio" : "Play Episode", systemImage: isThisPlaying ? "pause.fill" : "play.fill")
+                    let isPlaying = isThisEpisodeActive && appState.player.isPlaying
+                    Label(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 9)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(PodLocalTheme.primary)
+                .tint(PodLocalTheme.primarySolid)
 
                 Button {
                     showAskSheet = true
                 } label: {
                     Label("Ask AI", systemImage: "sparkles")
                         .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                }
+                .buttonStyle(.bordered)
+                .tint(PodLocalTheme.primary)
+
+                Menu {
+                    ForEach(EpisodeExporter.Format.allCases) { format in
+                        Button {
+                            let content = EpisodeExporter.export(detail, format: format)
+                            exportSheetPayload = ExportPayload(format: format, content: content)
+                        } label: {
+                            Label(format.rawValue, systemImage: format.iconName)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 10)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Export Episode Notes")
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Standalone On-iPhone AI Note Generation Banner
+
+    private func generateAINotesBanner(detail: EpisodeDetail) -> some View {
+        let _ = appState.settingsVersion
+        let aiReady = SharedConfigStore.shared.isActiveAIReady
+        let activePreset = AIProviderPreset.preset(for: SharedConfigStore.shared.aiProviderID)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "sparkles")
+                    .font(.title3)
+                    .foregroundStyle(PodLocalTheme.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isGenerating ? "Generating Podwise Notes…" : "Generate 7-Section Podwise Notes")
+                        .font(.subheadline.weight(.bold))
+                    Text(
+                        isGenerating
+                            ? (appState.generationStatusByEpisode[detail.episodeID] ?? "Synthesizing…")
+                            : (aiReady
+                                ? "Uses \(activePreset.name) (\(SharedConfigStore.shared.customModel(for: activePreset.id))) directly on your iPhone."
+                                : "Add a free Google Gemini or Groq API key in Settings to unlock instant on-iPhone AI notes.")
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+
+            if isGenerating {
+                ProgressView()
+                    .tint(PodLocalTheme.primary)
+            } else if aiReady {
+                Button {
+                    Task {
+                        await appState.generateAINotesOnDevice(for: detail.episodeID)
+                    }
+                } label: {
+                    Label("Generate Podwise Notes (AI)", systemImage: "sparkles")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(PodLocalTheme.primarySolid)
+            } else {
+                Button {
+                    appState.selectedTab = 3
+                } label: {
+                    Label("Configure Free Gemini / Groq Key in Settings", systemImage: "key.fill")
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                 }
                 .buttonStyle(.bordered)
                 .tint(PodLocalTheme.primary)
             }
         }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(14)
+        .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 1)
+        )
     }
 
     private func languagePicker(detail: EpisodeDetail) -> some View {
-        let targetName = TargetLanguageOption.label(for: detail.notes.targetLanguage ?? "zh")
+        let targetCode = detail.notes.targetLanguage ?? SharedConfigStore.shared.targetLanguage
+        let targetName = TargetLanguageOption.label(for: targetCode == "none" ? "zh" : targetCode)
         return Picker("Language Mode", selection: $languageMode) {
             Text("Original").tag(LanguageDisplayMode.original)
             Text("Bilingual").tag(LanguageDisplayMode.bilingual)
@@ -178,31 +394,90 @@ struct EpisodeReaderView: View {
         .pickerStyle(.segmented)
     }
 
-    private var sectionPillBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(ReaderSection.allCases) { sec in
-                    let active = selectedSection == sec
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            selectedSection = sec
-                        }
-                    } label: {
-                        Text(sec.rawValue)
+    private func sectionPillBar(detail: EpisodeDetail) -> some View {
+        ScrollViewReader { pillProxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ReaderSection.allCases) { sec in
+                        let active = selectedSection == sec
+                        let badgeCount = sectionCount(sec, detail: detail)
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                selectedSection = sec
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text(sec.rawValue)
+                                if let count = badgeCount, count > 0 {
+                                    Text("\(count)")
+                                        .font(.caption2.monospacedDigit().weight(.bold))
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(
+                                            active ? Color.white.opacity(0.22) : Color.secondary.opacity(0.14),
+                                            in: Capsule()
+                                        )
+                                }
+                            }
                             .font(.subheadline.weight(active ? .semibold : .medium))
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, 13)
                             .padding(.vertical, 8)
                             .background(
-                                active ? PodLocalTheme.primary : Color(.secondarySystemGroupedBackground),
+                                active ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
                                 in: Capsule()
                             )
                             .foregroundStyle(active ? .white : .primary)
+                        }
+                        .buttonStyle(.plain)
+                        .id(sec)
                     }
-                    .buttonStyle(.plain)
+                }
+                .padding(.vertical, 2)
+            }
+            .onAppear {
+                pillProxy.scrollTo(selectedSection, anchor: .center)
+            }
+            .onChange(of: selectedSection) { _, newSection in
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    pillProxy.scrollTo(newSection, anchor: .center)
                 }
             }
-            .padding(.vertical, 2)
         }
+    }
+
+    private func sectionCount(_ section: ReaderSection, detail: EpisodeDetail) -> Int? {
+        switch section {
+        case .summary: return nil
+        case .takeaways: return detail.notes.takeaways.count
+        case .qas: return detail.notes.qas.count
+        case .keywords: return detail.notes.keywords.count
+        case .highlights: return detail.notes.highlights.count
+        case .mindmap: return detail.notes.mindmap.count
+        case .transcript: return detail.allTurns.count
+        }
+    }
+
+    private var searchFieldBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Filter notes, glossary, highlights, or transcript…", text: $searchQuery)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !searchQuery.isEmpty {
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // MARK: - 7 Podwise Sections
@@ -227,6 +502,11 @@ struct EpisodeReaderView: View {
         }
     }
 
+    private func matchesSearch(_ texts: String?...) -> Bool {
+        guard !cleanedQuery.isEmpty else { return true }
+        return texts.compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(cleanedQuery) }
+    }
+
     @ViewBuilder
     private func bilingualBlock(original: String, translation: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -234,12 +514,14 @@ struct EpisodeReaderView: View {
                 Text(original)
                     .font(.body)
                     .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
             if showTranslation, let translation, !translation.isEmpty {
                 Text(translation)
                     .font(.subheadline)
                     .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -266,17 +548,18 @@ struct EpisodeReaderView: View {
     }
 
     private func takeawaysSection(_ takeaways: [BilingualText]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if takeaways.isEmpty {
-                emptyNotePlaceholder("No key takeaways available.")
+        let filtered = takeaways.filter { matchesSearch($0.text, $0.translation) }
+        return VStack(alignment: .leading, spacing: 12) {
+            if filtered.isEmpty {
+                emptyNotePlaceholder(cleanedQuery.isEmpty ? "No key takeaways available." : "No takeaways match \"\(cleanedQuery)\".")
             } else {
-                ForEach(Array(takeaways.enumerated()), id: \.offset) { idx, item in
+                ForEach(Array(filtered.enumerated()), id: \.offset) { idx, item in
                     HStack(alignment: .top, spacing: 10) {
                         Text("\(idx + 1)")
                             .font(.caption.bold())
                             .foregroundStyle(.white)
                             .frame(width: 22, height: 22)
-                            .background(PodLocalTheme.primary, in: Circle())
+                            .background(PodLocalTheme.primarySolid, in: Circle())
                             .padding(.top, 2)
 
                         bilingualBlock(original: item.text, translation: item.translation)
@@ -290,11 +573,12 @@ struct EpisodeReaderView: View {
     }
 
     private func qasSection(_ qas: [EpisodeQA], detail: EpisodeDetail) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if qas.isEmpty {
-                emptyNotePlaceholder("No Q&A pairs available.")
+        let filtered = qas.filter { matchesSearch($0.question, $0.questionZh, $0.answer, $0.answerZh) }
+        return VStack(alignment: .leading, spacing: 12) {
+            if filtered.isEmpty {
+                emptyNotePlaceholder(cleanedQuery.isEmpty ? "No Q&A pairs available." : "No Q&As match \"\(cleanedQuery)\".")
             } else {
-                ForEach(qas) { qa in
+                ForEach(filtered) { qa in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .top) {
                             Text("Q: \(qa.question)")
@@ -323,11 +607,12 @@ struct EpisodeReaderView: View {
     }
 
     private func keywordsSection(_ keywords: [EpisodeKeyword]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if keywords.isEmpty {
-                emptyNotePlaceholder("No glossary terms available.")
+        let filtered = keywords.filter { matchesSearch($0.term, $0.termZh, $0.description, $0.descriptionZh) }
+        return VStack(alignment: .leading, spacing: 10) {
+            if filtered.isEmpty {
+                emptyNotePlaceholder(cleanedQuery.isEmpty ? "No glossary terms available." : "No terms match \"\(cleanedQuery)\".")
             } else {
-                ForEach(keywords) { kw in
+                ForEach(filtered) { kw in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(kw.term)
@@ -336,6 +621,15 @@ struct EpisodeReaderView: View {
                             if showTranslation, let tzh = kw.termZh, !tzh.isEmpty {
                                 Text(tzh)
                                     .font(.caption.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if let cat = kw.category, !cat.isEmpty {
+                                Text(cat)
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Color.secondary.opacity(0.12), in: Capsule())
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -350,23 +644,58 @@ struct EpisodeReaderView: View {
     }
 
     private func highlightsSection(_ highlights: [EpisodeHighlight], detail: EpisodeDetail) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if highlights.isEmpty {
-                emptyNotePlaceholder("No highlights extracted.")
+        let filtered = highlights.filter { matchesSearch($0.text, $0.translation, $0.speaker) }
+        return VStack(alignment: .leading, spacing: 12) {
+            if filtered.isEmpty {
+                emptyNotePlaceholder(cleanedQuery.isEmpty ? "No highlights yet. Bookmark any transcript turn or tap Clip Highlight in the player!" : "No highlights match \"\(cleanedQuery)\".")
             } else {
-                ForEach(highlights) { hl in
+                ForEach(filtered) { hl in
+                    let isClip = hl.isUserClip == true
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
+                        HStack(spacing: 6) {
+                            if isClip {
+                                Label("My Clip", systemImage: "bookmark.fill")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.orange.opacity(0.16), in: Capsule())
+                                    .foregroundStyle(.orange)
+                            } else {
+                                Label("AI Highlight", systemImage: "sparkles")
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                                    .foregroundStyle(PodLocalTheme.primary)
+                            }
+
                             if let speaker = hl.speaker, !speaker.isEmpty {
                                 Text(speaker)
-                                    .font(.caption.weight(.bold))
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
+
                             Spacer()
+
                             if let ts = hl.time, !ts.isEmpty {
                                 TimestampBadge(label: ts) {
                                     appState.playEpisode(detail, seekTo: hl.start ?? TimeFormatting.parseTimestamp(ts))
                                 }
+                            }
+
+                            if isClip {
+                                Button(role: .destructive) {
+                                    appState.deleteUserClip(hl, in: detail.episodeID)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.caption)
+                                        .foregroundStyle(.red.opacity(0.8))
+                                        .frame(width: 32, height: 32)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Delete Clip")
                             }
                         }
                         bilingualBlock(original: "“\(hl.text)”", translation: hl.translation)
@@ -374,34 +703,82 @@ struct EpisodeReaderView: View {
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(isClip ? Color.orange.opacity(0.35) : Color.clear, lineWidth: 1)
+                    )
                 }
             }
         }
     }
 
     private func mindmapSection(_ parts: [MindmapPart]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let branchColors: [Color] = [PodLocalTheme.primary, .blue, .teal, .indigo, .orange]
+        let allExpanded = !parts.isEmpty && parts.allSatisfy { expandedMindmapPartIDs.contains($0.id) }
+
+        return VStack(alignment: .leading, spacing: 12) {
             if parts.isEmpty {
                 emptyNotePlaceholder("No mindmap outline available.")
             } else {
-                ForEach(parts) { part in
-                    DisclosureGroup {
-                        VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("\(parts.count) Core Branches")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            if allExpanded {
+                                expandedMindmapPartIDs.removeAll()
+                            } else {
+                                expandedMindmapPartIDs = Set(parts.map(\.id))
+                            }
+                        }
+                    } label: {
+                        Label(allExpanded ? "Collapse All" : "Expand All", systemImage: allExpanded ? "chevron.up.square" : "chevron.down.square")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+
+                ForEach(Array(parts.enumerated()), id: \.element.id) { idx, part in
+                    let branchTint = branchColors[idx % branchColors.count]
+                    let isExpanded = Binding<Bool>(
+                        get: { expandedMindmapPartIDs.contains(part.id) },
+                        set: { expanded in
+                            if expanded {
+                                expandedMindmapPartIDs.insert(part.id)
+                            } else {
+                                expandedMindmapPartIDs.remove(part.id)
+                            }
+                        }
+                    )
+
+                    DisclosureGroup(isExpanded: isExpanded) {
+                        VStack(alignment: .leading, spacing: 12) {
                             ForEach(part.chapters) { ch in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(ch.title)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(PodLocalTheme.primary)
-                                    if showTranslation, let zh = ch.titleZh, !zh.isEmpty {
-                                        Text(zh)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    ForEach(ch.bullets) { bullet in
-                                        HStack(alignment: .top, spacing: 6) {
-                                            Text("•")
-                                                .foregroundStyle(PodLocalTheme.primary)
-                                            bilingualBlock(original: bullet.text, translation: bullet.translation)
+                                HStack(alignment: .top, spacing: 10) {
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(branchTint.opacity(0.65))
+                                        .frame(width: 3)
+
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text(ch.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(branchTint)
+                                        if showTranslation, let zh = ch.titleZh, !zh.isEmpty {
+                                            Text(zh)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        ForEach(ch.bullets) { bullet in
+                                            HStack(alignment: .top, spacing: 6) {
+                                                Circle()
+                                                    .fill(branchTint)
+                                                    .frame(width: 5, height: 5)
+                                                    .padding(.top, 7)
+                                                bilingualBlock(original: bullet.text, translation: bullet.translation)
+                                            }
                                         }
                                     }
                                 }
@@ -409,14 +786,19 @@ struct EpisodeReaderView: View {
                             }
                         }
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(part.title)
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(.primary)
-                            if showTranslation, let zh = part.titleZh, !zh.isEmpty {
-                                Text(zh)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(branchTint)
+                                .frame(width: 5, height: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(part.title)
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.primary)
+                                if showTranslation, let zh = part.titleZh, !zh.isEmpty {
+                                    Text(zh)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -428,56 +810,118 @@ struct EpisodeReaderView: View {
     }
 
     private func transcriptSection(_ chapters: [EpisodeChapter], detail: EpisodeDetail) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let currentActiveID = activeTurnID(in: detail)
+
+        return VStack(alignment: .leading, spacing: 14) {
             if chapters.isEmpty {
                 emptyNotePlaceholder("No transcript chapters available.")
             } else {
+                // Auto-Follow Control Bar
+                HStack {
+                    Label("Synced Transcript", systemImage: "waveform")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        autoFollowTranscript.toggle()
+                    } label: {
+                        Label(
+                            autoFollowTranscript ? "Auto-Follow On" : "Auto-Follow Off",
+                            systemImage: autoFollowTranscript ? "location.fill" : "location.slash"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            autoFollowTranscript ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(autoFollowTranscript ? .white : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 ForEach(chapters) { chapter in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(chapter.title)
-                                    .font(.subheadline.weight(.bold))
-                                if showTranslation, let zh = chapter.titleZh, !zh.isEmpty {
-                                    Text(zh)
-                                        .font(.caption)
-                                        .foregroundStyle(PodLocalTheme.primary)
-                                }
-                            }
-                            Spacer()
-                            if let ts = chapter.time, !ts.isEmpty {
-                                TimestampBadge(label: ts) {
-                                    appState.playEpisode(detail, seekTo: chapter.start ?? TimeFormatting.parseTimestamp(ts))
-                                }
-                            }
-                        }
-
-                        if let sum = chapter.summary, !sum.isEmpty {
-                            Text(sum)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        ForEach(chapter.turns) { turn in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(turn.speaker)
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(PodLocalTheme.primary)
-                                    Spacer()
-                                    TimestampBadge(label: turn.time) {
-                                        appState.playEpisode(detail, seekTo: turn.start)
+                    let turns = chapter.turns.filter { matchesSearch($0.text, $0.translation, $0.speaker) }
+                    if !turns.isEmpty || cleanedQuery.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(chapter.title)
+                                        .font(.subheadline.weight(.bold))
+                                    if showTranslation, let zh = chapter.titleZh, !zh.isEmpty {
+                                        Text(zh)
+                                            .font(.caption)
+                                            .foregroundStyle(PodLocalTheme.primary)
                                     }
                                 }
-                                bilingualBlock(original: turn.text, translation: turn.translation)
+                                Spacer()
+                                if let ts = chapter.time, !ts.isEmpty {
+                                    TimestampBadge(label: ts) {
+                                        appState.playEpisode(detail, seekTo: chapter.start ?? TimeFormatting.parseTimestamp(ts))
+                                    }
+                                }
                             }
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                            if let sum = chapter.summary, !sum.isEmpty {
+                                Text(sum)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            ForEach(turns) { turn in
+                                let isActive = currentActiveID == turn.id
+                                let isBookmarked = appState.isTurnHighlighted(turn, in: detail.episodeID)
+
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 8) {
+                                        if isActive {
+                                            Image(systemName: "waveform")
+                                                .font(.caption.bold())
+                                                .foregroundStyle(PodLocalTheme.primary)
+                                                .symbolEffect(.variableColor.iterative, isActive: appState.player.isPlaying)
+                                        }
+                                        Text(turn.speaker)
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(PodLocalTheme.primary)
+
+                                        Spacer()
+
+                                        Button {
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                            appState.toggleTurnHighlight(turn, in: detail.episodeID)
+                                        } label: {
+                                            Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(isBookmarked ? .orange : .secondary)
+                                                .frame(width: 28, height: 28)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(isBookmarked ? "Remove Highlight Bookmark" : "Bookmark Turn as Highlight")
+
+                                        TimestampBadge(label: turn.time) {
+                                            appState.playEpisode(detail, seekTo: turn.start)
+                                        }
+                                    }
+
+                                    bilingualBlock(original: turn.text, translation: turn.translation)
+                                }
+                                .id(turn.id)
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    isActive ? PodLocalTheme.bilingualBackground : Color(.tertiarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(isActive ? PodLocalTheme.primary.opacity(0.65) : Color.clear, lineWidth: 1.4)
+                                )
+                            }
                         }
+                        .padding(14)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    .padding(14)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
         }
@@ -487,29 +931,71 @@ struct EpisodeReaderView: View {
         Text(text)
             .font(.subheadline)
             .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 24)
+            .padding(.horizontal, 12)
     }
+}
 
-    private func buildShareMarkdown(_ detail: EpisodeDetail) -> String {
-        var lines: [String] = [
-            "# \(detail.displayTitle)",
-            "Podcast: \(detail.podcastTitle)",
-            ""
-        ]
-        if let sum = detail.notes.summary?.text, !sum.isEmpty {
-            lines.append("## Summary")
-            lines.append(sum)
-            lines.append("")
-        }
-        if !detail.notes.takeaways.isEmpty {
-            lines.append("## Takeaways")
-            for item in detail.notes.takeaways {
-                lines.append("- \(item.text)")
+// MARK: - Multi-Format Export Preview Sheet (Copy + Native Share)
+
+private struct ExportPreviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let format: EpisodeExporter.Format
+    let content: String
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView {
+                    Text(content)
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                }
+                .background(Color(.secondarySystemGroupedBackground))
+
+                Divider()
+
+                HStack(spacing: 12) {
+                    Button {
+                        UIPasteboard.general.string = content
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        copied = true
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            copied = false
+                        }
+                    } label: {
+                        Label(copied ? "Copied!" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+
+                    ShareLink(item: content) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(PodLocalTheme.primarySolid)
+                }
+                .padding(14)
+                .background(.bar)
             }
-            lines.append("")
+            .navigationTitle(format.rawValue)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
-        lines.append("Generated with PodLocal — https://github.com/JinghaoZhao/podlocal")
-        return lines.joined(separator: "\n")
     }
 }

@@ -15,6 +15,11 @@ public final class SharedConfigStore: @unchecked Sendable {
         static let targetLanguage = "podlocal.targetLanguage"
         static let pendingSharedItems = "podlocal.pendingSharedItems"
         static let playbackPositions = "podlocal.playbackPositions"
+        static let defaultPlaybackRate = "podlocal.defaultPlaybackRate"
+        static let skipBackwardSeconds = "podlocal.skipBackwardSeconds"
+        static let skipForwardSeconds = "podlocal.skipForwardSeconds"
+        static let providerCustomModels = "podlocal.providerCustomModels"
+        static let providerCustomURLs = "podlocal.providerCustomURLs"
     }
 
     private enum SecretAccounts {
@@ -93,6 +98,72 @@ public final class SharedConfigStore: @unchecked Sendable {
     public var targetLanguage: String {
         get { defaults.string(forKey: Keys.targetLanguage) ?? "zh" }
         set { defaults.set(newValue, forKey: Keys.targetLanguage) }
+    }
+
+    public func customModel(for providerID: String) -> String {
+        let dict = defaults.dictionary(forKey: Keys.providerCustomModels) as? [String: String] ?? [:]
+        let stored = dict[providerID] ?? ""
+        return stored.isEmpty ? AIProviderPreset.preset(for: providerID).defaultModel : stored
+    }
+
+    public func setCustomModel(_ model: String, for providerID: String) {
+        var dict = defaults.dictionary(forKey: Keys.providerCustomModels) as? [String: String] ?? [:]
+        dict[providerID] = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        defaults.set(dict, forKey: Keys.providerCustomModels)
+        if providerID == aiProviderID {
+            aiModel = model
+        }
+    }
+
+    public func customBaseURL(for providerID: String) -> String {
+        let dict = defaults.dictionary(forKey: Keys.providerCustomURLs) as? [String: String] ?? [:]
+        let stored = dict[providerID] ?? ""
+        return stored.isEmpty ? AIProviderPreset.preset(for: providerID).defaultBaseURL : stored
+    }
+
+    public func setCustomBaseURL(_ url: String, for providerID: String) {
+        var dict = defaults.dictionary(forKey: Keys.providerCustomURLs) as? [String: String] ?? [:]
+        dict[providerID] = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        defaults.set(dict, forKey: Keys.providerCustomURLs)
+        if providerID == aiProviderID {
+            aiBaseURL = url
+        }
+    }
+
+    public func isProviderReady(_ providerID: String) -> Bool {
+        let preset = AIProviderPreset.preset(for: providerID)
+        if !preset.requiresAPIKey {
+            return !customBaseURL(for: providerID).isEmpty
+        }
+        return !aiAPIKey(for: providerID).isEmpty
+    }
+
+    public var isActiveAIReady: Bool {
+        isProviderReady(aiProviderID)
+    }
+
+    public var defaultPlaybackRate: Float {
+        get {
+            let v = defaults.float(forKey: Keys.defaultPlaybackRate)
+            return v > 0 ? v : 1.0
+        }
+        set { defaults.set(newValue, forKey: Keys.defaultPlaybackRate) }
+    }
+
+    public var skipBackwardSeconds: Double {
+        get {
+            let v = defaults.double(forKey: Keys.skipBackwardSeconds)
+            return v > 0 ? v : 15
+        }
+        set { defaults.set(newValue, forKey: Keys.skipBackwardSeconds) }
+    }
+
+    public var skipForwardSeconds: Double {
+        get {
+            let v = defaults.double(forKey: Keys.skipForwardSeconds)
+            return v > 0 ? v : 30
+        }
+        set { defaults.set(newValue, forKey: Keys.skipForwardSeconds) }
     }
 
     // MARK: - Share Extension Queue

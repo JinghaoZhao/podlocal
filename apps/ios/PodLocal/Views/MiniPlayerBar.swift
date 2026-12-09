@@ -3,178 +3,173 @@ import SwiftUI
 struct MiniPlayerBar: View {
     @Environment(AppState.self) private var appState
 
-    var body: some View {
-        if let track = appState.player.currentTrack {
-            HStack(spacing: 10) {
-                PodcastArtworkView(urlString: track.artworkURL, title: track.podcastTitle, size: 42, cornerRadius: 9)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    HStack(spacing: 6) {
-                        Text(track.podcastTitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Text("·")
-                            .foregroundStyle(.secondary)
-                        Text(TimeFormatting.formatSeconds(appState.player.currentTime))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(PodLocalTheme.primary)
-                    }
-                }
-
-                Spacer(minLength: 4)
-
-                Button {
-                    appState.player.skip(by: -15)
-                } label: {
-                    Image(systemName: "gobackward.15")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 32, height: 32)
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    appState.player.togglePlayPause()
-                } label: {
-                    Image(systemName: appState.player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title3)
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(PodLocalTheme.primary, in: Circle())
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(PodLocalTheme.primary.opacity(0.22), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
-            .onTapGesture {
-                appState.showNowPlayingSheet = true
-            }
+    private var activeDetail: EpisodeDetail? {
+        guard let trackID = appState.player.currentTrack?.id else { return nil }
+        if appState.activeEpisodeDetail?.episodeID == trackID {
+            return appState.activeEpisodeDetail
         }
+        return appState.episodeDetails[trackID]
     }
-}
 
-struct NowPlayingSheet: View {
-    @Environment(AppState.self) private var appState
-    @Environment(\.dismiss) private var dismiss
-    @State private var isDraggingSlider = false
-    @State private var sliderTime: Double = 0
+    private var activeChapterTitle: String? {
+        guard let chapters = activeDetail?.notes.chapters, !chapters.isEmpty else { return nil }
+        return appState.player.activeChapter(in: chapters)?.title
+    }
+
+    private var timeReadout: String {
+        let player = appState.player
+        if player.duration > 0 {
+            return "-\(TimeFormatting.formatSeconds(player.remainingTime))"
+        }
+        return TimeFormatting.formatSeconds(player.currentTime)
+    }
 
     var body: some View {
-        NavigationStack {
-            if let track = appState.player.currentTrack {
-                VStack(spacing: 24) {
-                    Spacer(minLength: 8)
+        let _ = appState.settingsVersion
+        let player = appState.player
+        let skipBack = SharedConfigStore.shared.skipBackwardSeconds
+        let skipForward = SharedConfigStore.shared.skipForwardSeconds
 
-                    PodcastArtworkView(urlString: track.artworkURL, title: track.podcastTitle, size: 220, cornerRadius: 24)
-                        .shadow(color: PodLocalTheme.primary.opacity(0.25), radius: 24, y: 12)
-
-                    VStack(spacing: 6) {
-                        Text(track.title)
-                            .font(.title3.weight(.bold))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(3)
-                        Text(track.podcastTitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+        if let track = player.currentTrack {
+            VStack(spacing: 0) {
+                // Hairline live progress bar along the top edge
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.08))
+                        Rectangle()
+                            .fill(PodLocalTheme.brandGradient)
+                            .frame(width: max(0, geo.size.width * player.progress))
+                            .animation(.linear(duration: 0.2), value: player.progress)
                     }
-                    .padding(.horizontal, 20)
+                }
+                .frame(height: 2.5)
 
-                    // Scrubber
-                    VStack(spacing: 6) {
-                        Slider(
-                            value: Binding(
-                                get: { isDraggingSlider ? sliderTime : appState.player.currentTime },
-                                set: { sliderTime = $0 }
-                            ),
-                            in: 0...max(appState.player.duration, 1),
-                            onEditingChanged: { editing in
-                                isDraggingSlider = editing
-                                if !editing {
-                                    appState.player.seek(to: sliderTime)
+                HStack(spacing: 10) {
+                    // Artwork + Title/Chapter/Time tap target to open NowPlayingSheet
+                    Button {
+                        PodLocalHaptics.impact(.light)
+                        appState.showNowPlayingSheet = true
+                    } label: {
+                        HStack(spacing: 10) {
+                            PodcastArtworkView(
+                                urlString: track.artworkURL,
+                                title: track.podcastTitle,
+                                size: 42,
+                                cornerRadius: 10
+                            )
+                            .shadow(color: .black.opacity(0.14), radius: 4, y: 2)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(track.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+
+                                HStack(spacing: 5) {
+                                    if player.isPlaying && !player.isBuffering {
+                                        LiveWaveformIndicator(
+                                            isAnimating: true,
+                                            color: PodLocalTheme.primary,
+                                            barWidth: 2,
+                                            maxHeight: 9
+                                        )
+                                    }
+
+                                    Text(activeChapterTitle ?? track.podcastTitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+
+                                    Text("·")
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+
+                                    Text(timeReadout)
+                                        .font(.caption.monospacedDigit().weight(.medium))
+                                        .foregroundStyle(PodLocalTheme.primary)
+                                        .layoutPriority(1)
+
+                                    if player.isSleepTimerActive {
+                                        Image(systemName: "moon.zzz.fill")
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(PodLocalTheme.primary)
+                                    }
                                 }
                             }
-                        )
-                        .tint(PodLocalTheme.primary)
-
-                        HStack {
-                            Text(TimeFormatting.formatSeconds(isDraggingSlider ? sliderTime : appState.player.currentTime))
-                            Spacer()
-                            Text(TimeFormatting.formatSeconds(appState.player.duration))
                         }
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 24)
-
-                    // Primary Controls
-                    HStack(spacing: 36) {
-                        Button {
-                            appState.player.skip(by: -15)
-                        } label: {
-                            Image(systemName: "gobackward.15")
-                                .font(.system(size: 28, weight: .medium))
-                        }
-
-                        Button {
-                            appState.player.togglePlayPause()
-                        } label: {
-                            Image(systemName: appState.player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                                .font(.system(size: 68))
-                                .foregroundStyle(PodLocalTheme.primary)
-                        }
-
-                        Button {
-                            appState.player.skip(by: 15)
-                        } label: {
-                            Image(systemName: "goforward.15")
-                                .font(.system(size: 28, weight: .medium))
-                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Now Playing: \(track.title). Double tap to open player.")
 
-                    // Speed & Close Controls
-                    HStack(spacing: 16) {
+                    // Compact Transport Controls: Skip Back, Play/Pause (or Buffering), Skip Forward
+                    HStack(spacing: 4) {
                         Button {
-                            appState.player.cyclePlaybackRate()
+                            PodLocalHaptics.impact(.light)
+                            player.skipBackward()
                         } label: {
-                            Text(String(format: "%.2g× Speed", appState.player.playbackRate))
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                            Image(systemName: PodLocalTheme.skipIconName(backward: true, seconds: skipBack))
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 36)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Skip back \(Int(skipBack)) seconds")
 
-                        Button(role: .destructive) {
-                            appState.player.stop()
-                            dismiss()
+                        Button {
+                            PodLocalHaptics.impact(.medium)
+                            player.togglePlayPause()
                         } label: {
-                            Label("Stop", systemImage: "stop.circle")
-                                .font(.subheadline.weight(.medium))
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .background(Color.secondary.opacity(0.12), in: Capsule())
-                        }
-                    }
+                            ZStack {
+                                Circle()
+                                    .fill(PodLocalTheme.brandGradient)
+                                    .frame(width: 36, height: 36)
+                                    .shadow(color: PodLocalTheme.primary.opacity(0.28), radius: 6, y: 2)
 
-                    Spacer()
-                }
-                .navigationTitle("Now Playing")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Done") { dismiss() }
+                                if player.isLoading || player.isBuffering {
+                                    ProgressView()
+                                        .tint(.white)
+                                        .scaleEffect(0.75)
+                                } else {
+                                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 15, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .offset(x: player.isPlaying ? 0 : 1)
+                                }
+                            }
+                            .frame(width: 38, height: 38)
+                            .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+
+                        Button {
+                            PodLocalHaptics.impact(.light)
+                            player.skipForward()
+                        } label: {
+                            Image(systemName: PodLocalTheme.skipIconName(backward: false, seconds: skipForward))
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Skip forward \(Int(skipForward)) seconds")
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
             }
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(PodLocalTheme.primary.opacity(0.22), lineWidth: 0.9)
+            )
+            .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
         }
     }
 }

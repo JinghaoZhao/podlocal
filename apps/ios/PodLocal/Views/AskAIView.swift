@@ -2,12 +2,14 @@ import SwiftUI
 
 struct AskAIView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
     let fixedEpisode: EpisodeDetail?
 
-    @State private var selectedScope: Int = 0 // 0 = This Episode (if available), 1 = All Episodes
+    @State private var selectedScope: Int = 0 // 0 = This Episode, 1 = All Episodes
     @State private var question = ""
     @State private var messages: [AskChatMessage] = []
     @State private var isThinking = false
+    @FocusState private var isComposerFocused: Bool
 
     private var activeScope: AskAIService.Scope {
         if let ep = fixedEpisode, selectedScope == 0 {
@@ -16,19 +18,59 @@ struct AskAIView: View {
         return .library(appState.allLoadedEpisodeDetails)
     }
 
+    private var hasLiveAI: Bool {
+        _ = appState.settingsVersion
+        return appState.serverConnected || SharedConfigStore.shared.isActiveAIReady
+    }
+
+    /// Dynamically generated starter prompts tailored to the active episode or user's real library
     private var starterPrompts: [String] {
-        if fixedEpisode != nil && selectedScope == 0 {
+        if let ep = fixedEpisode, selectedScope == 0 {
+            var prompts: [String] = ["Summarize the top 3 insights in \"\(Self.truncateAtWordBoundary(ep.displayTitle, limit: 46))\""]
+            if let firstQA = ep.notes.qas.first {
+                prompts.append(firstQA.question)
+            } else if let firstKW = ep.notes.keywords.first {
+                prompts.append("Explain \"\(firstKW.term)\" as discussed in this episode")
+            } else {
+                prompts.append("What are the most actionable takeaways from this episode?")
+            }
+            if let firstSpeaker = ep.notes.speakers.first {
+                prompts.append("What are \(firstSpeaker)'s strongest arguments and quotes?")
+            } else {
+                prompts.append("Highlight the most important quotes and timestamps")
+            }
+            return prompts
+        }
+
+        let loaded = appState.allLoadedEpisodeDetails
+        if loaded.isEmpty {
             return [
-                "Summarize the top 3 insights in this episode",
-                "Why is diarize-first better than transcribe-first?",
-                "How does 75× real-time MLX work on Apple Silicon?"
+                "How do I add podcasts and generate Podwise notes?",
+                "Summarize key ideas across my saved episodes"
             ]
         }
-        return [
-            "What do my episodes say about MLX quantization?",
-            "Compare local-first audio workflows across episodes",
-            "How does Obsidian export work without cloud SaaS?"
-        ]
+        var prompts: [String] = []
+        if let first = loaded.first {
+            prompts.append("What are the key takeaways from \"\(Self.truncateAtWordBoundary(first.displayTitle, limit: 42))\"?")
+        }
+        if let kw = loaded.flatMap(\.notes.keywords).first {
+            prompts.append("What do my episodes say about \(kw.term)?")
+        } else {
+            prompts.append("Compare the core themes across my podcast library")
+        }
+        prompts.append("Find the strongest quotes and timestamps across all \(loaded.count) episodes")
+        return prompts
+    }
+
+    private static func truncateAtWordBoundary(_ text: String, limit: Int) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > limit else { return trimmed }
+        let prefix = String(trimmed.prefix(limit))
+        if let lastSpace = prefix.lastIndex(of: " "), prefix.distance(from: prefix.startIndex, to: lastSpace) > limit / 2 {
+            let cut = prefix[..<lastSpace].trimmingCharacters(in: CharacterSet(charactersIn: " —–-:,;"))
+            return "\(cut)…"
+        }
+        return "\(prefix.trimmingCharacters(in: .whitespacesAndNewlines))…"
     }
 
     var body: some View {
@@ -47,6 +89,10 @@ struct AskAIView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
+                            if !hasLiveAI {
+                                aiSetupNudgeBanner
+                            }
+
                             if messages.isEmpty {
                                 emptyStateCard
                             } else {
@@ -72,6 +118,10 @@ struct AskAIView: View {
                         .padding(16)
                         .padding(.bottom, 16)
                     }
+                    .scrollDismissesKeyboard(.interactively)
+                    .onTapGesture {
+                        isComposerFocused = false
+                    }
                     .onChange(of: messages.count) { _, _ in
                         if let last = messages.last {
                             withAnimation {
@@ -86,7 +136,7 @@ struct AskAIView: View {
                 composerBar
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
-                    .padding(.bottom, appState.player.currentTrack != nil && fixedEpisode == nil ? 64 : 0)
+                    .padding(.bottom, (!isComposerFocused && appState.player.currentTrack != nil && fixedEpisode == nil) ? 68 : 0)
                     .background(.bar)
             }
             .background(Color(.systemGroupedBackground))
@@ -100,8 +150,51 @@ struct AskAIView: View {
                         }
                     }
                 }
+                if fixedEpisode != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") {
+                            isComposerFocused = false
+                            dismiss()
+                        }
+                    }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isComposerFocused = false
+                    }
+                }
             }
         }
+    }
+
+    private var aiSetupNudgeBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "key.fill")
+                .foregroundStyle(PodLocalTheme.primary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Offline Cited Search Active")
+                    .font(.caption.weight(.bold))
+                Text("Add a free Google Gemini or Groq key in Settings for full AI answers.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            Button("Settings") {
+                isComposerFocused = false
+                appState.showNowPlayingSheet = false
+                appState.selectedTab = 3
+                if fixedEpisode != nil {
+                    dismiss()
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .buttonStyle(.bordered)
+            .tint(PodLocalTheme.primary)
+            .controlSize(.mini)
+        }
+        .padding(12)
+        .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var emptyStateCard: some View {
@@ -120,7 +213,7 @@ struct AskAIView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Try asking:")
+                Text("Suggested Questions:")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
 
@@ -151,14 +244,16 @@ struct AskAIView: View {
     }
 
     private var activeModeSubtitle: String {
+        _ = appState.settingsVersion
         if appState.serverConnected {
-            return "Using your connected PodLocal server + clickable [MM:SS] citations"
+            return "Connected to PodLocal Server · Grounded [MM:SS] RAG"
         }
-        let preset = AIProviderPreset.preset(for: SharedConfigStore.shared.aiProviderID)
-        if !SharedConfigStore.shared.aiAPIKey(for: preset.id).isEmpty {
-            return "Using BYO \(preset.name) (\(SharedConfigStore.shared.aiModel)) · Grounded RAG"
+        let store = SharedConfigStore.shared
+        let preset = AIProviderPreset.preset(for: store.aiProviderID)
+        if store.isProviderReady(preset.id) {
+            return "Using \(preset.name) (\(store.customModel(for: preset.id))) · Grounded RAG"
         }
-        return "Offline instant BM25 citations active · Add free Gemini key in Settings for AI synthesis"
+        return "Instant offline BM25 timestamp search · Zero API key needed"
     }
 
     private func messageBubble(_ msg: AskChatMessage) -> some View {
@@ -171,7 +266,7 @@ struct AskAIView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(PodLocalTheme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(PodLocalTheme.primarySolid, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
@@ -197,6 +292,7 @@ struct AskAIView: View {
 
                             ForEach(msg.citations.prefix(4)) { citation in
                                 Button {
+                                    isComposerFocused = false
                                     Task {
                                         await appState.jumpToCitation(citation)
                                     }
@@ -245,12 +341,14 @@ struct AskAIView: View {
     private var composerBar: some View {
         HStack(spacing: 10) {
             TextField("Ask about this podcast…", text: $question, axis: .vertical)
+                .focused($isComposerFocused)
                 .lineLimit(1...4)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
             Button {
+                isComposerFocused = false
                 Task { await sendQuestion() }
             } label: {
                 Image(systemName: "arrow.up.circle.fill")
@@ -262,6 +360,7 @@ struct AskAIView: View {
                     )
             }
             .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking)
+            .accessibilityLabel("Send Question")
         }
     }
 

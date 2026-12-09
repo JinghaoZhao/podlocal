@@ -61,6 +61,50 @@ public struct EpisodeSummaryCard: Codable, Identifiable, Hashable, Sendable {
         case highlightCount = "highlight_count"
     }
 
+    public init(
+        episodeID: String,
+        title: String,
+        podcastTitle: String,
+        sourcePlatform: String? = nil,
+        canonicalURL: String? = nil,
+        publishedDate: String? = nil,
+        durationSeconds: Double? = nil,
+        durationFormatted: String? = nil,
+        coverURL: String? = nil,
+        isBilingual: Bool = false,
+        primaryLanguage: String? = nil,
+        speakers: [String] = [],
+        status: String = "ready",
+        hasAudio: Bool = true,
+        isDemo: Bool = false,
+        oneLineSummary: String? = nil,
+        chapterCount: Int? = nil,
+        turnCount: Int? = nil,
+        takeawayCount: Int? = nil,
+        highlightCount: Int? = nil
+    ) {
+        self.episodeID = episodeID
+        self.title = title
+        self.podcastTitle = podcastTitle
+        self.sourcePlatform = sourcePlatform
+        self.canonicalURL = canonicalURL
+        self.publishedDate = publishedDate
+        self.durationSeconds = durationSeconds
+        self.durationFormatted = durationFormatted
+        self.coverURL = coverURL
+        self.isBilingual = isBilingual
+        self.primaryLanguage = primaryLanguage
+        self.speakers = speakers
+        self.status = status
+        self.hasAudio = hasAudio
+        self.isDemo = isDemo
+        self.oneLineSummary = oneLineSummary
+        self.chapterCount = chapterCount
+        self.turnCount = turnCount
+        self.takeawayCount = takeawayCount
+        self.highlightCount = highlightCount
+    }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         episodeID = try c.decode(String.self, forKey: .episodeID)
@@ -109,6 +153,26 @@ public struct EpisodeDetail: Codable, Identifiable, Sendable {
         case availableExports = "available_exports"
     }
 
+    public init(
+        episodeID: String,
+        isDemo: Bool = false,
+        status: String = "ready",
+        hasAudio: Bool = true,
+        audioURL: String? = nil,
+        metadata: EpisodeMetadata = EpisodeMetadata(),
+        notes: EpisodeNotes = EpisodeNotes(),
+        availableExports: [String] = []
+    ) {
+        self.episodeID = episodeID
+        self.isDemo = isDemo
+        self.status = status
+        self.hasAudio = hasAudio
+        self.audioURL = audioURL
+        self.metadata = metadata
+        self.notes = notes
+        self.availableExports = availableExports
+    }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         episodeID = try c.decode(String.self, forKey: .episodeID)
@@ -119,6 +183,44 @@ public struct EpisodeDetail: Codable, Identifiable, Sendable {
         metadata = (try? c.decode(EpisodeMetadata.self, forKey: .metadata)) ?? EpisodeMetadata()
         notes = (try? c.decode(EpisodeNotes.self, forKey: .notes)) ?? EpisodeNotes()
         availableExports = (try? c.decode([String].self, forKey: .availableExports)) ?? []
+    }
+
+    public func toSummaryCard() -> EpisodeSummaryCard {
+        EpisodeSummaryCard(
+            episodeID: episodeID,
+            title: displayTitle,
+            podcastTitle: podcastTitle,
+            sourcePlatform: metadata.sourcePlatform,
+            canonicalURL: metadata.canonicalURL,
+            publishedDate: metadata.episode?.pubDateUTC,
+            durationSeconds: durationSeconds > 0 ? durationSeconds : nil,
+            durationFormatted: durationSeconds > 0 ? durationFormatted : nil,
+            coverURL: metadata.episode?.coverURL ?? metadata.podcast?.coverURL,
+            isBilingual: notes.isBilingual || notes.hasAnyTranslation,
+            primaryLanguage: metadata.language?.primary,
+            speakers: notes.speakers,
+            status: status,
+            hasAudio: hasAudio || (audioURL != nil),
+            isDemo: isDemo,
+            oneLineSummary: notes.summary?.text,
+            chapterCount: notes.chapters.count,
+            turnCount: allTurns.count,
+            takeawayCount: notes.takeaways.count,
+            highlightCount: notes.highlights.count
+        )
+    }
+
+    public func withUpdatedNotes(_ newNotes: EpisodeNotes, status newStatus: String? = nil) -> EpisodeDetail {
+        EpisodeDetail(
+            episodeID: episodeID,
+            isDemo: isDemo,
+            status: newStatus ?? status,
+            hasAudio: hasAudio,
+            audioURL: audioURL,
+            metadata: metadata,
+            notes: newNotes,
+            availableExports: availableExports
+        )
     }
 
     public var displayTitle: String {
@@ -194,6 +296,20 @@ public struct PodcastMeta: Codable, Sendable {
         case title, author, brief, description
         case coverURL = "cover_url"
     }
+
+    public init(
+        title: String? = nil,
+        author: String? = nil,
+        brief: String? = nil,
+        description: String? = nil,
+        coverURL: String? = nil
+    ) {
+        self.title = title
+        self.author = author
+        self.brief = brief
+        self.description = description
+        self.coverURL = coverURL
+    }
 }
 
 public struct EpisodeMeta: Codable, Sendable {
@@ -212,6 +328,22 @@ public struct EpisodeMeta: Codable, Sendable {
         case coverURL = "cover_url"
         case labels
     }
+
+    public init(
+        title: String? = nil,
+        pubDateUTC: String? = nil,
+        durationSeconds: Double? = nil,
+        durationFormatted: String? = nil,
+        coverURL: String? = nil,
+        labels: [String]? = nil
+    ) {
+        self.title = title
+        self.pubDateUTC = pubDateUTC
+        self.durationSeconds = durationSeconds
+        self.durationFormatted = durationFormatted
+        self.coverURL = coverURL
+        self.labels = labels
+    }
 }
 
 public struct LanguageMeta: Codable, Sendable {
@@ -221,6 +353,11 @@ public struct LanguageMeta: Codable, Sendable {
     enum CodingKeys: String, CodingKey {
         case primary
         case isBilingual = "is_bilingual"
+    }
+
+    public init(primary: String? = nil, isBilingual: Bool? = nil) {
+        self.primary = primary
+        self.isBilingual = isBilingual
     }
 }
 
@@ -233,6 +370,12 @@ public struct AudioMeta: Codable, Sendable {
         case url
         case mimeType = "mime_type"
         case measuredDurationSeconds = "measured_duration_seconds"
+    }
+
+    public init(url: String? = nil, mimeType: String? = nil, measuredDurationSeconds: Double? = nil) {
+        self.url = url
+        self.mimeType = mimeType
+        self.measuredDurationSeconds = measuredDurationSeconds
     }
 }
 
@@ -354,6 +497,28 @@ public struct EpisodeHighlight: Codable, Identifiable, Sendable {
     public let speaker: String?
     public let text: String
     public let translation: String?
+    public let isUserClip: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case time, start, speaker, text, translation
+        case isUserClip = "is_user_clip"
+    }
+
+    public init(
+        time: String? = nil,
+        start: Double? = nil,
+        speaker: String? = nil,
+        text: String,
+        translation: String? = nil,
+        isUserClip: Bool? = nil
+    ) {
+        self.time = time
+        self.start = start
+        self.speaker = speaker
+        self.text = text
+        self.translation = translation
+        self.isUserClip = isUserClip
+    }
 }
 
 public struct MindmapPart: Codable, Identifiable, Sendable {
@@ -367,6 +532,12 @@ public struct MindmapPart: Codable, Identifiable, Sendable {
         case titleZh = "title_zh"
         case chapters
     }
+
+    public init(title: String, titleZh: String? = nil, chapters: [MindmapChapter] = []) {
+        self.title = title
+        self.titleZh = titleZh
+        self.chapters = chapters
+    }
 }
 
 public struct MindmapChapter: Codable, Identifiable, Sendable {
@@ -379,6 +550,12 @@ public struct MindmapChapter: Codable, Identifiable, Sendable {
         case title
         case titleZh = "title_zh"
         case bullets
+    }
+
+    public init(title: String, titleZh: String? = nil, bullets: [BilingualText] = []) {
+        self.title = title
+        self.titleZh = titleZh
+        self.bullets = bullets
     }
 }
 
@@ -398,6 +575,24 @@ public struct EpisodeChapter: Codable, Identifiable, Sendable {
         case time, start, summary
         case summaryZh = "summary_zh"
         case turns
+    }
+
+    public init(
+        title: String,
+        titleZh: String? = nil,
+        time: String? = nil,
+        start: Double? = nil,
+        summary: String? = nil,
+        summaryZh: String? = nil,
+        turns: [TranscriptTurn] = []
+    ) {
+        self.title = title
+        self.titleZh = titleZh
+        self.time = time
+        self.start = start
+        self.summary = summary
+        self.summaryZh = summaryZh
+        self.turns = turns
     }
 
     public init(from decoder: Decoder) throws {
@@ -421,6 +616,24 @@ public struct TranscriptTurn: Codable, Identifiable, Sendable {
     public let end: Double
     public let text: String
     public let translation: String?
+
+    public init(
+        index: Int,
+        speaker: String,
+        time: String,
+        start: Double,
+        end: Double,
+        text: String,
+        translation: String? = nil
+    ) {
+        self.index = index
+        self.speaker = speaker
+        self.time = time
+        self.start = start
+        self.end = end
+        self.text = text
+        self.translation = translation
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -654,71 +867,249 @@ public struct TargetLanguageOption: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct SubscribedPodcast: Codable, Identifiable, Hashable, Sendable {
+    public var id: String { feedURL }
+    public let collectionID: Int
+    public let title: String
+    public let author: String
+    public let feedURL: String
+    public let artworkURL: String?
+    public let genre: String?
+    public let subscribedAt: Date
+
+    public init(
+        collectionID: Int,
+        title: String,
+        author: String,
+        feedURL: String,
+        artworkURL: String? = nil,
+        genre: String? = nil,
+        subscribedAt: Date = Date()
+    ) {
+        self.collectionID = collectionID
+        self.title = title
+        self.author = author
+        self.feedURL = feedURL
+        self.artworkURL = artworkURL
+        self.genre = genre
+        self.subscribedAt = subscribedAt
+    }
+
+    public func toITunesPodcast() -> ITunesPodcast {
+        ITunesPodcast(
+            collectionId: collectionID,
+            collectionName: title,
+            artistName: author,
+            feedUrl: feedURL,
+            artworkUrl600: artworkURL,
+            artworkUrl100: artworkURL,
+            trackCount: nil,
+            primaryGenreName: genre,
+            collectionViewUrl: nil
+        )
+    }
+}
+
 public enum AIAPIStyle: String, Codable, Sendable {
     case openAICompatible
     case anthropic
+}
+
+public enum AIProviderCategory: String, CaseIterable, Identifiable, Sendable {
+    case freeTier = "Free & Fast Tiers"
+    case cloudFrontier = "Cloud Frontier"
+    case localSelfHosted = "Local / Custom"
+
+    public var id: String { rawValue }
 }
 
 public struct AIProviderPreset: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
     public let badge: String
+    public let category: AIProviderCategory
+    public let tagline: String
+    public let iconName: String
     public let apiStyle: AIAPIStyle
     public let defaultBaseURL: String
     public let defaultModel: String
+    public let suggestedModels: [String]
     public let keyURL: String
     public let keyCTA: String
+    public let requiresAPIKey: Bool
+    public let supportsWhisper: Bool
+    public let whisperModel: String?
 
     public static let all: [AIProviderPreset] = [
         .init(
             id: "gemini",
             name: "Google Gemini",
             badge: "Free Tier",
+            category: .freeTier,
+            tagline: "Best free all-rounder — huge context window for full podcasts",
+            iconName: "sparkles",
             apiStyle: .openAICompatible,
             defaultBaseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
             defaultModel: "gemini-2.5-flash",
+            suggestedModels: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
             keyURL: "https://aistudio.google.com/apikey",
-            keyCTA: "Get Free Gemini Key →"
+            keyCTA: "Get Free Gemini API Key →",
+            requiresAPIKey: true,
+            supportsWhisper: false,
+            whisperModel: nil
         ),
         .init(
-            id: "deepseek",
-            name: "DeepSeek",
-            badge: "Low Cost",
+            id: "groq",
+            name: "Groq",
+            badge: "Free + Whisper",
+            category: .freeTier,
+            tagline: "Ultra-fast free LLM + free Whisper v3 Turbo audio transcription",
+            iconName: "bolt.fill",
             apiStyle: .openAICompatible,
-            defaultBaseURL: "https://api.deepseek.com/v1",
-            defaultModel: "deepseek-chat",
-            keyURL: "https://platform.deepseek.com/api_keys",
-            keyCTA: "Get DeepSeek Key →"
+            defaultBaseURL: "https://api.groq.com/openai/v1",
+            defaultModel: "llama-3.3-70b-versatile",
+            suggestedModels: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3-32b"],
+            keyURL: "https://console.groq.com/keys",
+            keyCTA: "Get Free Groq API Key →",
+            requiresAPIKey: true,
+            supportsWhisper: true,
+            whisperModel: "whisper-large-v3-turbo"
         ),
         .init(
             id: "openrouter",
             name: "OpenRouter",
-            badge: "Free Models",
+            badge: "300+ Models",
+            category: .freeTier,
+            tagline: "One key for Gemini, Claude, GPT, DeepSeek & free open models",
+            iconName: "network",
             apiStyle: .openAICompatible,
             defaultBaseURL: "https://openrouter.ai/api/v1",
             defaultModel: "google/gemini-2.5-flash",
+            suggestedModels: ["google/gemini-2.5-flash", "anthropic/claude-sonnet-4", "deepseek/deepseek-chat-v3-0324"],
             keyURL: "https://openrouter.ai/keys",
-            keyCTA: "Get OpenRouter Key →"
+            keyCTA: "Get OpenRouter Key →",
+            requiresAPIKey: true,
+            supportsWhisper: false,
+            whisperModel: nil
+        ),
+        .init(
+            id: "siliconflow",
+            name: "SiliconFlow 硅基流动",
+            badge: "CN / Free",
+            category: .freeTier,
+            tagline: "Fast China-friendly access to Qwen3 & DeepSeek open models",
+            iconName: "cpu",
+            apiStyle: .openAICompatible,
+            defaultBaseURL: "https://api.siliconflow.cn/v1",
+            defaultModel: "Qwen/Qwen3-8B",
+            suggestedModels: ["Qwen/Qwen3-8B", "deepseek-ai/DeepSeek-V3", "Qwen/Qwen2.5-72B-Instruct"],
+            keyURL: "https://cloud.siliconflow.cn/account/ak",
+            keyCTA: "Get SiliconFlow Key →",
+            requiresAPIKey: true,
+            supportsWhisper: false,
+            whisperModel: nil
+        ),
+        .init(
+            id: "deepseek",
+            name: "DeepSeek",
+            badge: "Ultra Low Cost",
+            category: .cloudFrontier,
+            tagline: "Top bilingual EN/ZH podcast summaries at pennies per hour",
+            iconName: "waveform.path.ecg",
+            apiStyle: .openAICompatible,
+            defaultBaseURL: "https://api.deepseek.com/v1",
+            defaultModel: "deepseek-chat",
+            suggestedModels: ["deepseek-chat", "deepseek-reasoner"],
+            keyURL: "https://platform.deepseek.com/api_keys",
+            keyCTA: "Get DeepSeek Key →",
+            requiresAPIKey: true,
+            supportsWhisper: false,
+            whisperModel: nil
         ),
         .init(
             id: "openai",
             name: "OpenAI",
-            badge: "Standard",
+            badge: "GPT + Whisper",
+            category: .cloudFrontier,
+            tagline: "Reliable GPT-4o mini summaries + Whisper audio transcription",
+            iconName: "brain.head.profile",
             apiStyle: .openAICompatible,
             defaultBaseURL: "https://api.openai.com/v1",
             defaultModel: "gpt-4o-mini",
+            suggestedModels: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"],
             keyURL: "https://platform.openai.com/api-keys",
-            keyCTA: "Get OpenAI Key →"
+            keyCTA: "Get OpenAI Key →",
+            requiresAPIKey: true,
+            supportsWhisper: true,
+            whisperModel: "whisper-1"
         ),
         .init(
             id: "anthropic",
             name: "Anthropic Claude",
-            badge: "Reasoning",
+            badge: "Best Writing",
+            category: .cloudFrontier,
+            tagline: "Sharpest structured takeaways, nuance & Q&A extraction",
+            iconName: "text.quote",
             apiStyle: .anthropic,
             defaultBaseURL: "https://api.anthropic.com/v1",
             defaultModel: "claude-sonnet-4-20250514",
+            suggestedModels: ["claude-sonnet-4-20250514", "claude-3-5-haiku-latest"],
             keyURL: "https://console.anthropic.com/settings/keys",
-            keyCTA: "Get Anthropic Key →"
+            keyCTA: "Get Anthropic Key →",
+            requiresAPIKey: true,
+            supportsWhisper: false,
+            whisperModel: nil
+        ),
+        .init(
+            id: "xai",
+            name: "xAI Grok",
+            badge: "Fast",
+            category: .cloudFrontier,
+            tagline: "Fast Grok-3 synthesis with direct OpenAI-compatible API",
+            iconName: "sparkles.rectangle.stack",
+            apiStyle: .openAICompatible,
+            defaultBaseURL: "https://api.x.ai/v1",
+            defaultModel: "grok-3-mini",
+            suggestedModels: ["grok-3-mini", "grok-3"],
+            keyURL: "https://console.x.ai/",
+            keyCTA: "Get xAI Key →",
+            requiresAPIKey: true,
+            supportsWhisper: false,
+            whisperModel: nil
+        ),
+        .init(
+            id: "mistral",
+            name: "Mistral AI",
+            badge: "EU Privacy",
+            category: .cloudFrontier,
+            tagline: "Strong multilingual European models (EN/FR/DE/ES)",
+            iconName: "wind",
+            apiStyle: .openAICompatible,
+            defaultBaseURL: "https://api.mistral.ai/v1",
+            defaultModel: "mistral-small-latest",
+            suggestedModels: ["mistral-small-latest", "mistral-large-latest"],
+            keyURL: "https://console.mistral.ai/api-keys",
+            keyCTA: "Get Mistral Key →",
+            requiresAPIKey: true,
+            supportsWhisper: false,
+            whisperModel: nil
+        ),
+        .init(
+            id: "ollama",
+            name: "Ollama / Custom Endpoint",
+            badge: "100% Local",
+            category: .localSelfHosted,
+            tagline: "Point to LAN/Tailscale Ollama, LM Studio, vLLM, or any OpenAI API",
+            iconName: "server.rack",
+            apiStyle: .openAICompatible,
+            defaultBaseURL: "http://192.168.1.10:11434/v1",
+            defaultModel: "qwen3:8b",
+            suggestedModels: ["qwen3:8b", "llama3.2:3b", "gemma3:12b"],
+            keyURL: "https://ollama.com/download",
+            keyCTA: "Download Ollama (Free) →",
+            requiresAPIKey: false,
+            supportsWhisper: false,
+            whisperModel: nil
         )
     ]
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// 3-tier Ask AI engine:
 /// 1. Connected self-hosted PodLocal server (`/api/ask` & `/api/episodes/<id>/ask`)
-/// 2. Direct BYO AI (Gemini Free Tier / DeepSeek / OpenRouter / OpenAI / Anthropic) via iOS Keychain key
+/// 2. Direct BYO AI (Gemini Free Tier / Groq / DeepSeek / OpenRouter / OpenAI / Anthropic / Ollama)
 /// 3. Zero-config 100% offline BM25-style citation retrieval across transcripts & structured notes
 enum AskAIService {
     enum Scope {
@@ -16,10 +16,10 @@ enum AskAIService {
             return AskResponse(answer: "Please enter a question.", citations: [], mode: "Offline")
         }
 
-        // 1. Try connected PodLocal server first (skip if episode is bundled demo-only and not on server)
+        // 1. Try connected PodLocal server first for server-synced episodes
         if let client = PodLocalAPIClient.fromSharedConfig() {
             switch scope {
-            case .episode(let ep) where !ep.isDemo:
+            case .episode(let ep) where !ep.isDemo && !ep.episodeID.hasPrefix("rss-") && !ep.episodeID.hasPrefix("url-"):
                 if let resp = try? await client.askEpisode(episodeID: ep.episodeID, question: cleaned) {
                     return AskResponse(
                         answer: resp.answer,
@@ -28,7 +28,7 @@ enum AskAIService {
                         provider: resp.provider ?? "Server"
                     )
                 }
-            case .library(let eps) where eps.contains(where: { !$0.isDemo }):
+            case .library(let eps) where eps.contains(where: { !$0.isDemo && !$0.episodeID.hasPrefix("rss-") && !$0.episodeID.hasPrefix("url-") }):
                 if let resp = try? await client.askLibrary(question: cleaned) {
                     return AskResponse(
                         answer: resp.answer,
@@ -50,30 +50,37 @@ enum AskAIService {
         }
         let citations = retrieveTopPassages(question: cleaned, episodes: episodes, topK: 6)
 
-        // 2. If user saved a BYO AI Key in Keychain, synthesize a crisp cited answer directly from iPhone!
+        // 2. Direct BYO AI (supports per-provider custom Base URL & Model + keyless Ollama/local endpoints!)
         let cfg = SharedConfigStore.shared
         let preset = AIProviderPreset.preset(for: cfg.aiProviderID)
+        let baseURL = cfg.customBaseURL(for: preset.id)
+        let model = cfg.customModel(for: preset.id)
         let apiKey = cfg.aiAPIKey(for: preset.id)
 
-        if !apiKey.isEmpty {
+        let canCallProvider = !baseURL.isEmpty && (!preset.requiresAPIKey || !apiKey.isEmpty)
+        if canCallProvider {
             do {
                 let answer = try await callBYOLLM(
                     question: cleaned,
                     citations: citations,
                     episodes: episodes,
                     preset: preset,
-                    baseURL: cfg.aiBaseURL,
-                    model: cfg.aiModel,
+                    baseURL: baseURL,
+                    model: model,
                     apiKey: apiKey
                 )
                 return AskResponse(
                     answer: answer,
                     citations: citations,
-                    mode: "BYO \(preset.name)",
-                    provider: cfg.aiModel
+                    mode: preset.requiresAPIKey ? "BYO \(preset.name)" : preset.name,
+                    provider: model
                 )
             } catch {
-                let fallback = buildOfflineAnswer(question: cleaned, citations: citations, note: "(\(preset.name) request failed: \(error.localizedDescription) — showing offline cited passages)")
+                let fallback = buildOfflineAnswer(
+                    question: cleaned,
+                    citations: citations,
+                    note: "(\(preset.name) request failed: \(error.localizedDescription) — showing offline cited passages)"
+                )
                 return AskResponse(answer: fallback, citations: citations, mode: "Offline Cited")
             }
         }
@@ -121,7 +128,7 @@ enum AskAIService {
                         citation: AskCitation(
                             time: hl.time ?? TimeFormatting.formatSeconds(hl.start ?? 0),
                             start: hl.start ?? TimeFormatting.parseTimestamp(hl.time ?? "00:00"),
-                            speaker: hl.speaker ?? "Highlight",
+                            speaker: hl.speaker ?? (hl.isUserClip == true ? "My Clip" : "Highlight"),
                             snippet: hl.text,
                             episodeID: ep.episodeID,
                             episodeTitle: epTitle
@@ -140,6 +147,23 @@ enum AskAIService {
                             start: qa.start ?? 0,
                             speaker: "Q&A",
                             snippet: "\(qa.question) — \(qa.answer)",
+                            episodeID: ep.episodeID,
+                            episodeTitle: epTitle
+                        ),
+                        searchableText: combined
+                    )
+                )
+            }
+
+            for tk in ep.notes.takeaways {
+                let combined = "\(tk.text) \(tk.translation ?? "")"
+                candidates.append(
+                    CandidatePassage(
+                        citation: AskCitation(
+                            time: "00:00",
+                            start: 0,
+                            speaker: "Takeaway",
+                            snippet: tk.text,
                             episodeID: ep.episodeID,
                             episodeTitle: epTitle
                         ),
@@ -176,7 +200,6 @@ enum AskAIService {
                     score += 1.0
                 }
             }
-            // Mild boost for real timestamped transcript turns
             if item.citation.start > 0 {
                 score += 0.25
             }
@@ -216,7 +239,6 @@ enum AskAIService {
                     tokens.append(currentASCII)
                 }
                 currentASCII = ""
-                // CJK bigrams / unigrams for Chinese, Japanese, Korean search
                 if (0x4E00...0x9FFF).contains(scalar.value)
                     || (0x3040...0x30FF).contains(scalar.value)
                     || (0xAC00...0xD7AF).contains(scalar.value) {
@@ -243,11 +265,11 @@ enum AskAIService {
             let epPrefix = c.episodeTitle.map { "\($0) · " } ?? ""
             lines.append("• [\(epPrefix)\(c.time)] \(c.speaker): \(String(c.snippet.prefix(200)))")
         }
-        lines.append("\nTap any [MM:SS] citation below to jump directly to that moment, or add a free Gemini API key in Settings for full AI synthesis.")
+        lines.append("\nTap any [MM:SS] citation below to jump directly to that moment, or configure a free Gemini/Groq API key in Settings for full AI synthesis.")
         return lines.joined(separator: "\n")
     }
 
-    // MARK: - Direct BYO AI Calls (OpenAI-Compatible & Anthropic)
+    // MARK: - Direct BYO AI Calls (Delegated to AISynthesisService)
 
     private static func callBYOLLM(
         question: String,
@@ -279,68 +301,14 @@ enum AskAIService {
         Question: \(question)
         """
 
-        let cleanBase = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-
-        switch preset.apiStyle {
-        case .openAICompatible:
-            guard let url = URL(string: "\(cleanBase)/chat/completions") else {
-                throw PodLocalAPIError.invalidURL(cleanBase)
-            }
-            var req = URLRequest(url: url, timeoutInterval: 40)
-            req.httpMethod = "POST"
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-            let body: [String: Any] = [
-                "model": model,
-                "temperature": 0.2,
-                "messages": [
-                    ["role": "system", "content": systemPrompt],
-                    ["role": "user", "content": userPrompt]
-                ]
-            ]
-            req.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, response) = try await URLSession.shared.data(for: req)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                let errText = String(data: data, encoding: .utf8)?.prefix(180) ?? "HTTP \(http.statusCode)"
-                throw PodLocalAPIError.httpError(http.statusCode, String(errText))
-            }
-            let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            if let choices = obj?["choices"] as? [[String: Any]],
-               let message = choices.first?["message"] as? [String: Any],
-               let content = message["content"] as? String {
-                return content.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            throw PodLocalAPIError.decodingError("Missing choices[0].message.content")
-
-        case .anthropic:
-            guard let url = URL(string: "\(cleanBase)/messages") else {
-                throw PodLocalAPIError.invalidURL(cleanBase)
-            }
-            var req = URLRequest(url: url, timeoutInterval: 40)
-            req.httpMethod = "POST"
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-            let body: [String: Any] = [
-                "model": model,
-                "max_tokens": 1024,
-                "system": systemPrompt,
-                "messages": [
-                    ["role": "user", "content": userPrompt]
-                ]
-            ]
-            req.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, response) = try await URLSession.shared.data(for: req)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                let errText = String(data: data, encoding: .utf8)?.prefix(180) ?? "HTTP \(http.statusCode)"
-                throw PodLocalAPIError.httpError(http.statusCode, String(errText))
-            }
-            let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            if let blocks = obj?["content"] as? [[String: Any]],
-               let text = blocks.first?["text"] as? String {
-                return text.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            throw PodLocalAPIError.decodingError("Missing content[0].text")
-        }
+        return try await AISynthesisService.callChatCompletion(
+            preset: preset,
+            baseURL: baseURL,
+            model: model,
+            apiKey: apiKey,
+            systemPrompt: systemPrompt,
+            userPrompt: userPrompt,
+            maxTokens: 1024
+        )
     }
 }

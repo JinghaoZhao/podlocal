@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct DiscoverView: View {
     @Environment(AppState.self) private var appState
@@ -23,7 +24,7 @@ struct DiscoverView: View {
     var body: some View {
         NavigationStack {
             List {
-                // Country Picker & Quick Picks
+                // Country Picker
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -39,7 +40,7 @@ struct DiscoverView: View {
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 6)
                                         .background(
-                                            country == code ? PodLocalTheme.primary : Color(.tertiarySystemGroupedBackground),
+                                            country == code ? PodLocalTheme.primarySolid : Color(.tertiarySystemGroupedBackground),
                                             in: Capsule()
                                         )
                                         .foregroundStyle(country == code ? .white : .primary)
@@ -70,7 +71,9 @@ struct DiscoverView: View {
                                         .font(.caption)
                                         .foregroundStyle(.tertiary)
                                 }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -103,9 +106,16 @@ struct DiscoverView: View {
                                 HStack(spacing: 12) {
                                     PodcastArtworkView(urlString: show.bestArtworkURL, title: show.collectionName, size: 54, cornerRadius: 11)
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(show.collectionName)
-                                            .font(.subheadline.weight(.semibold))
-                                            .lineLimit(2)
+                                        HStack(spacing: 6) {
+                                            Text(show.collectionName)
+                                                .font(.subheadline.weight(.semibold))
+                                                .lineLimit(2)
+                                            if appState.isSubscribed(feedURL: show.feedUrl) {
+                                                Image(systemName: "checkmark.seal.fill")
+                                                    .font(.caption)
+                                                    .foregroundStyle(PodLocalTheme.primary)
+                                            }
+                                        }
                                         Text(show.artistName)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
@@ -123,12 +133,18 @@ struct DiscoverView: View {
                                     }
                                 }
                                 .padding(.vertical, 4)
+                                .accessibilityElement(children: .combine)
                             }
                         }
                     }
                 }
             }
             .listStyle(.insetGrouped)
+            .safeAreaInset(edge: .bottom) {
+                if appState.player.currentTrack != nil {
+                    Color.clear.frame(height: 72)
+                }
+            }
             .navigationTitle("Discover")
             .searchable(text: $query, prompt: "Search global podcasts…")
             .onSubmit(of: .search) {
@@ -149,7 +165,7 @@ struct DiscoverView: View {
     }
 }
 
-private struct ShowEpisodesView: View {
+struct ShowEpisodesView: View {
     @Environment(AppState.self) private var appState
     let podcast: ITunesPodcast
 
@@ -157,24 +173,55 @@ private struct ShowEpisodesView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
 
+    private var isSubscribed: Bool {
+        appState.isSubscribed(feedURL: podcast.feedUrl)
+    }
+
     var body: some View {
         List {
+            // Show Header with Subscribe Button
             Section {
-                HStack(alignment: .top, spacing: 14) {
-                    PodcastArtworkView(urlString: podcast.bestArtworkURL, title: podcast.collectionName, size: 72, cornerRadius: 14)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(podcast.collectionName)
-                            .font(.headline)
-                        Text(podcast.artistName)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        if let desc = preview?.description, !desc.isEmpty {
-                            Text(desc)
-                                .font(.caption)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 14) {
+                        PodcastArtworkView(urlString: podcast.bestArtworkURL, title: podcast.collectionName, size: 74, cornerRadius: 15)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(podcast.collectionName)
+                                .font(.headline)
+                            Text(podcast.artistName)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(3)
+                            if let genre = podcast.primaryGenreName {
+                                Text(genre)
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                                    .foregroundStyle(PodLocalTheme.primary)
+                            }
                         }
                     }
+
+                    if let desc = preview?.description, !desc.isEmpty {
+                        Text(desc)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                    }
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        appState.toggleSubscription(for: podcast)
+                    } label: {
+                        Label(
+                            isSubscribed ? "Subscribed" : "Subscribe to Show",
+                            systemImage: isSubscribed ? "checkmark.circle.fill" : "plus.circle.fill"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(isSubscribed ? .green : PodLocalTheme.primarySolid)
                 }
                 .padding(.vertical, 4)
             }
@@ -197,65 +244,119 @@ private struct ShowEpisodesView: View {
             } else if let episodes = preview?.episodes {
                 Section("Recent Episodes (\(episodes.count))") {
                     ForEach(episodes) { ep in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(ep.title)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(2)
-
-                            HStack(spacing: 10) {
-                                if let pub = ep.published {
-                                    Text(pub)
-                                }
-                                if let dur = ep.durationFormatted {
-                                    Text(dur)
-                                }
-                            }
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-
-                            if !ep.summary.isEmpty {
-                                Text(ep.summary)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
-                            }
-
-                            HStack(spacing: 10) {
-                                Button {
-                                    appState.playRSSEpisode(ep)
-                                } label: {
-                                    Label("Stream", systemImage: "play.fill")
-                                        .font(.caption.weight(.semibold))
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .tint(PodLocalTheme.primary)
-                                .controlSize(.small)
-                                .disabled(ep.audioURL == nil)
-
-                                Button {
-                                    let target = ep.linkURL ?? ep.audioURL ?? podcast.feedUrl ?? ""
-                                    Task {
-                                        _ = await appState.submitURLToServer(target)
-                                    }
-                                } label: {
-                                    Label("Send to Server", systemImage: "arrow.up.circle")
-                                        .font(.caption.weight(.semibold))
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-                        }
-                        .padding(.vertical, 6)
+                        episodeRow(ep)
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .safeAreaInset(edge: .bottom) {
+            if appState.player.currentTrack != nil {
+                Color.clear.frame(height: 72)
+            }
+        }
         .navigationTitle("Episodes")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await loadFeed()
         }
+    }
+
+    private func episodeRow(_ ep: RSSEpisode) -> some View {
+        let savedDetail = appState.episodes.first(where: { $0.title == ep.title && $0.podcastTitle == ep.showTitle })
+        let isGenerating = savedDetail.map { appState.generatingEpisodeIDs.contains($0.episodeID) } ?? false
+
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(ep.title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
+
+            HStack(spacing: 10) {
+                if let pub = ep.published {
+                    Text(pub)
+                }
+                if let dur = ep.durationFormatted {
+                    HStack(spacing: 3) {
+                        Image(systemName: "clock")
+                        Text(dur)
+                    }
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            if !ep.summary.isEmpty {
+                Text(ep.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    appState.playRSSEpisode(ep)
+                } label: {
+                    Label("Play", systemImage: "play.fill")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(PodLocalTheme.primarySolid)
+                .controlSize(.small)
+                .disabled(ep.audioURL == nil)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    _ = appState.saveRSSEpisodeToLibrary(ep)
+                } label: {
+                    Label(savedDetail != nil ? "Saved" : "Save", systemImage: savedDetail != nil ? "checkmark" : "bookmark")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    let detail = appState.saveRSSEpisodeToLibrary(ep)
+                    Task {
+                        if SharedConfigStore.shared.isActiveAIReady {
+                            await appState.generateAINotesOnDevice(for: detail.episodeID, shownotes: ep.summary)
+                        } else if appState.serverConnected {
+                            let target = ep.linkURL ?? ep.audioURL ?? podcast.feedUrl ?? ""
+                            _ = await appState.submitURLToServer(target)
+                        } else {
+                            appState.showBanner("Saved! Add a free Gemini/Groq key in Settings for 1-tap AI notes.")
+                            appState.selectedTab = 3
+                        }
+                    }
+                } label: {
+                    if isGenerating {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Label("AI Notes", systemImage: "sparkles")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                .buttonStyle(.bordered)
+                .tint(PodLocalTheme.primary)
+                .controlSize(.small)
+                .disabled(isGenerating)
+
+                if appState.serverConnected {
+                    Button {
+                        let target = ep.linkURL ?? ep.audioURL ?? podcast.feedUrl ?? ""
+                        Task { _ = await appState.submitURLToServer(target) }
+                    } label: {
+                        Image(systemName: "server.rack")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityLabel("Send to Mac or NAS Server")
+                }
+            }
+        }
+        .padding(.vertical, 6)
     }
 
     private func loadFeed() async {

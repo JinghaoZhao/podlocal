@@ -2,6 +2,9 @@ import AVFoundation
 import Foundation
 import MediaPlayer
 import Observation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct NowPlayingTrack: Equatable {
     let id: String
@@ -21,27 +24,95 @@ final class AudioPlayerEngine {
     var currentTrack: NowPlayingTrack?
     var isPlaying: Bool = false
     var isLoading: Bool = false
+    var isBuffering: Bool = false
     var currentTime: Double = 0
     var duration: Double = 0
-    var playbackRate: Float = 1.0
+    var playbackRate: Float
+    var skipBackwardSeconds: Double
+    var skipForwardSeconds: Double
     var errorMessage: String?
 
-    private var player: AVPlayer?
-    private var timeObserverToken: Any?
-    private var endObserver: NSObjectProtocol?
+    // Sleep Timer state
+    var sleepTimerRemaining: TimeInterval?
+    var sleepAtEndOfEpisode: Bool = false
+
+    @ObservationIgnored nonisolated(unsafe) private var player: AVPlayer?
+    @ObservationIgnored nonisolated(unsafe) private var timeObserverToken: Any?
+    @ObservationIgnored nonisolated(unsafe) private var endObserver: NSObjectProtocol?
+    @ObservationIgnored nonisolated(unsafe) private var interruptionObserver: NSObjectProtocol?
+    @ObservationIgnored nonisolated(unsafe) private var routeChangeObserver: NSObjectProtocol?
+    @ObservationIgnored nonisolated(unsafe) private var itemStatusObservation: NSKeyValueObservation?
+    @ObservationIgnored nonisolated(unsafe) private var timeControlObservation: NSKeyValueObservation?
+    @ObservationIgnored nonisolated(unsafe) private var bufferingDebounceTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var sleepTimerTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var artworkLoadTask: Task<Void, Never>?
     private var lastSavedTick: Double = -10
+    private var wasPlayingBeforeInterruption = false
+
+    #if canImport(UIKit)
+    private var artworkCache: [String: UIImage] = [:]
+    private var currentNowPlayingArtwork: MPMediaItemArtwork?
+    private var currentArtworkURLString: String?
+    #endif
 
     init() {
+        let config = SharedConfigStore.shared
+        self.playbackRate = config.defaultPlaybackRate
+        self.skipBackwardSeconds = config.skipBackwardSeconds
+        self.skipForwardSeconds = config.skipForwardSeconds
         configureRemoteCommands()
+        configureAudioSessionNotifications()
     }
 
+    deinit {
+        sleepTimerTask?.cancel()
+        bufferingDebounceTask?.cancel()
+        artworkLoadTask?.cancel()
+        itemStatusObservation?.invalidate()
+        timeControlObservation?.invalidate()
+        if let token = timeObserverToken, let player {
+            player.removeTimeObserver(token)
+        }
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+        }
+        if let routeChangeObserver {
+            NotificationCenter.default.removeObserver(routeChangeObserver)
+        }
+    }
+
+    // MARK: - Computed Properties
+
     var progress: Double {
-        guard duration > 0 else { return 0 }
+        guard duration.isFinite, duration > 0, currentTime.isFinite else { return 0 }
         return min(max(currentTime / duration, 0), 1)
     }
 
+    var remainingTime: Double {
+        guard duration.isFinite, duration > 0, currentTime.isFinite else { return 0 }
+        return max(duration - currentTime, 0)
+    }
+
+    var isSleepTimerActive: Bool {
+        sleepTimerRemaining != nil || sleepAtEndOfEpisode
+    }
+
+    var formattedSleepTimerRemaining: String? {
+        if sleepAtEndOfEpisode {
+            return "End"
+        }
+        guard let remaining = sleepTimerRemaining, remaining > 0 else { return nil }
+        return TimeFormatting.formatSeconds(remaining)
+    }
+
+    // MARK: - Playback Control
+
     func play(track: NowPlayingTrack, seekTo: Double? = nil) {
         errorMessage = nil
+        refreshSkipIntervals()
 
         if currentTrack?.id == track.id, player != nil {
             if let seekTo {
@@ -56,7 +127,9 @@ final class AudioPlayerEngine {
 
         currentTrack = track
         isLoading = true
-        duration = track.fallbackDuration
+        isBuffering = !track.audioURL.isFileURL
+        duration = (track.fallbackDuration.isFinite && track.fallbackDuration > 0) ? track.fallbackDuration : 0
+        lastSavedTick = -10
 
         let asset: AVURLAsset
         if !track.authHeaders.isEmpty && !track.audioURL.isFileURL {
@@ -71,22 +144,26 @@ final class AudioPlayerEngine {
         let item = AVPlayerItem(asset: asset)
         let newPlayer = AVPlayer(playerItem: item)
         newPlayer.automaticallyWaitsToMinimizeStalling = true
+        newPlayer.defaultRate = playbackRate
         player = newPlayer
 
         attachObservers(to: newPlayer, item: item)
 
-        let savedPos = seekTo ?? SharedConfigStore.shared.savedPlaybackPosition(for: track.id)
-        if savedPos > 1 {
-            let cm = CMTime(seconds: savedPos, preferredTimescale: 600)
+        let rawSavedPos = seekTo ?? SharedConfigStore.shared.savedPlaybackPosition(for: track.id)
+        let isNearEnd = duration > 5 && rawSavedPos >= duration - 2.0
+        let initialPos = (rawSavedPos.isFinite && rawSavedPos > 1 && !isNearEnd) ? rawSavedPos : 0
+
+        if initialPos > 0 {
+            let cm = CMTime(seconds: initialPos, preferredTimescale: 600)
             newPlayer.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero)
-            currentTime = savedPos
+            currentTime = initialPos
         } else {
             currentTime = 0
         }
 
-        newPlayer.playImmediately(atRate: playbackRate)
+        newPlayer.play()
         isPlaying = true
-        isLoading = false
+        loadLockScreenArtwork(for: track.artworkURL)
         updateNowPlayingInfo()
     }
 
@@ -100,8 +177,17 @@ final class AudioPlayerEngine {
 
     func resume() {
         guard let player else { return }
+        errorMessage = nil
         configureAudioSession()
-        player.playImmediately(atRate: playbackRate)
+
+        // If episode reached the end, cleanly restart from 00:00
+        if duration.isFinite, duration > 1, currentTime >= duration - 0.75 {
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            currentTime = 0
+        }
+
+        player.defaultRate = playbackRate
+        player.play()
         isPlaying = true
         updateNowPlayingInfo()
     }
@@ -109,14 +195,17 @@ final class AudioPlayerEngine {
     func pause() {
         player?.pause()
         isPlaying = false
+        isLoading = false
+        bufferingDebounceTask?.cancel()
+        isBuffering = false
         persistCurrentTime()
         updateNowPlayingInfo()
     }
 
     func seek(to seconds: Double) {
-        guard let player else { return }
+        guard let player, seconds.isFinite else { return }
         let clamped: Double
-        if duration > 0 {
+        if duration.isFinite && duration > 0 {
             clamped = min(max(seconds, 0), duration)
         } else {
             clamped = max(seconds, 0)
@@ -132,31 +221,185 @@ final class AudioPlayerEngine {
         seek(to: currentTime + delta)
     }
 
+    func skipBackward() {
+        let interval = SharedConfigStore.shared.skipBackwardSeconds
+        if skipBackwardSeconds != interval {
+            skipBackwardSeconds = interval
+            updateRemoteSkipIntervals()
+        }
+        skip(by: -interval)
+    }
+
+    func skipForward() {
+        let interval = SharedConfigStore.shared.skipForwardSeconds
+        if skipForwardSeconds != interval {
+            skipForwardSeconds = interval
+            updateRemoteSkipIntervals()
+        }
+        skip(by: interval)
+    }
+
+    func refreshSkipIntervals() {
+        skipBackwardSeconds = SharedConfigStore.shared.skipBackwardSeconds
+        skipForwardSeconds = SharedConfigStore.shared.skipForwardSeconds
+        updateRemoteSkipIntervals()
+    }
+
+    func setSkipBackwardSeconds(_ seconds: Double) {
+        let clamped = max(5, min(90, seconds))
+        SharedConfigStore.shared.skipBackwardSeconds = clamped
+        skipBackwardSeconds = clamped
+        updateRemoteSkipIntervals()
+    }
+
+    func setSkipForwardSeconds(_ seconds: Double) {
+        let clamped = max(5, min(90, seconds))
+        SharedConfigStore.shared.skipForwardSeconds = clamped
+        skipForwardSeconds = clamped
+        updateRemoteSkipIntervals()
+    }
+
     func cyclePlaybackRate() {
-        if let idx = Self.speedOptions.firstIndex(of: playbackRate) {
+        if let idx = Self.speedOptions.firstIndex(where: { abs($0 - playbackRate) < 0.01 }) {
             let next = Self.speedOptions[(idx + 1) % Self.speedOptions.count]
-            setPlaybackRate(next)
+            setPlaybackRate(next, persistAsDefault: true)
         } else {
-            setPlaybackRate(1.0)
+            setPlaybackRate(1.0, persistAsDefault: true)
         }
     }
 
-    func setPlaybackRate(_ rate: Float) {
-        playbackRate = rate
-        if isPlaying {
-            player?.rate = rate
+    func setPlaybackRate(_ rate: Float, persistAsDefault: Bool = false) {
+        let clamped = min(max(rate, 0.5), 3.0)
+        let rounded = (clamped * 20).rounded() / 20
+        playbackRate = rounded
+        if persistAsDefault {
+            SharedConfigStore.shared.defaultPlaybackRate = rounded
+        }
+        player?.defaultRate = rounded
+        if isPlaying && player?.timeControlStatus == .playing {
+            player?.rate = rounded
         }
         updateNowPlayingInfo()
     }
 
     func stop() {
         persistCurrentTime()
+        setSleepTimer(minutes: nil)
+        artworkLoadTask?.cancel()
+        artworkLoadTask = nil
         tearDownPlayer()
         currentTrack = nil
         isPlaying = false
+        isLoading = false
+        isBuffering = false
         currentTime = 0
         duration = 0
+        errorMessage = nil
+        #if canImport(UIKit)
+        currentNowPlayingArtwork = nil
+        currentArtworkURLString = nil
+        #endif
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    // MARK: - Sleep Timer
+
+    func setSleepTimer(minutes: Int?) {
+        sleepTimerTask?.cancel()
+        sleepTimerTask = nil
+
+        guard let minutes, minutes > 0 else {
+            sleepTimerRemaining = nil
+            sleepAtEndOfEpisode = false
+            return
+        }
+
+        sleepAtEndOfEpisode = false
+        sleepTimerRemaining = TimeInterval(minutes * 60)
+
+        sleepTimerTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                guard let remaining = self.sleepTimerRemaining else { return }
+                let next = remaining - 1
+                if next <= 0 {
+                    self.sleepTimerRemaining = nil
+                    self.pause()
+                    return
+                } else {
+                    self.sleepTimerRemaining = next
+                }
+            }
+        }
+    }
+
+    func setSleepAtEndOfEpisode(_ enabled: Bool) {
+        if enabled {
+            sleepTimerTask?.cancel()
+            sleepTimerTask = nil
+            sleepTimerRemaining = nil
+        }
+        sleepAtEndOfEpisode = enabled
+    }
+
+    // MARK: - Live Transcript & Chapter Sync Helpers
+
+    func activeTurn(in turns: [TranscriptTurn]) -> TranscriptTurn? {
+        guard !turns.isEmpty else { return nil }
+        let t = currentTime
+
+        var candidateIndex: Int?
+        for idx in turns.indices {
+            if turns[idx].start <= t + 0.12 {
+                candidateIndex = idx
+            } else {
+                break
+            }
+        }
+
+        guard let idx = candidateIndex else { return nil }
+        let turn = turns[idx]
+
+        let nextStart: Double? = (idx + 1 < turns.count) ? turns[idx + 1].start : nil
+        let effectiveEnd = max(turn.end, turn.start + 1.0)
+        if t <= effectiveEnd + 1.5 {
+            return turn
+        }
+        if let nextStart, t < nextStart && (nextStart - effectiveEnd) <= 8.0 {
+            return turn
+        }
+        return nil
+    }
+
+    func activeChapter(in chapters: [EpisodeChapter]) -> EpisodeChapter? {
+        guard !chapters.isEmpty else { return nil }
+        let t = currentTime
+        var active: EpisodeChapter?
+
+        for chapter in chapters {
+            let startSec = Self.resolvedStart(for: chapter)
+            if startSec <= t + 0.5 {
+                active = chapter
+            } else if active != nil {
+                break
+            }
+        }
+
+        return active ?? chapters.first
+    }
+
+    static func resolvedStart(for chapter: EpisodeChapter) -> Double {
+        if let start = chapter.start, start.isFinite, start >= 0 {
+            return start
+        }
+        if let time = chapter.time, !time.isEmpty {
+            return TimeFormatting.parseTimestamp(time)
+        }
+        if let firstTurn = chapter.turns.first {
+            return firstTurn.start
+        }
+        return 0
     }
 
     // MARK: - Audio Session & Observers
@@ -171,8 +414,55 @@ final class AudioPlayerEngine {
         }
     }
 
+    private func configureAudioSessionNotifications() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let userInfo = notification.userInfo
+            let rawType = userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let rawOptions = userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
+            Task { @MainActor [weak self] in
+                guard let self, let rawType, let type = AVAudioSession.InterruptionType(rawValue: rawType) else { return }
+                switch type {
+                case .began:
+                    self.wasPlayingBeforeInterruption = self.isPlaying
+                    if self.isPlaying {
+                        self.pause()
+                    }
+                case .ended:
+                    if let rawOptions {
+                        let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
+                        if options.contains(.shouldResume) && self.wasPlayingBeforeInterruption {
+                            self.resume()
+                        }
+                    }
+                    self.wasPlayingBeforeInterruption = false
+                @unknown default:
+                    break
+                }
+            }
+        }
+
+        routeChangeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let rawReason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            Task { @MainActor [weak self] in
+                guard let self, let rawReason,
+                      let reason = AVAudioSession.RouteChangeReason(rawValue: rawReason) else { return }
+                if reason == .oldDeviceUnavailable && self.isPlaying {
+                    self.pause()
+                }
+            }
+        }
+    }
+
     private func attachObservers(to player: AVPlayer, item: AVPlayerItem) {
-        let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
+        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
         timeObserverToken = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] cmTime in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -185,10 +475,75 @@ final class AudioPlayerEngine {
                     }
                 }
                 if let itemDur = self.player?.currentItem?.duration.seconds,
-                   itemDur.isFinite && itemDur > 0 {
+                   itemDur.isFinite && itemDur > 0 && abs(itemDur - self.duration) > 0.5 {
                     self.duration = itemDur
+                    self.updateNowPlayingInfo()
                 }
-                self.updateNowPlayingInfo()
+            }
+        }
+
+        itemStatusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] observedItem, _ in
+            let status = observedItem.status
+            let errDesc = observedItem.error?.localizedDescription
+            let itemDuration = observedItem.duration.seconds
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                switch status {
+                case .readyToPlay:
+                    self.isLoading = false
+                    self.errorMessage = nil
+                    if itemDuration.isFinite && itemDuration > 0 {
+                        self.duration = itemDuration
+                    }
+                    self.updateNowPlayingInfo()
+                case .failed:
+                    self.isLoading = false
+                    self.isBuffering = false
+                    self.isPlaying = false
+                    self.errorMessage = errDesc ?? "Unable to load audio stream."
+                    self.updateNowPlayingInfo()
+                case .unknown:
+                    break
+                @unknown default:
+                    break
+                }
+            }
+        }
+
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.new, .initial]) { [weak self] observedPlayer, _ in
+            let controlStatus = observedPlayer.timeControlStatus
+            let waitingReason = observedPlayer.reasonForWaitingToPlay
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                switch controlStatus {
+                case .playing:
+                    self.bufferingDebounceTask?.cancel()
+                    self.isBuffering = false
+                    self.isLoading = false
+                    if !self.isPlaying {
+                        self.isPlaying = true
+                    }
+                    self.updateNowPlayingInfo()
+                case .waitingToPlayAtSpecifiedRate:
+                    guard self.isPlaying && waitingReason != .noItemToPlay else {
+                        self.isBuffering = false
+                        return
+                    }
+                    // Brief debounce avoids flickering on instant local seeks
+                    self.bufferingDebounceTask?.cancel()
+                    self.bufferingDebounceTask = Task { @MainActor [weak self] in
+                        try? await Task.sleep(nanoseconds: 220_000_000)
+                        guard !Task.isCancelled, let self else { return }
+                        if self.player?.timeControlStatus == .waitingToPlayAtSpecifiedRate && self.isPlaying {
+                            self.isBuffering = true
+                        }
+                    }
+                case .paused:
+                    self.bufferingDebounceTask?.cancel()
+                    self.isBuffering = false
+                @unknown default:
+                    break
+                }
             }
         }
 
@@ -200,20 +555,38 @@ final class AudioPlayerEngine {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.isPlaying = false
+                self.isLoading = false
+                self.isBuffering = false
+                if self.duration > 0 {
+                    self.currentTime = self.duration
+                }
+                if self.sleepAtEndOfEpisode {
+                    self.sleepAtEndOfEpisode = false
+                }
+                self.persistCurrentTime()
                 self.updateNowPlayingInfo()
             }
         }
     }
 
     private func tearDownPlayer() {
+        bufferingDebounceTask?.cancel()
+        bufferingDebounceTask = nil
+        itemStatusObservation?.invalidate()
+        itemStatusObservation = nil
+        timeControlObservation?.invalidate()
+        timeControlObservation = nil
+
         if let token = timeObserverToken, let player {
             player.removeTimeObserver(token)
         }
         timeObserverToken = nil
+
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }
         endObserver = nil
+
         player?.pause()
         player = nil
     }
@@ -223,7 +596,59 @@ final class AudioPlayerEngine {
         SharedConfigStore.shared.savePlaybackPosition(currentTime, for: trackID)
     }
 
-    // MARK: - Lock Screen & Control Center
+    // MARK: - Lock Screen Artwork & Control Center
+
+    private func loadLockScreenArtwork(for urlString: String?) {
+        #if canImport(UIKit)
+        artworkLoadTask?.cancel()
+        artworkLoadTask = nil
+
+        guard let urlString, !urlString.isEmpty else {
+            currentArtworkURLString = nil
+            currentNowPlayingArtwork = nil
+            return
+        }
+
+        if currentArtworkURLString == urlString, currentNowPlayingArtwork != nil {
+            return
+        }
+
+        currentArtworkURLString = urlString
+
+        if let cached = artworkCache[urlString] {
+            currentNowPlayingArtwork = MPMediaItemArtwork(boundsSize: cached.size) { _ in cached }
+            updateNowPlayingInfo()
+            return
+        }
+
+        currentNowPlayingArtwork = nil
+
+        guard let url = URL(string: urlString),
+              url.scheme == "http" || url.scheme == "https" else {
+            return
+        }
+
+        artworkLoadTask = Task { @MainActor [weak self] in
+            do {
+                let (data, response) = try await URLSession.shared.data(from: url)
+                guard !Task.isCancelled, let self else { return }
+                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                    return
+                }
+                guard let image = UIImage(data: data) else { return }
+                if self.artworkCache.count >= 24, let firstKey = self.artworkCache.keys.first {
+                    self.artworkCache.removeValue(forKey: firstKey)
+                }
+                self.artworkCache[urlString] = image
+                guard self.currentArtworkURLString == urlString else { return }
+                self.currentNowPlayingArtwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                self.updateNowPlayingInfo()
+            } catch {
+                // Non-fatal: Lock Screen simply omits artwork if download fails
+            }
+        }
+        #endif
+    }
 
     private func configureRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
@@ -247,16 +672,32 @@ final class AudioPlayerEngine {
         }
 
         center.skipBackwardCommand.isEnabled = true
-        center.skipBackwardCommand.preferredIntervals = [15]
-        center.skipBackwardCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.skip(by: -15) }
+        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: skipBackwardSeconds)]
+        center.skipBackwardCommand.addTarget { [weak self] event in
+            let interval = (event as? MPSkipIntervalCommandEvent)?.interval
+            Task { @MainActor in
+                guard let self else { return }
+                if let interval, interval > 0 {
+                    self.skip(by: -interval)
+                } else {
+                    self.skipBackward()
+                }
+            }
             return .success
         }
 
         center.skipForwardCommand.isEnabled = true
-        center.skipForwardCommand.preferredIntervals = [15]
-        center.skipForwardCommand.addTarget { [weak self] _ in
-            Task { @MainActor in self?.skip(by: 15) }
+        center.skipForwardCommand.preferredIntervals = [NSNumber(value: skipForwardSeconds)]
+        center.skipForwardCommand.addTarget { [weak self] event in
+            let interval = (event as? MPSkipIntervalCommandEvent)?.interval
+            Task { @MainActor in
+                guard let self else { return }
+                if let interval, interval > 0 {
+                    self.skip(by: interval)
+                } else {
+                    self.skipForward()
+                }
+            }
             return .success
         }
 
@@ -270,17 +711,29 @@ final class AudioPlayerEngine {
         }
     }
 
+    private func updateRemoteSkipIntervals() {
+        let center = MPRemoteCommandCenter.shared()
+        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: skipBackwardSeconds)]
+        center.skipForwardCommand.preferredIntervals = [NSNumber(value: skipForwardSeconds)]
+    }
+
     private func updateNowPlayingInfo() {
         guard let track = currentTrack else { return }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: track.title,
             MPMediaItemPropertyArtist: track.podcastTitle,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(playbackRate) : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(playbackRate) : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(playbackRate)
         ]
-        if duration > 0 {
+        if duration.isFinite && duration > 0 {
             info[MPMediaItemPropertyPlaybackDuration] = duration
         }
+        #if canImport(UIKit)
+        if let artwork = currentNowPlayingArtwork {
+            info[MPMediaItemPropertyArtwork] = artwork
+        }
+        #endif
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 }
