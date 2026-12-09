@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "podlocal"
-version = "0.3.0"
-description = "Open-source local-first Podwise alternative — Turn any podcast into interactive bilingual notes, mindmaps & searchable transcripts on Apple Silicon (MLX+CoreML) and Linux/Windows/Docker (faster-whisper)"
+version = "0.4.0"
+description = "Open-source AI-native local podcast client & knowledge base (Podwise / Snipd alternative) — 75x RT Apple Silicon MLX + Linux/Docker faster-whisper, built-in podcast discovery, 14 AI platforms, 9-language bilingual mode, Ask Your Library RAG, and 11 PKM/study exports"
 license = { text = "MIT" }
 requires-python = ">=3.11,<3.14"
 dependencies = [

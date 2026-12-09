@@ -25,6 +25,14 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from podcast_pipeline.config_store import (
+    PROVIDER_PRESETS_BY_ID,
+    SUPPORTED_TARGET_LANGUAGES,
+    get_target_language_info,
+    load_config,
+    normalize_target_language,
+    resolve_saved_llm_config,
+)
 from podcast_pipeline.render_notion_md import (
     detect_bilingual,
     format_hhmmss,
@@ -123,19 +131,33 @@ def resolve_llm_config(
     *,
     timeout: int = 300,
     ollama_probe: Optional[Callable[[Optional[str]], List[str]]] = None,
+    config_path: Optional[Path | str] = None,
 ) -> LLMConfig:
     """Resolve `--llm` specifier into an `LLMConfig`.
 
     Accepted formats:
-    - `auto`: detect local Ollama -> `OPENAI_API_KEY` / local `OPENAI_BASE_URL` -> `ANTHROPIC_API_KEY`
-    - `ollama:<model>` (or `ollama` to auto-select from installed models)
-    - `openai:<model>` (respects `OPENAI_API_KEY` and optional `OPENAI_BASE_URL`)
-    - `anthropic:<model>` (respects `ANTHROPIC_API_KEY` and optional `ANTHROPIC_BASE_URL`)
+    - `auto`: saved `~/.podlocal/config.json` -> local Ollama -> env keys
+      (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`,
+      `OPENROUTER_API_KEY`, `SILICONFLOW_API_KEY`)
+    - `<provider>:<model>` for any preset (`ollama`, `gemini`, `deepseek`, `openrouter`,
+      `siliconflow`, `openai`, `anthropic`, `lmstudio`, `custom`)
     """
     spec = (llm or "auto").strip()
     probe_fn = ollama_probe or probe_ollama_models
 
     if spec.lower() == "auto":
+        # 1. User-saved settings from ~/.podlocal/config.json (or PODLOCAL_CONFIG_PATH)
+        saved = resolve_saved_llm_config(config_path=config_path, timeout=timeout)
+        if saved is not None:
+            return LLMConfig(
+                provider=str(saved["provider"]),
+                model=str(saved["model"]),
+                base_url=str(saved["base_url"]),
+                api_key=saved.get("api_key"),
+                timeout=timeout,
+            )
+
+        # 2. Auto-detect local Ollama
         ollama_host = (os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_HOST).strip().rstrip("/")
         if not ollama_host.startswith(("http://", "https://")):
             ollama_host = f"http://{ollama_host}"
@@ -149,6 +171,7 @@ def resolve_llm_config(
                 timeout=timeout,
             )
 
+        # 3. Standard environment variables
         openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
         openai_base = os.environ.get("OPENAI_BASE_URL", "").strip()
         if openai_key or (openai_base and _is_local_url(openai_base)):
@@ -176,14 +199,28 @@ def resolve_llm_config(
                 timeout=timeout,
             )
 
+        for preset_id in ("gemini", "deepseek", "openrouter", "siliconflow", "groq", "together", "mistral", "xai"):
+            preset = PROVIDER_PRESETS_BY_ID[preset_id]
+            env_key = os.environ.get(preset["env_var"], "").strip()
+            if env_key:
+                base = preset["default_base_url"].rstrip("/")
+                return LLMConfig(
+                    provider=preset_id,
+                    model=preset["default_model"],
+                    base_url=f"{base}/chat/completions",
+                    api_key=env_key,
+                    timeout=timeout,
+                )
+
         raise SynthesisError(
             "No LLM provider configured for synthesis.\n"
             "Choose one of these zero-setup options:\n"
-            "  1. Local Ollama (100% free & private): run `ollama serve && ollama pull qwen3:8b`, "
+            "  1. Web UI Settings: open PodLocal -> Settings (⚙️) to pick Ollama, Gemini Free Tier, DeepSeek, or OpenRouter\n"
+            "  2. Local Ollama (100% free & private): run `ollama serve && ollama pull qwen3:8b`, "
             "then pass `--llm ollama:qwen3:8b`\n"
-            "  2. OpenAI-compatible API (OpenAI / DeepSeek / OpenRouter / MLX-LM / LM Studio): "
-            "export `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL`), then pass `--llm openai:gpt-4o-mini`\n"
-            "  3. Anthropic Claude: export `ANTHROPIC_API_KEY`, then pass `--llm anthropic:claude-sonnet-4-20250514`"
+            "  3. OpenAI-compatible API (Gemini / DeepSeek / OpenRouter / OpenAI / LM Studio): "
+            "export `OPENAI_API_KEY` (or `GEMINI_API_KEY` / `DEEPSEEK_API_KEY`), then pass `--llm openai:gpt-4o-mini`\n"
+            "  4. Anthropic Claude: export `ANTHROPIC_API_KEY`, then pass `--llm anthropic:claude-sonnet-4-20250514`"
         )
 
     if ":" in spec:
@@ -193,8 +230,17 @@ def resolve_llm_config(
     provider = provider.strip().lower()
     model = model.strip()
 
+    saved_cfg = load_config(config_path)
+    saved_prov = (saved_cfg.get("providers") or {}).get(provider) or {}
+
     if provider == "ollama":
-        ollama_host = (os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_HOST).strip().rstrip("/")
+        ollama_host = (
+            os.environ.get("OLLAMA_HOST")
+            or saved_prov.get("base_url")
+            or DEFAULT_OLLAMA_HOST
+        ).strip().rstrip("/")
+        if ollama_host.endswith("/v1"):
+            ollama_host = ollama_host[:-3]
         if not ollama_host.startswith(("http://", "https://")):
             ollama_host = f"http://{ollama_host}"
         if not model:
@@ -204,13 +250,17 @@ def resolve_llm_config(
             provider="ollama",
             model=model,
             base_url=f"{ollama_host}/v1/chat/completions",
-            api_key=os.environ.get("OLLAMA_API_KEY") or None,
+            api_key=os.environ.get("OLLAMA_API_KEY") or saved_prov.get("api_key") or None,
             timeout=timeout,
         )
 
     if provider == "openai":
-        base = (os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_BASE_URL).strip().rstrip("/")
-        api_key = os.environ.get("OPENAI_API_KEY", "").strip() or None
+        base = (
+            os.environ.get("OPENAI_BASE_URL")
+            or saved_prov.get("base_url")
+            or DEFAULT_OPENAI_BASE_URL
+        ).strip().rstrip("/")
+        api_key = os.environ.get("OPENAI_API_KEY", "").strip() or saved_prov.get("api_key") or None
         if not api_key and not _is_local_url(base):
             raise SynthesisError(
                 "OPENAI_API_KEY environment variable is required for `--llm openai:...` "
@@ -219,23 +269,52 @@ def resolve_llm_config(
         endpoint = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
         return LLMConfig(
             provider="openai",
-            model=model or os.environ.get("OPENAI_MODEL", "").strip() or DEFAULT_OPENAI_MODEL,
+            model=model or os.environ.get("OPENAI_MODEL", "").strip() or saved_prov.get("model") or DEFAULT_OPENAI_MODEL,
             base_url=endpoint,
             api_key=api_key,
             timeout=timeout,
         )
 
     if provider == "anthropic":
-        api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip() or None
+        api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip() or saved_prov.get("api_key") or None
         if not api_key:
             raise SynthesisError(
                 "ANTHROPIC_API_KEY environment variable is required for `--llm anthropic:...`."
             )
-        base = (os.environ.get("ANTHROPIC_BASE_URL") or DEFAULT_ANTHROPIC_BASE_URL).strip().rstrip("/")
+        base = (
+            os.environ.get("ANTHROPIC_BASE_URL")
+            or saved_prov.get("base_url")
+            or DEFAULT_ANTHROPIC_BASE_URL
+        ).strip().rstrip("/")
         endpoint = base if base.endswith("/messages") else f"{base}/messages"
         return LLMConfig(
             provider="anthropic",
-            model=model or os.environ.get("ANTHROPIC_MODEL", "").strip() or DEFAULT_ANTHROPIC_MODEL,
+            model=model or os.environ.get("ANTHROPIC_MODEL", "").strip() or saved_prov.get("model") or DEFAULT_ANTHROPIC_MODEL,
+            base_url=endpoint,
+            api_key=api_key,
+            timeout=timeout,
+        )
+
+    if provider in PROVIDER_PRESETS_BY_ID:
+        preset = PROVIDER_PRESETS_BY_ID[provider]
+        base = (saved_prov.get("base_url") or preset["default_base_url"]).strip().rstrip("/")
+        env_var = preset.get("env_var") or ""
+        api_key = (
+            (os.environ.get(env_var, "").strip() if env_var else "")
+            or saved_prov.get("api_key")
+            or None
+        )
+        if not base:
+            raise SynthesisError(f"Base URL is required for provider {provider!r}.")
+        if preset.get("requires_api_key") and not api_key and not _is_local_url(base):
+            raise SynthesisError(
+                f"{env_var or 'API key'} is required for `--llm {provider}:...` "
+                "(or configure it in PodLocal Web UI Settings)."
+            )
+        endpoint = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+        return LLMConfig(
+            provider=provider,
+            model=model or saved_prov.get("model") or preset["default_model"],
             base_url=endpoint,
             api_key=api_key,
             timeout=timeout,
@@ -243,7 +322,7 @@ def resolve_llm_config(
 
     raise SynthesisError(
         f"Unsupported LLM provider {provider!r} in {spec!r}. "
-        "Supported prefixes: `auto`, `ollama:<model>`, `openai:<model>`, `anthropic:<model>`."
+        f"Supported prefixes: `auto`, {', '.join(f'`{p}:<model>`' for p in PROVIDER_PRESETS_BY_ID.keys())}."
     )
 
 
@@ -266,10 +345,22 @@ def call_llm(
         "Accept": "application/json",
     }
 
-    if config.provider in ("ollama", "openai"):
+    if config.provider == "anthropic":
+        if not config.api_key:
+            raise SynthesisError("Missing ANTHROPIC_API_KEY for Anthropic provider.")
+        headers["x-api-key"] = config.api_key
+        headers["anthropic-version"] = "2023-06-01"
+        body: Dict[str, Any] = {
+            "model": config.model,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": user_prompt}],
+        }
+    else:
         if config.api_key:
             headers["Authorization"] = f"Bearer {config.api_key}"
-        body: Dict[str, Any] = {
+        body = {
             "model": config.model,
             "messages": [
                 {"role": "system", "content": system_prompt},
@@ -278,20 +369,6 @@ def call_llm(
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
-    elif config.provider == "anthropic":
-        if not config.api_key:
-            raise SynthesisError("Missing ANTHROPIC_API_KEY for Anthropic provider.")
-        headers["x-api-key"] = config.api_key
-        headers["anthropic-version"] = "2023-06-01"
-        body = {
-            "model": config.model,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-            "system": system_prompt,
-            "messages": [{"role": "user", "content": user_prompt}],
-        }
-    else:
-        raise SynthesisError(f"Unsupported provider: {config.provider}")
 
     encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = Request(config.base_url, data=encoded, headers=headers, method="POST")
@@ -321,7 +398,7 @@ def call_llm(
     except ValueError as exc:
         raise SynthesisError(f"{config.provider} returned non-JSON response: {raw[:300]}") from exc
 
-    if config.provider in ("ollama", "openai"):
+    if config.provider != "anthropic":
         choices = data.get("choices") or []
         if not choices or not isinstance(choices[0], dict):
             raise SynthesisError(f"Unexpected {config.provider} response shape (missing choices): {raw[:300]}")
@@ -747,11 +824,22 @@ def normalize_notes_for_ui(
 
     speaker_map = src.get("speaker_map") if isinstance(src.get("speaker_map"), dict) else {}
     episode_id = str(src.get("episode_id") or meta.get("episode_id") or "")
+    raw_target_lang = src.get("target_language") or src.get("translation_language")
+    if bilingual:
+        try:
+            norm_target_lang: Optional[str] = normalize_target_language(raw_target_lang, default="zh")
+            if norm_target_lang == "none":
+                norm_target_lang = "zh"
+        except ValueError:
+            norm_target_lang = "zh"
+    else:
+        norm_target_lang = None
 
     return {
         "schema_version": str(src.get("schema_version") or "1.0"),
         "episode_id": episode_id,
         "is_bilingual": bilingual,
+        "target_language": norm_target_lang,
         "speaker_map": {str(k): str(v) for k, v in speaker_map.items()},
         "summary": {
             "text": sum_text,
@@ -880,6 +968,45 @@ def _apply_speaker_map(
     return mapped
 
 
+def _resolve_bilingual_target(
+    metadata: Dict[str, Any],
+    raw_turns: Sequence[Dict[str, Any]],
+    *,
+    force_bilingual: Optional[bool],
+    target_lang: Optional[str],
+    config_path: Optional[Path | str] = None,
+) -> Tuple[bool, Optional[str]]:
+    """Determine `(is_bilingual, target_language_code)` cleanly across CLI, saved settings, and metadata."""
+    if target_lang is not None:
+        norm = normalize_target_language(target_lang)
+        if norm == "none":
+            return False, None
+        return True, norm
+
+    saved_lang = load_config(config_path).get("target_language") or "zh"
+
+    if force_bilingual is False:
+        return False, None
+    if force_bilingual is True:
+        return True, ("zh" if saved_lang == "none" else saved_lang)
+
+    # Automatic detection respecting saved target_language preference
+    if saved_lang == "none":
+        return False, None
+
+    lang_info = metadata.get("language")
+    primary = ""
+    if isinstance(lang_info, dict):
+        primary = str(lang_info.get("primary") or "").strip().lower()
+    inferred_bi = _infer_bilingual_from_inputs(metadata, raw_turns)
+    if saved_lang == "zh":
+        return (True, "zh") if inferred_bi else (False, None)
+    # Non-ZH saved target language (e.g. ja, ko, es, en): enable bilingual unless primary already matches
+    if primary and primary.startswith(saved_lang):
+        return False, None
+    return True, saved_lang
+
+
 def _process_turn_batches(
     turns: Sequence[Dict[str, Any]],
     *,
@@ -887,10 +1014,11 @@ def _process_turn_batches(
     speaker_map: Dict[str, str],
     keywords: Sequence[Dict[str, Any]],
     is_bilingual: bool,
+    target_lang: Optional[str] = None,
     llm_caller: Callable[..., str],
     verbose: bool = False,
 ) -> List[Dict[str, Any]]:
-    """Proofread (and optionally EN->ZH translate) turns in context-safe batches."""
+    """Proofread (and optionally translate to `target_lang`) turns in context-safe batches."""
     glossary_lines = [
         f"- {kw.get('term', '')} -> {kw.get('term_zh') or kw.get('term', '')}"
         for kw in keywords[:30]
@@ -900,6 +1028,8 @@ def _process_turn_batches(
 
     batches = _batch_turns(turns)
     processed: List[Dict[str, Any]] = []
+    lang_info = get_target_language_info(target_lang or "zh")
+    lang_desc = f"{lang_info['english_name']} ({lang_info['native_label']})"
 
     sys_prompt = (
         "You are an expert podcast transcript proofreader and bilingual translator. "
@@ -924,7 +1054,7 @@ def _process_turn_batches(
             continue
 
         bilingual_instruction = (
-            "Populate `translation` with fluent, domain-accurate Simplified Chinese for EVERY turn."
+            f"Populate `translation` with fluent, domain-accurate {lang_desc} for EVERY turn."
             if is_bilingual
             else "Set `translation` to null for every turn."
         )
@@ -966,14 +1096,16 @@ def synthesize_notes(
     *,
     llm: str = "auto",
     force_bilingual: Optional[bool] = None,
+    target_lang: Optional[str] = None,
     max_transcript_chars: int = DEFAULT_MAX_TRANSCRIPT_CHARS,
     prompt_path: Optional[Path] = None,
+    config_path: Optional[Path | str] = None,
     llm_caller: Optional[Callable[..., str]] = None,
     ollama_probe: Optional[Callable[[Optional[str]], List[str]]] = None,
     verbose: bool = False,
 ) -> Dict[str, Any]:
     """Synthesize `notes.json` dict from `metadata`, `shownotes`, and `transcript_raw`."""
-    config = resolve_llm_config(llm, ollama_probe=ollama_probe)
+    config = resolve_llm_config(llm, ollama_probe=ollama_probe, config_path=config_path)
     caller = llm_caller or call_llm
     spec_text = _load_synthesis_spec(prompt_path)
 
@@ -986,10 +1118,12 @@ def synthesize_notes(
     if not raw_turns:
         raise SynthesisError("Cannot synthesize notes: `transcript_raw.json` contains no transcript turns.")
 
-    is_bilingual = (
-        force_bilingual
-        if force_bilingual is not None
-        else _infer_bilingual_from_inputs(metadata, raw_turns)
+    is_bilingual, resolved_target_lang = _resolve_bilingual_target(
+        metadata,
+        raw_turns,
+        force_bilingual=force_bilingual,
+        target_lang=target_lang,
+        config_path=config_path,
     )
 
     formatted_full = _format_turns_for_prompt(raw_turns)
@@ -997,12 +1131,20 @@ def synthesize_notes(
     compact_meta = _compact_metadata(metadata)
     shownotes_clipped = (shownotes or "").strip()[:8000]
 
-    mode_directive = (
-        'Set `"is_bilingual": true` and populate ALL paired Simplified Chinese translation fields '
-        '(`translation`, `question_zh`, `answer_zh`, `term_zh`, `description_zh`, `title_zh`, `summary_zh`).'
-        if is_bilingual
-        else 'Set `"is_bilingual": false` and keep all Chinese translation fields (`translation`, `*_zh`) as `null`.'
-    )
+    if is_bilingual:
+        lang_info = get_target_language_info(resolved_target_lang or "zh")
+        lang_desc = f"{lang_info['english_name']} ({lang_info['native_label']})"
+        mode_directive = (
+            f'Set `"is_bilingual": true` and `"target_language": "{lang_info["code"]}"`. '
+            f'Populate ALL paired translation fields (`translation`, `question_zh`, `answer_zh`, '
+            f'`term_zh`, `description_zh`, `title_zh`, `summary_zh`) in natural, idiomatic {lang_desc} '
+            '(keep the exact JSON field names for schema compatibility even when translating to a non-Chinese language).'
+        )
+    else:
+        mode_directive = (
+            'Set `"is_bilingual": false` and `"target_language": null`, and keep all translation fields '
+            '(`translation`, `*_zh`) as `null`.'
+        )
 
     system_prompt = (
         "You are PodLocal's podcast synthesis engine. Follow the specification below strictly and "
@@ -1012,7 +1154,10 @@ def synthesize_notes(
 
     if not needs_chunking:
         if verbose:
-            print(f"[synthesize] Single-pass synthesis via {config.provider}:{config.model} (bilingual={is_bilingual})")
+            print(
+                f"[synthesize] Single-pass synthesis via {config.provider}:{config.model} "
+                f"(bilingual={is_bilingual}, target_lang={resolved_target_lang})"
+            )
         user_prompt = (
             f"Mode requirement: {mode_directive}\n\n"
             f"Episode metadata:\n```json\n{json.dumps(compact_meta, ensure_ascii=False, indent=2)}\n```\n\n"
@@ -1023,6 +1168,7 @@ def synthesize_notes(
         raw_response = caller(config, system_prompt, user_prompt, temperature=0.2, max_tokens=16384)
         parsed = extract_json_object(raw_response)
         parsed["is_bilingual"] = is_bilingual
+        parsed["target_language"] = resolved_target_lang
         parsed.setdefault("episode_id", str(metadata.get("episode_id") or ""))
 
         normalized = normalize_notes_for_ui(parsed, metadata=metadata)
@@ -1037,6 +1183,7 @@ def synthesize_notes(
                     speaker_map=spk_map,
                     keywords=normalized.get("keywords") or [],
                     is_bilingual=True,
+                    target_lang=resolved_target_lang,
                     llm_caller=caller,
                     verbose=verbose,
                 )
@@ -1059,7 +1206,7 @@ def synthesize_notes(
     overview_prompt = (
         f"Mode requirement: {mode_directive}\n"
         "Because this episode is long, generate the global structured notes and chapter outline now: "
-        "`schema_version`, `episode_id`, `is_bilingual`, `speaker_map`, `summary`, `takeaways`, "
+        "`schema_version`, `episode_id`, `is_bilingual`, `target_language`, `speaker_map`, `summary`, `takeaways`, "
         "`qas`, `keywords`, `highlights`, `mindmap`, and `chapters` (with `title`, `title_zh`, "
         "`time`, `start`, `summary`, `summary_zh`, and `turns: []` — full turns will be merged in Pass 2).\n\n"
         f"Episode metadata:\n```json\n{json.dumps(compact_meta, ensure_ascii=False, indent=2)}\n```\n\n"
@@ -1070,6 +1217,7 @@ def synthesize_notes(
     overview_raw = caller(config, system_prompt, overview_prompt, temperature=0.2, max_tokens=8192)
     overview = extract_json_object(overview_raw)
     overview["is_bilingual"] = is_bilingual
+    overview["target_language"] = resolved_target_lang
     overview.setdefault("episode_id", str(metadata.get("episode_id") or ""))
 
     normalized = normalize_notes_for_ui(overview, metadata=metadata)
@@ -1079,6 +1227,7 @@ def synthesize_notes(
         speaker_map=normalized.get("speaker_map") or {},
         keywords=normalized.get("keywords") or [],
         is_bilingual=is_bilingual,
+        target_lang=resolved_target_lang,
         llm_caller=caller,
         verbose=verbose,
     )
@@ -1095,9 +1244,11 @@ def synthesize_episode(
     *,
     llm: str = "auto",
     force_bilingual: Optional[bool] = None,
+    target_lang: Optional[str] = None,
     max_transcript_chars: int = DEFAULT_MAX_TRANSCRIPT_CHARS,
     out_path: Optional[Path | str] = None,
     prompt_path: Optional[Path] = None,
+    config_path: Optional[Path | str] = None,
     llm_caller: Optional[Callable[..., str]] = None,
     ollama_probe: Optional[Callable[[Optional[str]], List[str]]] = None,
     verbose: bool = False,
@@ -1123,8 +1274,10 @@ def synthesize_episode(
         transcript_raw,
         llm=llm,
         force_bilingual=force_bilingual,
+        target_lang=target_lang,
         max_transcript_chars=max_transcript_chars,
         prompt_path=prompt_path,
+        config_path=config_path,
         llm_caller=llm_caller,
         ollama_probe=ollama_probe,
         verbose=verbose,

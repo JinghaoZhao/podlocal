@@ -88,6 +88,7 @@
     "schema_version": "1.0",
     "episode_id": "demo-apple-silicon-local-podwise",
     "is_bilingual": true,
+    "target_language": "zh",
     "speaker_map": {
       "Speaker 1": "Maya Lin",
       "Speaker 2": "Alex Rivera"

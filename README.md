@@ -1,55 +1,74 @@
 <div align="center">
 
-<img src="./assets/social-preview.png" alt="PodLocal — Open-Source Local Podwise Alternative" width="100%" />
+<img src="./assets/social-preview.png" alt="PodLocal — Open-Source AI-Native Local Podcast Client & Knowledge Base" width="100%" />
 
 # PodLocal
 
-**Open-source, local-first Podwise alternative — turn any podcast into an interactive bilingual Web Reader, mindmaps, cited episode Q&A & searchable transcripts on Apple Silicon (~75× RT MLX) or Linux/Windows/Docker (`faster-whisper`) with zero transcription API keys.**
+**Open-source, AI-native local podcast client & knowledge base — a local-first Podwise & Snipd alternative with built-in podcast discovery, 14 AI providers, 9-language bilingual notes, Ask Your Library RAG, and 11 PKM/study exports.**
 
 [![CI](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml/badge.svg)](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
-[![Platform: Apple Silicon + Docker](https://img.shields.io/badge/Platform-Apple_Silicon_MLX_%C2%B7_Linux%2FWin_Docker-111827?style=flat-square&logo=docker&logoColor=white)](#quick-install)
-[![Engine: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#local-apple-silicon-performance)
-[![LLM: Ollama / OpenAI / Claude / Agent Skill](https://img.shields.io/badge/Synthesis-Ollama_%C2%B7_OpenAI_%C2%B7_Claude_%C2%B7_Agent_Skill-0EA5E9?style=flat-square)](#four-ways-to-use-podlocal)
+[![Platform: macOS · Linux · Docker · iOS](https://img.shields.io/badge/Platform-macOS_App_%C2%B7_Linux%2FWin_Docker_%C2%B7_iOS-111827?style=flat-square&logo=apple&logoColor=white)](#download--run)
+[![Local ASR: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#local-apple-silicon-performance)
+[![AI: 14 Platforms](https://img.shields.io/badge/AI_Providers-14_Platforms_(Free_Ollama%2FGemini%2FGroq)-0EA5E9?style=flat-square)](#14-ai-platforms--visual-settings-setup)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
 
-**English** | [简体中文](./README_CN.md)
+**English** | [简体中文](./README_CN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
-<h3><a href="https://zhaojinghao.com/podlocal/">🚀 Try Live Interactive Demo (Zero Install — Try "Ask Episode" Live!) →</a></h3>
+<h3><a href="https://zhaojinghao.com/podlocal/">🚀 Try Live Interactive Demo (Zero Install — Browse Settings, Mindmap & Ask Episode Live!) →</a></h3>
 
 </div>
 
 ---
 
-**PodLocal** gives you the complete **Podwise** experience — **100% self-hosted and local**, with **zero monthly subscriptions**, **zero cloud transcription APIs**, and **zero vendor lock-in**.
+**PodLocal** turns any podcast into a fast, private, searchable knowledge base — **100% local and self-hosted**, with **zero monthly subscriptions**, **zero cloud transcription APIs**, and **zero vendor lock-in**.
 
-- **Runs Everywhere (`v0.3.0`)**: Blazing **~75× real-time** on Apple Silicon (**Senko CoreML + MLX `Qwen3-ASR`**) **AND** cross-platform on **Linux / Windows / NAS / NVIDIA CUDA** via **`docker compose up`** (`--profile ollama` for 100% offline LLM) + **`faster-whisper`**.
-- **Ask This Episode (`⌘J`) & Ask Your Library (`⌘⇧J` / `podlocal ask`)**: Chat with a single episode **or across your entire podcast archive** grounded in timestamped transcripts — clicking any **`[MM:SS]`** citation pill switches episodes and jumps the audio player straight to that exact moment.
-- **RSS Auto-Watch & OPML Import**: Import subscriptions from Apple Podcasts / Overcast / Pocket Casts (`podlocal feed import subscriptions.opml`) and run `podlocal watch` (or manage feeds in the Web UI) for set-and-forget automation.
-- **Export Anywhere**: **Obsidian** (YAML frontmatter + callouts + `[[wiki-links]]`), **Notion** (Notion MCP or direct REST API), **SRT / VTT** bilingual subtitles, and **Standalone Offline HTML**.
+### What's New in `v0.4.0` — AI-Native Global Podcast Client
+
+- **Download & Run Everywhere**: Double-clickable macOS **`PodLocal.app`** (`PodLocal-macOS-AppleSilicon.zip` on [Releases](https://github.com/JinghaoZhao/podlocal/releases)), 1-line `install.sh`, zero-clone `uvx`, multi-arch **Docker** (`linux/amd64` + `linux/arm64` + `--profile ollama`), **Mobile PWA** (Lock Screen `MediaSession`), and native **SwiftUI iOS App** (`apps/ios/`, TestFlight-ready!).
+- **Built-in Podcast Search & Universal Inputs**: Discover any show via Apple iTunes right inside PodLocal (`🔍 Discover` or `podlocal search`), subscribe via RSS / OPML auto-watch (`podlocal watch`), or paste links from **Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Podbean, Castbox, Transistor, Buzzsprout, Snipd, YouTube, Xiaoyuzhou, RSS, and local audio**.
+- **14 AI Platforms Visual Setup (`⚙️ Settings` / `⌘,`)**: 1-click presets & direct API key links for **Ollama (Free Local), Google Gemini (Free Tier), Groq (Ultra-Fast Free Tier), OpenRouter (300+ models), OpenAI, Anthropic, xAI Grok, Together AI, Mistral AI, DeepSeek, SiliconFlow, LM Studio, vLLM/MLX-LM/llama.cpp, and Custom** — with live **`Test Connection`** and masked `0600` local storage (`~/.podlocal/config.json`).
+- **Universal 9-Language Bilingual Mode (`--target-lang`)**: Optional side-by-side translation to **English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português**, or clean **Monolingual (`none`)** — ideal for international podcast research and language immersion.
+- **11 Export Targets**: **Obsidian**, **Notion (MCP + REST API)**, **Readwise (API + CSV)**, **Logseq**, **Tana Paste**, **Anki Flashcards (`.tsv`)**, **Clean Markdown (Bear / Apple Notes / Craft / Capacities)**, **SRT**, **VTT**, **Standalone HTML**, and **JSON**.
+- **Ask This Episode (`⌘J`) & Ask Your Library (`⌘⇧J` / `podlocal ask`)**: Grounded Q&A across a single episode or your entire podcast library with clickable **`[MM:SS]`** timestamp pills that jump the audio player straight to the exact quote.
+
+---
 
 ## Interactive Web Reader Preview
 
-> **[Launch the Live Interactive Demo →](https://zhaojinghao.com/podlocal/)** *(zero install — try **Ask This Episode (`⌘J`)** with clickable `[MM:SS]` citations, synced audio, EN↔ZH `purple_bg` toggle, collapsible Mindmap, `⌘K` search, and 1-click Obsidian/Notion/SRT export right in your browser!)*
+> **[Launch the Live Interactive Demo →](https://zhaojinghao.com/podlocal/)** *(zero install — explore `⚙️ Settings` presets, **Ask This Episode (`⌘J`)** with clickable `[MM:SS]` citations, synced audio, dynamic multi-language toggle, collapsible Mindmap, `⌘K` search, and 1-click Obsidian/Notion/Logseq/Anki/Readwise/Tana exports right in your browser!)*
 
 <div align="center">
-  <img src="./assets/webui-reader.png" alt="PodLocal Interactive Web Reader — Light Mode with Synced Audio Player and Bilingual purple_bg Summary" width="100%" />
+  <img src="./assets/webui-reader.png" alt="PodLocal Interactive Web Reader — Light Mode with Synced Audio Player and Bilingual Notes" width="100%" />
   <br /><br />
-  <img src="./assets/webui-ask.png" alt="PodLocal Ask This Episode (⌘J) — Grounded Podcast Q&A with Clickable Timestamp Audio Citations" width="100%" />
+  <img src="./assets/webui-ask.png" alt="PodLocal Ask This Episode (⌘J) — Grounded Podcast Q&A with Clickable Timestamp Citations" width="100%" />
   <br /><br />
   <img src="./assets/webui-dark.png" alt="PodLocal Interactive Web Reader — Dark Mode with Interactive 2-Level Mindmap and Cross-Episode Search" width="100%" />
 </div>
 
 ---
 
-## Four Ways to Use PodLocal
+## Download & Run
 
-### 1. Self-Hosted Docker (Linux / Windows / NAS / NVIDIA GPU)
-Zero-clone 1-liner using the prebuilt multi-arch (`amd64`/`arm64`) GHCR image:
+### 1. macOS Apple Silicon App (Double-Click, Zero Terminal)
+Download **`PodLocal-macOS-AppleSilicon.zip`** from the latest [GitHub Release](https://github.com/JinghaoZhao/podlocal/releases), unzip, and double-click **`PodLocal.app`** — automatically bootstraps `uv`, launches the local Web Reader, and opens `http://127.0.0.1:8765`.
+
+### 2. Zero-Clone 1-Liner (`uvx` — macOS / Linux)
+Try the full interactive Web Reader in seconds with zero `git clone` and zero venv setup:
+```bash
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
+```
+Or install `podlocal` permanently on macOS/Linux using the bundled [`install.sh`](./install.sh) (uses `uv tool install`, auto-selects MLX on Apple Silicon or `faster-whisper` on Linux/Intel):
+```bash
+git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal && bash install.sh
+```
+
+### 3. Self-Hosted Docker (Linux / Windows / NAS / NVIDIA GPU)
+Zero-clone 1-liner using the prebuilt multi-arch (`linux/amd64` + `linux/arm64`) GHCR image:
 ```bash
 docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
 ```
-Or spin up Docker Compose with an optional 100% offline local Ollama sidecar:
+Or use Docker Compose with an optional 100% offline **Ollama** sidecar:
 ```bash
 git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal
 docker compose --profile ollama up -d
@@ -57,34 +76,50 @@ docker compose exec ollama ollama pull qwen3:8b
 # Open http://localhost:8765
 ```
 
-### 2. Instant 2-Second Zero-Clone Try (`uvx`)
-Launch the full interactive Web Reader locally with **zero `git clone` and zero venv setup**:
-```bash
-uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
-```
-*(Already cloned? Just run `podlocal ui --demo`.)*
+### 4. Mobile PWA & Native SwiftUI iOS App (`apps/ios/`)
+- **Mobile PWA (iOS & Android today)**: Open your PodLocal URL on mobile Safari/Chrome and tap **Add to Home Screen** — includes `manifest.json`, Lock Screen `MediaSession` controls, and responsive reader UI.
+- **Native SwiftUI iOS App (`apps/ios/`)**: Standalone + Multi-Device Sync SwiftUI client (`iOS 17.0+`) with Apple iTunes discovery, native `AVPlayer` + Dynamic Island / Lock Screen controls, Keychain BYO AI (Gemini/DeepSeek/OpenRouter), and an iOS **Share Extension** (*"Send to PodLocal"*). Ready to build in Xcode or ship via TestFlight — see [`apps/ios/`](./apps/ios/).
 
-### 3. One-Command Standalone CLI + RSS Auto-Watch
-Process any single episode or subscribe to your podcast feeds automatically:
-```bash
-# Single episode (Apple Silicon MLX or cross-platform faster-whisper)
-podlocal run "https://www.xiaoyuzhoufm.com/episode/..." \
-  --llm ollama:qwen3:8b \
-  --export obsidian,notion-md,srt,vtt,html
-
-# Set-and-forget RSS / OPML automation
-podlocal feed import subscriptions.opml
-podlocal watch --once --llm ollama:qwen3:8b --export obsidian,srt
-
-# Ask a grounded question across your entire podcast library (CLI RAG)
-podlocal ask "What did guests say about local inference vs cloud APIs?" --llm ollama:qwen3:8b
-```
-
-### 4. Native AI Agent Skill (Zero Extra LLM API Key)
-Use **Antigravity**, **Claude Code**, **Codex**, or **Cursor** to synthesize notes & sync directly to Notion MCP:
+### 5. AI Agent Skill (Antigravity / Claude Code / Codex / Cursor)
+Use your existing AI coding agent for zero-extra-API-key synthesis and direct Notion MCP sync:
 ```bash
 npx skills add JinghaoZhao/podlocal -g
 ```
+
+---
+
+## 14 AI Platforms — Visual Settings Setup
+
+Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 click, grab a free API key, test the connection live, and choose your default translation language (`None / English / 中文 / 日本語 / 한국어 / Español / Français / Deutsch / Português`). Keys are saved locally with `chmod 0600` in `~/.podlocal/config.json` and automatically shared with the CLI.
+
+| Category | Platforms Included | Highlights |
+|---|---|---|
+| **100% Free Local Offline** | **Ollama**, **LM Studio**, **vLLM / MLX-LM / llama.cpp** | Zero API keys, zero data leaves your machine |
+| **Generous Free Tiers** | **Google Gemini** (`gemini-2.5-flash`), **Groq** (`llama-3.3-70b-versatile`), **OpenRouter** (300+ models), **SiliconFlow** (`Qwen/Qwen3-8B`) | Direct 1-click key signup links inside `⚙️ Settings` |
+| **Frontier & Open-Weight Cloud** | **OpenAI**, **Anthropic (Claude)**, **xAI (Grok)**, **DeepSeek**, **Together AI**, **Mistral AI**, **Custom OpenAI-Compatible** | Live `Test Connection` probe + per-provider key memory |
+
+---
+
+## Supported Podcast Inputs & 11 Export Targets
+
+### Universal Inputs (`podlocal run` / `podlocal search` / `podlocal feed`)
+- **Built-in Discovery**: Live Apple iTunes podcast search (`🔍 Discover` in Web UI or `podlocal search "Acquired"`) + browse & process any episode directly from its RSS feed.
+- **Direct Episode URLs**: **Apple Podcasts**, **Spotify** (oEmbed → RSS), **Overcast** (`overcast.fm/+...`), **Pocket Casts** (`pca.st/...`), **Castro**, **Substack Podcasts**, **Podbean**, **Castbox**, **Transistor.fm**, **Buzzsprout**, **Snipd** (`share.snipd.com/...`), **YouTube** (`yt-dlp`), **Xiaoyuzhou (小宇宙)**, **RSS / Atom**, **OPML**, **any web page with JSON-LD `PodcastEpisode` / `<audio>` / `og:audio`**, and local audio files (`.mp3`, `.m4a`, `.wav`, `.flac`, `.ogg`, `.opus`, `.mp4`).
+- **1-Click Browser Capture (Bookmarklet)**: Open **"+ Add Podcast"** in `podlocal ui` and drag **`🎙️ Send to PodLocal`** onto your bookmarks bar to capture any episode page with `/?add=<url>`.
+
+### 11 Export Targets (`--export` / Web UI Export Dropdown)
+
+| Export Target | Format Flag | Details |
+|---|---|---|
+| **Obsidian Vault** | `obsidian` | YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `target_language`), `[!summary]`/`[!tip]`/`[!quote]` callouts, `[[keyword]]` glossary, nested Mindmap, timestamped turns |
+| **Notion (MCP & REST)** | `notion-md` | Exact Podwise Notion-flavored Markdown (`purple_bg`, `<audio>`, `<toggle>`, `<callout>`, KaTeX `$` & XML `<` escaping, `≤9,000`-char chunks) + optional direct Notion REST API sync |
+| **Readwise (API & CSV)** | `readwise-csv` / `readwise-api` | Official Readwise Highlights CSV (`time_offset` seconds) or direct `POST /api/v2/highlights/` sync via `READWISE_TOKEN` |
+| **Logseq** | `logseq` | Native `property:: value` page properties, `- ` nested outliner blocks, and `collapsed:: true` transcript block |
+| **Anki Flashcards** | `anki` | Anki 2.1.54+ self-describing `.tsv` (`#separator:tab`, `#deck:PodLocal::<Show>`) generated from Glossary, Q&As, and Bilingual Highlights |
+| **Tana Paste** | `tana` | Official `%%tana%%` `#podcast` supertag with 2-space indented `Field:: Value` structure |
+| **Universal Markdown** | `markdown` | Clean GitHub-Flavored Markdown for **Bear, Apple Notes, Craft, Capacities, Heptabase, Joplin** |
+| **Subtitles (SRT / VTT)** | `srt`, `vtt` | Speaker-prefixed `[Speaker]` cues with optional 2nd-line bilingual subtitles |
+| **Standalone HTML & JSON** | `html`, `json` | Single-file zero-CDN Light/Dark offline reader + structured `notes.json` |
 
 ---
 
@@ -93,16 +128,15 @@ npx skills add JinghaoZhao/podlocal -g
 | Capability | **PodLocal (Open Source)** | Podwise (SaaS) | Snipd / Castmagic | DIY Whisper Scripts |
 |---|---|---|---|---|
 | **Cost** | **$0 (MIT License)** | $15–$20 / month | $10–$39 / month | Paid ASR + LLM API bills |
-| **Speed (56-min episode)** | **~42–45s (~75× RT)** on M5 Pro | Upload + cloud queue | Cloud processing wait | Upload + API polling |
-| **Platforms & Deployment** | **Apple Silicon MLX + Linux/Win Docker (`faster-whisper`)** | Cloud only | Cloud only | Often Mac-only or CUDA-only |
-| **Audio Privacy** | **100% on-device / self-hosted** — never uploaded | Cloud servers | Cloud servers | 3rd-party API servers |
+| **Speed (56-min episode)** | **~42–45s (~75× RT)** on Apple M5 Pro | Upload + cloud queue | Cloud processing wait | Upload + API polling |
+| **Platforms & Apps** | **macOS App + Linux/Win Docker + PWA + SwiftUI iOS** | Cloud only | Mobile / Cloud only | Single OS scripts |
+| **Audio Privacy** | **100% on-device / self-hosted** | Cloud servers | Cloud servers | 3rd-party API servers |
 | **ASR Keys / `HF_TOKEN`** | **Zero** ASR keys, **zero** `HF_TOKEN` | Subscription account | Subscription account | OpenAI key + gated `HF_TOKEN` |
-| **Interactive Web Reader** | Zero-dep **Light/Dark SPA** + synced audio + `⌘K` search | Web/mobile app | Mobile app | None (raw `.txt`) |
-| **Ask This Episode (`⌘J`)** | **Grounded Q&A + clickable `[MM:SS]` audio citations** | Paid tier | Paid tier | None |
-| **RSS / OPML Auto-Watch** | Built-in **`podlocal feed`** + **`podlocal watch`** + UI modal | Built-in | Built-in | DIY cron scripts |
-| **EN ↔ ZH Bilingual** | Built-in Podwise **`purple_bg`** across all 7 sections & turns | Paid tier | Limited | Manual prompts |
-| **Export Ownership** | **Obsidian**, **Notion** (MCP/REST), **SRT/VTT**, **HTML**, **JSON** | Notion / Readwise | Readwise / Notion | Plain text only |
-| **Supported Sources** | **小宇宙**, **Apple Podcasts**, **Spotify**, **YouTube**, **RSS**, local audio | Major feeds | Major feeds | Manual MP3 only |
+| **AI Provider Choice** | **14 platforms** (Free Ollama/Gemini/Groq + Claude/GPT/DeepSeek) | Closed cloud LLM | Closed cloud LLM | Hardcoded 1 provider |
+| **Ask Episode & Ask Library** | **Single (`⌘J`) + Cross-Episode (`⌘⇧J`) w/ `[MM:SS]` audio jumps** | Paid tier | Paid tier | None |
+| **Podcast Search & OPML** | Built-in **iTunes search**, **OPML import**, **`podlocal watch`** | Built-in | Built-in | DIY cron scripts |
+| **Multilingual Bilingual** | **9 target languages** (EN/ZH/JA/KO/ES/FR/DE/PT) or monolingual | Paid tier | Limited | Manual prompts |
+| **PKM & Study Exports** | **11 formats** (Obsidian, Notion, Readwise, Logseq, Anki, Tana, Bear/MD, SRT/VTT, HTML) | Notion / Readwise | Readwise / Notion | Plain text only |
 
 ---
 
@@ -113,152 +147,39 @@ npx skills add JinghaoZhao/podlocal -g
 </div>
 
 - **Apple Silicon Native (`--asr-backend mlx`, default on macOS arm64)**:
-  - **Speaker Diarization**: [`Senko`](https://github.com/narcotic-sh/senko) CoreML Pyannote VAD + CAM++ embeddings on Apple Neural Engine — **zero `HF_TOKEN`**, handles intro/outro BGM cleanly (`6.13s` for 55:57 audio, ~548× RT; automatic pure-MLX Sortformer v2.1 fallback included).
-  - **Speech Recognition (ASR)**: [`mlx-community/Qwen3-ASR-1.7B-8bit`](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) via `mlx-audio` — turn-aware batched decoding excelling at Mandarin, English, and mid-sentence ZH–EN code-switching (`35.91s` for 234 turns / 20,940 chars, ~93× RT).
+  - **Speaker Diarization**: [`Senko`](https://github.com/narcotic-sh/senko) CoreML Pyannote VAD + CAM++ embeddings on Apple Neural Engine — **zero `HF_TOKEN`**, `6.13s` for 55:57 audio (~548× RT; automatic pure-MLX Sortformer v2.1 fallback).
+  - **Speech Recognition (ASR)**: [`mlx-community/Qwen3-ASR-1.7B-8bit`](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) via `mlx-audio` — `35.91s` for 234 turns / 20,940 chars (~93× RT), excelling at English, Mandarin, Japanese, Korean, and mid-sentence code-switching.
 - **Cross-Platform Fallback (`--asr-backend faster-whisper`, automatic on Linux / Windows / Docker)**:
-  - Uses `faster-whisper` (`int8` on CPU / `float16` on NVIDIA CUDA) with lazy imports so zero Apple-specific dependencies are required outside macOS arm64.
-- **Zero-Dependency Exporters & Web UI**: Pure Python stdlib (`ThreadingHTTPServer` with HTTP `Range` audio streaming, grounded BM25 Ask-Episode RAG, RSS/OPML feeds, Obsidian/SRT/VTT/HTML/Notion exporters) — zero Node/npm build steps and zero external frontend CDNs.
-
----
-
-## Quick Install
-
-### Option A: Docker / Docker Compose (Linux / Windows / NAS / Self-Hosted)
-
-Run immediately without cloning the repo (prebuilt `linux/amd64` + `linux/arm64` image on GHCR):
-
-```bash
-docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
-```
-
-Or use `docker-compose.yml` (pulls `ghcr.io/jinghaozhao/podlocal:latest` automatically; add `--profile ollama` for a 100% offline local LLM sidecar):
-
-```bash
-git clone https://github.com/JinghaoZhao/podlocal.git
-cd podlocal
-
-# Web Reader + faster-whisper ASR (open http://localhost:8765)
-docker compose up -d
-
-# Or include a 100% local Ollama sidecar for offline synthesis & Ask Episode Q&A:
-docker compose --profile ollama up -d
-docker compose exec ollama ollama pull qwen3:8b
-```
-
-*(Episodes persist in `./episodes`. To use an Ollama server running on your host instead of the sidecar, set `OLLAMA_HOST=http://host.docker.internal:11434`.)*
-
-### Option B: Native Apple Silicon (~75× RT MLX + CoreML)
-
-**Zero-clone 1-liner** with [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (`uvx`):
-
-```bash
-uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
-```
-
-Or clone for full local CLI & development:
-
-```bash
-git clone https://github.com/JinghaoZhao/podlocal.git
-cd podlocal
-
-# Install uv via Homebrew (or see https://docs.astral.sh/uv/getting-started/installation/)
-command -v uv >/dev/null || brew install uv
-
-uv venv .venv --python 3.12
-uv pip install --python .venv/bin/python -e .
-
-# Optional extras:
-#   uv pip install --python .venv/bin/python ".[youtube]"   # YouTube URLs
-#   uv pip install --python .venv/bin/python ".[whisper]"   # faster-whisper backend
-```
-
-*(First Apple Silicon transcription downloads open `Qwen3-ASR-1.7B-8bit` MLX weights (~2 GB) and Senko CoreML weights automatically — **no HuggingFace token required**.)*
-
-### 1-Click Browser Capture (Bookmarklet)
-
-Open the **"+ Add Podcast"** modal inside `podlocal ui` and drag the **`🎙️ Send to PodLocal`** pill onto your browser's bookmarks bar. Clicking it on any **Xiaoyuzhou**, **Apple Podcasts**, **Spotify**, or **YouTube** episode page opens PodLocal with `/?add=<url>` prefilled and ready to run in one click.
-
-### Option C: Install as an AI Agent Skill (Antigravity / Claude Code / Codex / Cursor)
-
-```bash
-# Universal (skills.sh CLI)
-npx skills add JinghaoZhao/podlocal -g
-
-# Or target a specific agent directly:
-npx skills add JinghaoZhao/podlocal -g -a antigravity
-npx skills add JinghaoZhao/podlocal -g -a claude-code
-npx skills add JinghaoZhao/podlocal -g -a codex
-npx skills add JinghaoZhao/podlocal -g -a cursor
-```
+  - Lazy imports keep zero Apple-specific dependencies outside macOS arm64, using `faster-whisper` (`int8` on CPU / `float16` on NVIDIA CUDA).
 
 ---
 
 ## CLI Reference
 
 ```bash
-# Full end-to-end pipeline (ingest → diarize+ASR → synthesize → export)
-podlocal run "<URL_OR_AUDIO>" \
-  --llm auto \
-  --asr-backend auto \
-  --export obsidian,notion-md,srt,vtt,html
+# Discover podcasts & browse episodes from Apple iTunes / RSS
+podlocal search "Lex Fridman" --country us
+podlocal search --episodes "https://lexfridman.com/feed/podcast/"
 
-# Stage-by-stage commands
-podlocal ingest "<URL_OR_AUDIO>"
-podlocal transcribe episodes/<episode_id> [--asr-backend auto|mlx|faster-whisper] [--backend senko|sortformer]
-podlocal synthesize episodes/<episode_id> --llm ollama:qwen3:8b   # or openai:gpt-4.1-mini / anthropic:claude-sonnet-4-5
-podlocal export episodes/<episode_id> --format obsidian|notion-md|srt|vtt|html|all
+# Full end-to-end pipeline (ingest → diarize+ASR → synthesize → export)
+podlocal run "https://overcast.fm/+..." \
+  --llm auto \
+  --target-lang ja \
+  --export obsidian,readwise-csv,anki,srt
+
+# Ask your entire local podcast library with timestamped citations
+podlocal ask "What did guests say about local inference vs cloud APIs?"
 
 # RSS subscriptions & OPML auto-watch
-podlocal feed add "https://feeds.example.com/podcast.xml"
 podlocal feed import subscriptions.opml
-podlocal feed list
-podlocal feed remove <feed_id>
-podlocal watch --once --limit 1 --llm ollama:qwen3:8b --export obsidian,srt
-podlocal watch --interval 3600 --llm auto --export obsidian
+podlocal feed add "https://feeds.example.com/podcast.xml"
+podlocal watch --once --limit 1 --llm auto --target-lang none --export obsidian,logseq
+
+# Export an existing episode to any of the 11 formats (or `all-pkm`)
+podlocal export episodes/<episode_id> --format obsidian,logseq,anki,readwise-csv,tana,markdown
 
 # Launch local Web Reader
 podlocal ui [--host 127.0.0.1] [--port 8765] [--episodes-dir episodes] [--demo] [--no-open]
-```
-
-**Supported Synthesis & Ask-Episode Providers (`--llm`):**
-- **`auto`**: Auto-detects local Ollama (`OLLAMA_HOST`, default `http://localhost:11434`), then `OPENAI_API_KEY`, then `ANTHROPIC_API_KEY` (and Ask Episode falls back cleanly to pure-Python grounded timestamp citations when no LLM is running).
-- **`ollama:<model>`**: 100% local synthesis (e.g., `ollama:qwen3:8b`, `ollama:llama3.2`).
-- **`openai:<model>`**: Works with OpenAI, DeepSeek, OpenRouter, LM Studio, vLLM, or MLX-LM Server (`OPENAI_API_KEY` + optional `OPENAI_BASE_URL`).
-- **`anthropic:<model>`**: Direct Anthropic Messages API (`ANTHROPIC_API_KEY`).
-- **Agent Mode**: Skip `--llm` and let Claude Code / Antigravity / Codex synthesize `notes.json` using `prompts/podwise_synthesis.md`.
-
----
-
-## Export Formats
-
-| Format | Flag / Endpoint | Highlights |
-|---|---|---|
-| **Obsidian Vault** | `--export obsidian` | Rich YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `bilingual`), `> [!summary]` / `> [!tip]` / `> [!quote]` callouts, `[[keyword]]` glossary table, nested bullet Mindmap, timestamped bilingual turns |
-| **Notion (MCP & REST)** | `--export notion-md` | Exact Podwise Notion-flavored Markdown (`purple_bg`, `<audio>`, `<toggle>`, `<callout>`, KaTeX `$` & XML `<` escaping, `≤9,000`-char chunks) + optional direct Notion REST API sync (`NOTION_TOKEN` + `NOTION_DATABASE_ID`) |
-| **Subtitles (SRT / VTT)** | `--export srt,vtt` | Clean SubRip & WebVTT cues with `[Speaker]` prefixes and 2nd-line bilingual subtitles |
-| **Standalone HTML** | `--export html` | Single-file offline PodLocal reader with Light/Dark mode, EN/Bilingual/ZH switcher, collapsible Mindmap — zero external CDNs |
-
----
-
-## Architecture
-
-```text
-Podcast URL / OPML Feed / Audio File (小宇宙 · Apple Podcasts · Spotify · YouTube · RSS · Local)
-  │
-  ├─ Stage 1: Ingest & RSS Auto-Watch (stdlib Python: ingest.py + feeds.py)
-  │    └─ episodes/<id>/{metadata.json, shownotes.md, audio.<ext>}
-  │
-  ├─ Stage 2: Cross-Platform Local Diarization + ASR
-  │    ├─ Apple Silicon: afconvert + Senko CoreML VAD/CAM++ + MLX Qwen3-ASR (~75× RT)
-  │    └─ Linux / Windows / Docker: ffmpeg + faster-whisper (CPU int8 / CUDA float16)
-  │
-  ├─ Stage 3: Synthesis, EN↔ZH Translation & Grounded Q&A (synthesize.py / AI Agent)
-  │    └─ Ollama / OpenAI-compatible / Anthropic / AI Agent ──▶ notes.json
-  │
-  └─ Stage 4: Read, Chat & Export Anywhere (zero extra deps)
-       ├─ Interactive Web Reader (podlocal ui — synced audio, Ask Episode ⌘J, ⌘K search, RSS modal)
-       ├─ Obsidian (.md) · SRT / VTT · Standalone HTML
-       └─ Notion MCP (≤9,000-char chunked Markdown) or Direct Notion REST API
 ```
 
 ---
@@ -272,17 +193,9 @@ PYTHONPATH=src .venv/bin/python -m podcast_pipeline.render_notion_md --self-test
 
 ---
 
-## Requirements
-
-- **Apple Silicon Native**: macOS M1–M5 (16 GB+ unified memory recommended), Python 3.11–3.13
-- **Linux / Windows / Self-Hosted**: Docker & Docker Compose (or Python 3.11–3.13 with `pip install ".[whisper]"`) + `ffmpeg`
-- **Optional**: Local [Ollama](https://ollama.com/), OpenAI/Anthropic API key, or an AI Agent with Notion MCP
-
----
-
 ## Sister Project
 
-Looking for a **lightweight, pure Notion-MCP Agent Skill** without the Web UI, Docker, or multi-format CLI? Check out our sister repository: **[podcast-to-notion-skill](https://github.com/JinghaoZhao/podcast-to-notion-skill)**.
+Looking for a **minimal, pure Notion-MCP Agent Skill** without the Web UI, Docker, or multi-format CLI? Check out our sister repository: **[podcast-to-notion-skill](https://github.com/JinghaoZhao/podcast-to-notion-skill)**.
 
 ---
 

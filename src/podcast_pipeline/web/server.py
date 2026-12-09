@@ -421,10 +421,18 @@ def normalize_notes_for_ui(
                 if s and s not in speakers_seen:
                     speakers_seen.append(s)
 
+    target_language = raw_notes.get("target_language")
+    if not target_language:
+        if bilingual:
+            target_language = "zh"
+        else:
+            target_language = None
+
     return {
         "schema_version": str(raw_notes.get("schema_version") or "1.0"),
         "episode_id": str(raw_notes.get("episode_id") or meta.get("episode_id") or ""),
         "is_bilingual": bilingual,
+        "target_language": target_language,
         "speaker_map": speaker_map,
         "speakers": speakers_seen,
         "summary": {"text": sum_text, "translation": sum_zh},
@@ -492,6 +500,7 @@ def _episode_summary_card(
         "cover_url": ep.get("cover_url") or pod.get("cover_url") or None,
         "is_bilingual": bool(notes.get("is_bilingual", lang.get("is_bilingual", False))),
         "primary_language": str(lang.get("primary") or ("en" if notes.get("is_bilingual") else "zh-CN")),
+        "target_language": notes.get("target_language") or ("zh" if notes.get("is_bilingual") else None),
         "speakers": list(notes.get("speakers") or []),
         "status": status,
         "has_audio": has_audio,
@@ -683,6 +692,48 @@ def export_episode_content(
         else:
             text = _fallback_export_html(metadata, notes)
         return text.encode("utf-8"), "text/html; charset=utf-8", "html"
+
+    if fmt_clean == "markdown":
+        if exporters_mod and hasattr(exporters_mod, "export_clean_markdown"):
+            text = exporters_mod.export_clean_markdown(
+                metadata, notes, fallback_transcript=fallback_transcript
+            )
+        else:
+            text = _fallback_export_obsidian(metadata, notes)
+        return text.encode("utf-8"), "text/markdown; charset=utf-8", "md"
+
+    if fmt_clean == "logseq":
+        if exporters_mod and hasattr(exporters_mod, "export_logseq"):
+            text = exporters_mod.export_logseq(
+                metadata, notes, fallback_transcript=fallback_transcript
+            )
+        else:
+            text = _fallback_export_obsidian(metadata, notes)
+        return text.encode("utf-8"), "text/markdown; charset=utf-8", "md"
+
+    if fmt_clean == "anki":
+        if exporters_mod and hasattr(exporters_mod, "export_anki_tsv"):
+            text = exporters_mod.export_anki_tsv(
+                metadata, notes, fallback_transcript=fallback_transcript
+            )
+            return text.encode("utf-8"), "text/tab-separated-values; charset=utf-8", "tsv"
+        raise ValueError("Anki exporter unavailable")
+
+    if fmt_clean == "readwise-csv":
+        if exporters_mod and hasattr(exporters_mod, "export_readwise_csv"):
+            text = exporters_mod.export_readwise_csv(
+                metadata, notes, fallback_transcript=fallback_transcript
+            )
+            return text.encode("utf-8"), "text/csv; charset=utf-8", "csv"
+        raise ValueError("Readwise CSV exporter unavailable")
+
+    if fmt_clean == "tana":
+        if exporters_mod and hasattr(exporters_mod, "export_tana"):
+            text = exporters_mod.export_tana(
+                metadata, notes, fallback_transcript=fallback_transcript
+            )
+            return text.encode("utf-8"), "text/plain; charset=utf-8", "txt"
+        raise ValueError("Tana exporter unavailable")
 
     if fmt_clean == "json":
         payload = {"metadata": metadata, "notes": notes}
@@ -1072,7 +1123,19 @@ class EpisodeLibrary:
                 "metadata": meta,
                 "notes": norm_notes,
                 "raw_turns": [],
-                "available_exports": ["obsidian", "notion", "srt", "vtt", "html", "json"],
+                "available_exports": [
+                "obsidian",
+                "notion",
+                "markdown",
+                "logseq",
+                "tana",
+                "anki",
+                "readwise-csv",
+                "srt",
+                "vtt",
+                "html",
+                "json",
+            ],
             }
 
         ep_dir = _resolve_episode_dir(self.episodes_dir, episode_id)
@@ -1117,7 +1180,19 @@ class EpisodeLibrary:
             "metadata": meta,
             "notes": norm_notes,
             "raw_turns": raw_turns,
-            "available_exports": ["obsidian", "notion", "srt", "vtt", "html", "json"],
+            "available_exports": [
+                "obsidian",
+                "notion",
+                "markdown",
+                "logseq",
+                "tana",
+                "anki",
+                "readwise-csv",
+                "srt",
+                "vtt",
+                "html",
+                "json",
+            ],
         }
 
     def list_episodes(self) -> Tuple[List[Dict[str, Any]], bool]:
@@ -1317,6 +1392,9 @@ class JobManager:
         *,
         llm: str = "auto",
         backend: str = "senko",
+        target_lang: Optional[str] = None,
+        guid: Optional[str] = None,
+        episode_index: int = 0,
     ) -> Dict[str, Any]:
         job_id = uuid.uuid4().hex[:12]
         job: Dict[str, Any] = {
@@ -1324,6 +1402,9 @@ class JobManager:
             "url": url,
             "llm": llm,
             "backend": backend,
+            "target_lang": target_lang,
+            "guid": guid,
+            "episode_index": int(episode_index or 0),
             "status": "queued",
             "stage": "queued",
             "percent": 5,
@@ -1376,6 +1457,9 @@ class JobManager:
         url = job["url"]
         llm = job["llm"]
         backend = job["backend"]
+        target_lang = job.get("target_lang")
+        guid = job.get("guid")
+        episode_index = int(job.get("episode_index") or 0)
 
         try:
             # Stage 1: Ingest
@@ -1383,7 +1467,12 @@ class JobManager:
             from podcast_pipeline.ingest import ingest_episode
 
             self.episodes_dir.mkdir(parents=True, exist_ok=True)
-            meta = ingest_episode(url, output_root=self.episodes_dir)
+            ingest_kwargs: Dict[str, Any] = {"output_root": self.episodes_dir}
+            if guid:
+                ingest_kwargs["guid"] = guid
+            if episode_index:
+                ingest_kwargs["episode_index"] = episode_index
+            meta = ingest_episode(url, **ingest_kwargs)
             ep_id = meta.episode_id
             ep_dir = self.episodes_dir / ep_id
             self._update(
@@ -1426,7 +1515,10 @@ class JobManager:
                 try:
                     from podcast_pipeline.synthesize import synthesize_episode  # type: ignore
 
-                    synthesize_episode(ep_dir, llm=llm)
+                    synth_kwargs: Dict[str, Any] = {"llm": llm}
+                    if target_lang:
+                        synth_kwargs["target_lang"] = target_lang
+                    synthesize_episode(ep_dir, **synth_kwargs)
                     self._update(job_id, percent=96, log="Podwise notes.json synthesized successfully.")
                 except Exception as synth_exc:
                     self._update(
@@ -1732,6 +1824,61 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"feeds": feeds_list, "total": len(feeds_list)})
             return
 
+        if decoded_path == "/api/settings":
+            from podcast_pipeline import config_store
+
+            self._send_json(HTTPStatus.OK, config_store.get_public_config())
+            return
+
+        if decoded_path == "/api/podcasts/search":
+            q = (query.get("q") or [""])[0].strip()
+            if not q:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing required query parameter 'q'"})
+                return
+            country = (query.get("country") or ["us"])[0].strip().lower() or "us"
+            if not re.match(r"^[a-z]{2}$", country):
+                country = "us"
+            try:
+                limit = max(1, min(25, int((query.get("limit") or ["12"])[0])))
+            except ValueError:
+                limit = 12
+            from podcast_pipeline import feeds as _feeds_mod
+
+            try:
+                results = _feeds_mod.search_podcasts(q, country=country, limit=limit)
+            except _feeds_mod.FeedError as exc:
+                self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+                return
+            self._send_json(
+                HTTPStatus.OK,
+                {"query": q, "country": country, "total": len(results), "results": results},
+            )
+            return
+
+        if decoded_path == "/api/podcasts/episodes":
+            feed_url = (query.get("feed_url") or [""])[0].strip()
+            if not feed_url:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing required query parameter 'feed_url'"})
+                return
+            try:
+                limit = max(1, min(30, int((query.get("limit") or ["15"])[0])))
+            except ValueError:
+                limit = 15
+            from podcast_pipeline import feeds as _feeds_mod
+
+            try:
+                _feeds_mod.validate_public_feed_url(feed_url)
+            except (ValueError, _feeds_mod.FeedError) as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            try:
+                preview = _feeds_mod.preview_feed_episodes(feed_url, limit=limit)
+            except _feeds_mod.FeedError as exc:
+                self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+                return
+            self._send_json(HTTPStatus.OK, preview)
+            return
+
         if decoded_path.startswith("/api/jobs/"):
             job_id = decoded_path[len("/api/jobs/") :].strip("/")
             job = self.server.jobs.get_job(job_id)
@@ -1842,6 +1989,42 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
 
         if decoded_path.startswith("/api/") and (".." in raw_path or ".." in decoded_path or "\\" in decoded_path):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid path"})
+            return
+
+        # POST /api/settings (save masked AI provider & target language config)
+        if decoded_path == "/api/settings":
+            body = self._read_json_body()
+            if body is None:
+                return
+            from podcast_pipeline import config_store
+
+            try:
+                updated = config_store.save_config(body)
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            self._send_json(HTTPStatus.OK, updated)
+            return
+
+        # POST /api/settings/test (probe LLM provider connectivity)
+        if decoded_path == "/api/settings/test":
+            body = self._read_json_body()
+            if body is None:
+                return
+            provider = str(body.get("provider") or "").strip().lower()
+            if not provider:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing required 'provider' field"})
+                return
+            model = str(body.get("model") or "").strip()
+            api_key_raw = body.get("api_key")
+            api_key = str(api_key_raw).strip() if isinstance(api_key_raw, str) and api_key_raw.strip() else None
+            base_url = str(body.get("base_url") or "").strip()
+            from podcast_pipeline import config_store
+
+            result = config_store.test_llm_connection(
+                provider, model=model, api_key=api_key, base_url=base_url
+            )
+            self._send_json(HTTPStatus.OK, result)
             return
 
         # POST /api/ask (cross-episode Ask Your Library)
@@ -1958,7 +2141,20 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
             return
 
         llm = str(body.get("llm") or "auto").strip()
-        job = self.server.jobs.create_job(url, llm=llm, backend=backend)
+        target_lang = str(body.get("target_lang") or "").strip() or None
+        guid = str(body.get("guid") or "").strip() or None
+        try:
+            episode_index = max(0, int(body.get("episode_index") or 0))
+        except (TypeError, ValueError):
+            episode_index = 0
+        job = self.server.jobs.create_job(
+            url,
+            llm=llm,
+            backend=backend,
+            target_lang=target_lang,
+            guid=guid,
+            episode_index=episode_index,
+        )
         self._send_json(HTTPStatus.ACCEPTED, job)
 
     def do_DELETE(self) -> None:
@@ -2067,7 +2263,19 @@ def export_static_demo(out_dir: Path | str) -> Path:
 
         # Write all export formats so 1-click downloads work with zero backend
         export_links: Dict[str, str] = {}
-        for fmt in ("obsidian", "notion", "srt", "vtt", "html", "json"):
+        for fmt in (
+            "obsidian",
+            "notion",
+            "markdown",
+            "logseq",
+            "tana",
+            "anki",
+            "readwise-csv",
+            "srt",
+            "vtt",
+            "html",
+            "json",
+        ):
             content_bytes, _, ext = export_episode_content(fmt, ep["metadata"], ep["notes"])
             fname = f"{ep_id}-{fmt}.{ext}"
             (exports_dir / fname).write_bytes(content_bytes)
@@ -2089,9 +2297,36 @@ def export_static_demo(out_dir: Path | str) -> Path:
             encoding="utf-8",
         )
 
-    # Copy & adapt static SPA assets to relative paths for GitHub Pages
+    # Export AI provider presets & supported target languages (zero secrets!) for Static Demo Settings modal
+    try:
+        from podcast_pipeline import config_store
+
+        static_settings = {
+            "schema_version": "1.0",
+            "llm": {
+                "provider": "ollama",
+                "model": "qwen3:8b",
+                "base_url": "http://localhost:11434/v1",
+                "has_api_key": False,
+                "api_key_masked": "",
+            },
+            "providers_status": {},
+            "target_language": "zh",
+            "presets": config_store.PROVIDER_PRESETS,
+            "target_languages": config_store.SUPPORTED_TARGET_LANGUAGES,
+        }
+        (data_dir / "settings_presets.json").write_text(
+            json.dumps(static_settings, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+    # Copy & adapt static SPA assets + PWA manifest/icon to relative paths for GitHub Pages
     index_src = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     index_static = index_src.replace('href="/static/styles.css"', 'href="./styles.css"')
+    index_static = index_static.replace('href="/static/manifest.json"', 'href="./manifest.json"')
+    index_static = index_static.replace('href="/static/icon.svg"', 'href="./icon.svg"')
     index_static = index_static.replace(
         '<script src="/static/app.js" defer></script>',
         '<script>window.PODLOCAL_STATIC_MODE = true;</script>\n  <script src="./app.js" defer></script>',
@@ -2099,6 +2334,10 @@ def export_static_demo(out_dir: Path | str) -> Path:
     (target / "index.html").write_text(index_static, encoding="utf-8")
     (target / "styles.css").write_text((STATIC_DIR / "styles.css").read_text(encoding="utf-8"), encoding="utf-8")
     (target / "app.js").write_text((STATIC_DIR / "app.js").read_text(encoding="utf-8"), encoding="utf-8")
+    for pwa_asset in ("manifest.json", "icon.svg"):
+        src_asset = STATIC_DIR / pwa_asset
+        if src_asset.is_file():
+            (target / pwa_asset).write_bytes(src_asset.read_bytes())
     # Prevent Jekyll from ignoring files if served via GitHub Pages
     (target / ".nojekyll").write_text("", encoding="utf-8")
     return target

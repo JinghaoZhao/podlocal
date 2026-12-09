@@ -9,20 +9,28 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+from html import unescape as html_unescape
+import ipaddress
 import json
 from pathlib import Path
+import re
+import socket
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
 DEFAULT_FEEDS_FILENAME = "feeds.json"
 DEFAULT_FEEDS_PATH = Path("episodes") / DEFAULT_FEEDS_FILENAME
-DEFAULT_USER_AGENT = "PodLocal/0.2.0 (+https://github.com/JinghaoZhao/podlocal)"
+DEFAULT_USER_AGENT = "PodLocal/0.4.0 (+https://github.com/JinghaoZhao/podlocal)"
+ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
 
 _ATOM_NS = "{http://www.w3.org/2005/Atom}"
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_WS_RE = re.compile(r"\s+")
+_COUNTRY_RE = re.compile(r"^[a-zA-Z]{2}$")
 
 
 class FeedError(RuntimeError):
@@ -39,6 +47,59 @@ def _normalize_feed_url(url: str) -> str:
     if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
         raise FeedError(f"Invalid feed URL {url!r}: must start with http:// or https://.")
     return cleaned
+
+
+def validate_public_feed_url(url: str, *, allow_private: bool = False) -> str:
+    """Validate an RSS/Atom URL and optionally reject localhost/private-network SSRF targets."""
+    cleaned = _normalize_feed_url(url)
+    if allow_private:
+        return cleaned
+    parsed = urlparse(cleaned)
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+        raise FeedError(f"Blocked non-public feed host: {host!r}.")
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise FeedError(f"Blocked private/loopback IP host: {host!r}.")
+    except ValueError:
+        # Hostname, not literal IP; if resolvable, verify resolved IPs are public
+        try:
+            infos = socket.getaddrinfo(host, None)
+            for info in infos:
+                addr = info[4][0]
+                ip = ipaddress.ip_address(addr)
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                    raise FeedError(f"Blocked feed host resolving to non-public IP: {host!r}.")
+        except OSError:
+            # Offline / unresolvable DNS in tests or offline environments — let fetch handle it
+            pass
+    return cleaned
+
+
+def _strip_html_summary(raw: str, max_len: int = 360) -> str:
+    text = html_unescape(_HTML_TAG_RE.sub(" ", str(raw or "")))
+    text = _WS_RE.sub(" ", text).strip()
+    if len(text) > max_len:
+        return text[: max_len - 3].rstrip() + "..."
+    return text
+
+
+def _format_duration_value(raw: str) -> str:
+    val = str(raw or "").strip()
+    if not val:
+        return ""
+    if ":" in val:
+        return val
+    try:
+        total = max(0, int(round(float(val))))
+    except ValueError:
+        return val
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    if h > 0:
+        return f"{h:02d}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
 
 
 def _feed_id_for_url(url: str) -> str:
@@ -288,6 +349,8 @@ def parse_feed_entries(xml_text: str, feed_url: str = "") -> Tuple[str, List[Dic
             title = _child_text(entry, ("title",)) or f"Episode {idx + 1}"
             guid = _child_text(entry, ("id",))
             published = _child_text(entry, ("published", "updated"))
+            duration = _format_duration_value(_child_text(entry, ("duration",)))
+            summary = _strip_html_summary(_child_text(entry, ("summary", "content", "subtitle")))
             link = ""
             audio_url = ""
             for child in entry:
@@ -308,6 +371,8 @@ def parse_feed_entries(xml_text: str, feed_url: str = "") -> Tuple[str, List[Dic
                     "audio_url": audio_url,
                     "link": link or audio_url,
                     "published": published,
+                    "duration": duration,
+                    "summary": summary,
                     "episode_index": idx,
                 }
             )
@@ -329,6 +394,8 @@ def parse_feed_entries(xml_text: str, feed_url: str = "") -> Tuple[str, List[Dic
         guid = _child_text(item, ("guid",))
         link = _child_text(item, ("link",))
         published = _child_text(item, ("pubdate", "date", "published"))
+        duration = _format_duration_value(_child_text(item, ("duration",)))
+        summary = _strip_html_summary(_child_text(item, ("summary", "description", "subtitle", "encoded")))
         audio_url = ""
         for child in item:
             tag = _local_tag(child.tag)
@@ -349,6 +416,8 @@ def parse_feed_entries(xml_text: str, feed_url: str = "") -> Tuple[str, List[Dic
                 "audio_url": audio_url,
                 "link": link or audio_url,
                 "published": published,
+                "duration": duration,
+                "summary": summary,
                 "episode_index": idx,
             }
         )
@@ -447,11 +516,172 @@ def check_feeds(
     return discovered
 
 
+def _extract_feed_artwork(root: ET.Element) -> str:
+    """Extract channel/feed artwork URL from iTunes `<itunes:image href=...>` or RSS `<image><url>`."""
+    target = root
+    for child in root:
+        if _local_tag(child.tag) == "channel":
+            target = child
+            break
+    for child in target:
+        tag = _local_tag(child.tag)
+        if tag == "image":
+            href = (child.attrib.get("href") or "").strip()
+            if href.startswith(("http://", "https://")):
+                return href
+            url_txt = _child_text(child, ("url",))
+            if url_txt.startswith(("http://", "https://")):
+                return url_txt
+        elif tag in ("logo", "icon") and child.text and child.text.strip().startswith(("http://", "https://")):
+            return child.text.strip()
+    return ""
+
+
+def search_podcasts(
+    query: str,
+    *,
+    country: str = "us",
+    limit: int = 12,
+    timeout: int = 15,
+    opener: Optional[Callable[..., Any]] = None,
+) -> List[Dict[str, Any]]:
+    """Search global podcasts via Apple's free public iTunes Search API (stdlib-only)."""
+    term = str(query or "").strip()
+    if not term:
+        raise FeedError("Search query must be non-empty.")
+
+    cc = str(country or "us").strip().lower()
+    if not _COUNTRY_RE.match(cc):
+        cc = "us"
+    eff_limit = max(1, min(50, int(limit)))
+
+    params = urlencode(
+        {
+            "media": "podcast",
+            "entity": "podcast",
+            "term": term,
+            "country": cc,
+            "limit": eff_limit,
+        }
+    )
+    req = Request(
+        f"{ITUNES_SEARCH_URL}?{params}",
+        headers={
+            "User-Agent": DEFAULT_USER_AGENT,
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    http_open = opener or urlopen
+    try:
+        with http_open(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except (HTTPError, URLError, OSError, ValueError) as exc:
+        raise FeedError(f"Podcast search failed for {term!r}: {exc}") from exc
+
+    raw_results = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(raw_results, list):
+        return []
+
+    out: List[Dict[str, Any]] = []
+    seen_feeds: Set[str] = set()
+    for item in raw_results:
+        if not isinstance(item, dict):
+            continue
+        feed_url = str(item.get("feedUrl") or "").strip()
+        if not feed_url.startswith(("http://", "https://")):
+            continue
+        low = feed_url.lower()
+        if low in seen_feeds:
+            continue
+        seen_feeds.add(low)
+
+        genres_raw = item.get("genres") or []
+        genres = [
+            str(g).strip()
+            for g in genres_raw
+            if isinstance(g, str) and g.strip() and g.strip().lower() != "podcasts"
+        ]
+        artwork = str(
+            item.get("artworkUrl600")
+            or item.get("artworkUrl100")
+            or item.get("artworkUrl60")
+            or ""
+        ).strip()
+        out.append(
+            {
+                "title": str(item.get("collectionName") or item.get("trackName") or "").strip(),
+                "author": str(item.get("artistName") or "").strip(),
+                "feed_url": feed_url,
+                "artwork_url": artwork,
+                "track_count": int(item.get("trackCount") or 0),
+                "genres": genres,
+                "country": str(item.get("country") or cc.upper()).strip(),
+                "collection_view_url": str(item.get("collectionViewUrl") or "").strip(),
+                "collection_id": item.get("collectionId"),
+            }
+        )
+    return out
+
+
+def preview_feed_episodes(
+    feed_url: str,
+    *,
+    limit: int = 15,
+    timeout: int = 20,
+    allow_private: bool = False,
+    fetch_fn: Optional[Callable[[str], str]] = None,
+) -> Dict[str, Any]:
+    """Fetch an RSS/Atom feed and return recent episode cards for browsing & 1-click processing."""
+    safe_url = validate_public_feed_url(feed_url, allow_private=allow_private)
+    xml_text = fetch_fn(safe_url) if fetch_fn is not None else fetch_feed_xml(safe_url, timeout=timeout)
+    feed_title, entries = parse_feed_entries(xml_text, feed_url=safe_url)
+
+    artwork_url = ""
+    description = ""
+    try:
+        root = ET.fromstring(xml_text.strip())
+        artwork_url = _extract_feed_artwork(root)
+        target = root
+        for child in root:
+            if _local_tag(child.tag) == "channel":
+                target = child
+                break
+        description = _strip_html_summary(_child_text(target, ("description", "subtitle", "summary")), max_len=280)
+    except ET.ParseError:
+        pass
+
+    eff_limit = max(1, min(100, int(limit)))
+    episode_cards = [
+        {
+            "title": e["title"],
+            "audio_url": e.get("audio_url") or "",
+            "published": e.get("published") or "",
+            "duration": e.get("duration") or "",
+            "summary": e.get("summary") or "",
+            "guid": e.get("guid") or "",
+            "link": e.get("link") or "",
+            "episode_index": int(e.get("episode_index") or idx),
+        }
+        for idx, e in enumerate(entries[:eff_limit])
+    ]
+
+    return {
+        "feed_url": safe_url,
+        "title": feed_title,
+        "artwork_url": artwork_url,
+        "description": description,
+        "total_in_feed": len(entries),
+        "episodes": episode_cards,
+    }
+
+
 def _default_process_discovered(
     item: Dict[str, Any],
     *,
     episodes_dir: Path,
     llm: str,
+    target_lang: Optional[str] = None,
     export_formats: Sequence[str],
     backend: str,
     asr_backend: str,
@@ -477,7 +707,7 @@ def _default_process_discovered(
     )
     if (llm or "").strip().lower() != "none":
         try:
-            synthesize_episode(ep_dir, llm=llm, verbose=verbose)
+            synthesize_episode(ep_dir, llm=llm, target_lang=target_lang, verbose=verbose)
         except SynthesisError as exc:
             if verbose:
                 print(f"[watch] Synthesis skipped for {meta.episode_id}: {exc}")
@@ -495,6 +725,7 @@ def watch_feeds(
     interval: int = 3600,
     limit_per_feed: int = 1,
     llm: str = "auto",
+    target_lang: Optional[str] = None,
     export_formats: Sequence[str] = ("obsidian", "srt", "html"),
     backend: str = "senko",
     asr_backend: str = "auto",
@@ -536,6 +767,7 @@ def watch_feeds(
                         item,
                         episodes_dir=ep_dir,
                         llm=llm,
+                        target_lang=target_lang,
                         export_formats=export_formats,
                         backend=backend,
                         asr_backend=asr_backend,

@@ -18,13 +18,20 @@ episodes/
 *.m4a
 *.wav
 !docs/demo/data/audio/*.wav
+!apps/ios/PodLocal/Resources/DemoData/*.wav
 *.flac
 *.ogg
 *.opus
 *.mp4
 *.webm
 
-# OS / IDE clutter
+# OS / IDE / Build clutter
 .DS_Store
 .vscode/
 .idea/
+dist/
+build/
+apps/ios/build/
+DerivedData/
+*.xcarchive
+*.ipa

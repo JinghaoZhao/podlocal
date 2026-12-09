@@ -16,7 +16,9 @@ Supported export targets:
 
 from __future__ import annotations
 
+import csv
 from html import escape as html_escape
+import io
 import json
 import os
 from pathlib import Path
@@ -25,6 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from podcast_pipeline.config_store import get_target_language_info
 from podcast_pipeline.render_notion_md import (
     canonicalize_link,
     detect_bilingual,
@@ -222,6 +225,10 @@ def export_obsidian(
     norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
     info = _extract_meta_fields(metadata, norm)
     bilingual = bool(norm["is_bilingual"])
+    target_lang_code = norm.get("target_language") or ("zh" if bilingual else None)
+    target_lang_info = get_target_language_info(target_lang_code) if bilingual else None
+    target_lang_label = target_lang_info["native_label"] if target_lang_info else "Translation"
+    target_lang_short = (target_lang_code or "zh").upper()
 
     tags: List[str] = ["podcast"]
     plat_tag = _TAG_SANITIZE_RE.sub("-", info["source"].lower()).strip("-")
@@ -245,6 +252,7 @@ def export_obsidian(
         f"duration: {_yaml_scalar(info['duration'])}",
         f"duration_seconds: {info['duration_seconds']}",
         f"bilingual: {_yaml_scalar(bilingual)}",
+        *([f"target_language: {_yaml_scalar(target_lang_code)}"] if (bilingual and target_lang_code) else []),
         f"episode_id: {_yaml_scalar(info['episode_id'])}",
     ]
     if info["cover_url"]:
@@ -324,7 +332,7 @@ def export_obsidian(
     keywords = norm.get("keywords") or []
     if keywords:
         if bilingual:
-            tbl = ["## Keywords", "", "| Term | 中文 | Description |", "| --- | --- | --- |"]
+            tbl = ["## Keywords", "", f"| Term | {target_lang_label} | Description |", "| --- | --- | --- |"]
             for kw in keywords:
                 term_link = f"[[{_md_table_cell(kw['term'])}]]"
                 zh_cell = _md_table_cell(kw.get("term_zh") or "")
@@ -372,7 +380,7 @@ def export_obsidian(
                 for b in ch.get("bullets") or []:
                     b_line = b["text"]
                     if bilingual and b.get("translation"):
-                        b_line += f" *(ZH: {b['translation']})*"
+                        b_line += f" *({target_lang_short}: {b['translation']})*"
                     mm_lines.append(f"    - {b_line}")
         sections.append("\n".join(mm_lines))
 
@@ -485,6 +493,10 @@ def export_standalone_html(
     norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
     info = _extract_meta_fields(metadata, norm)
     bilingual = bool(norm["is_bilingual"])
+    target_lang_code = norm.get("target_language") or ("zh" if bilingual else None)
+    target_lang_label = (
+        get_target_language_info(target_lang_code)["native_label"] if bilingual else ""
+    )
 
     def _zh_div(text: Optional[str], extra_cls: str = "") -> str:
         if not (bilingual and text):
@@ -641,9 +653,9 @@ def export_standalone_html(
 
     lang_controls = (
         '<div class="segmented" role="group" aria-label="Language mode">'
-        '<button type="button" data-lang="bilingual" class="active">EN + 中文</button>'
+        f'<button type="button" data-lang="bilingual" class="active">Original + {_esc(target_lang_label)}</button>'
         '<button type="button" data-lang="orig">Original</button>'
-        '<button type="button" data-lang="zh">中文</button>'
+        f'<button type="button" data-lang="zh">{_esc(target_lang_label)}</button>'
         "</div>"
         if bilingual
         else ""
@@ -1216,4 +1228,662 @@ def export_notion_rest_api(
         "total_blocks": len(blocks),
         "batches": len(batches),
         "requests": requests_made,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 6. Universal Clean Markdown Exporter (Bear, Apple Notes, Craft, Capacities, Joplin)
+# ---------------------------------------------------------------------------
+
+
+def export_clean_markdown(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    out_path: Optional[Union[Path, str]] = None,
+    *,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+) -> str:
+    """Render pure GitHub-Flavored Markdown (zero YAML, zero callouts, zero wikilinks, zero HTML)."""
+    norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
+    info = _extract_meta_fields(metadata, norm)
+    bilingual = bool(norm["is_bilingual"])
+    target_lang_code = norm.get("target_language") or ("zh" if bilingual else None)
+    target_lang_label = (
+        get_target_language_info(target_lang_code)["native_label"] if bilingual else ""
+    )
+
+    sections: List[str] = []
+
+    # Header & clean metadata line
+    header_lines: List[str] = [f"# {info['title']}"]
+    meta_bits: List[str] = []
+    if info["podcast"]:
+        meta_bits.append(f"**Podcast:** {info['podcast']}")
+    if info["published"]:
+        meta_bits.append(f"**Published:** {info['published'][:10]}")
+    if info["duration"]:
+        meta_bits.append(f"**Duration:** {info['duration']}")
+    if info["speakers"]:
+        meta_bits.append(f"**Speakers:** {', '.join(info['speakers'])}")
+    if info["url"].startswith(("http://", "https://")):
+        meta_bits.append(f"**Source:** [Original Episode]({info['url']})")
+    if meta_bits:
+        header_lines.append(" | ".join(meta_bits))
+    sections.append("\n\n".join(header_lines))
+
+    # Summary
+    summary = norm.get("summary") or {}
+    if summary.get("text"):
+        sum_blocks = ["## Summary", str(summary["text"]).strip()]
+        if bilingual and summary.get("translation"):
+            sum_blocks.append(f"*{str(summary['translation']).strip()}*")
+        sections.append("\n\n".join(sum_blocks))
+
+    # Takeaways
+    takeaways = norm.get("takeaways") or []
+    if takeaways:
+        tw_lines = ["## Key Takeaways", ""]
+        for item in takeaways:
+            tw_lines.append(f"- {item['text']}")
+            if bilingual and item.get("translation"):
+                tw_lines.append(f"  - *{item['translation']}*")
+        sections.append("\n".join(tw_lines))
+
+    # Q&A
+    qas = norm.get("qas") or []
+    if qas:
+        qa_blocks = ["## Q&A"]
+        for idx, qa in enumerate(qas, start=1):
+            parts = [f"### Q{idx}: {qa['question']}"]
+            if bilingual and qa.get("question_zh"):
+                parts.append(f"*{qa['question_zh']}*")
+            parts.append(qa["answer"])
+            if bilingual and qa.get("answer_zh"):
+                parts.append(f"*{qa['answer_zh']}*")
+            qa_blocks.append("\n\n".join(parts))
+        sections.append("\n\n".join(qa_blocks))
+
+    # Keywords (standard GFM table, no wikilinks)
+    keywords = norm.get("keywords") or []
+    if keywords:
+        if bilingual:
+            tbl = ["## Keywords", "", f"| Term | {target_lang_label} | Description |", "| --- | --- | --- |"]
+            for kw in keywords:
+                desc = _md_table_cell(kw.get("description") or "")
+                if kw.get("description_zh"):
+                    desc += f" — *{_md_table_cell(kw['description_zh'])}*"
+                tbl.append(
+                    f"| **{_md_table_cell(kw['term'])}** | {_md_table_cell(kw.get('term_zh') or '')} | {desc} |"
+                )
+        else:
+            tbl = ["## Keywords", "", "| Term | Description |", "| --- | --- |"]
+            for kw in keywords:
+                tbl.append(f"| **{_md_table_cell(kw['term'])}** | {_md_table_cell(kw.get('description') or '')} |")
+        sections.append("\n".join(tbl))
+
+    # Highlights
+    highlights = norm.get("highlights") or []
+    if highlights:
+        hl_blocks = ["## Highlights"]
+        for hl in highlights:
+            spk = f" — {hl['speaker']}" if hl.get("speaker") else ""
+            block = f"> “{hl['text']}” (`{hl['time']}`{spk})"
+            if bilingual and hl.get("translation"):
+                block += f"\n>\n> *{hl['translation']}*"
+            hl_blocks.append(block)
+        sections.append("\n\n".join(hl_blocks))
+
+    # Mindmap
+    mindmap = norm.get("mindmap") or []
+    if mindmap:
+        mm_lines = ["## Mindmap", ""]
+        for part in mindmap:
+            p_lbl = f"**{part['title']}**"
+            if bilingual and part.get("title_zh"):
+                p_lbl += f" — *{part['title_zh']}*"
+            mm_lines.append(f"- {p_lbl}")
+            for ch in part.get("chapters") or []:
+                c_lbl = f"**{ch['title']}**"
+                if bilingual and ch.get("title_zh"):
+                    c_lbl += f" — *{ch['title_zh']}*"
+                mm_lines.append(f"  - {c_lbl}")
+                for b in ch.get("bullets") or []:
+                    b_line = b["text"]
+                    if bilingual and b.get("translation"):
+                        b_line += f" — *{b['translation']}*"
+                    mm_lines.append(f"    - {b_line}")
+        sections.append("\n".join(mm_lines))
+
+    # Transcript
+    chapters = norm.get("chapters") or []
+    if chapters:
+        tr_blocks = ["## Transcript"]
+        for ch in chapters:
+            heading = f"### {ch['title']} ({ch['time']})"
+            if bilingual and ch.get("title_zh"):
+                heading += f"\n*{ch['title_zh']}*"
+            tr_blocks.append(heading)
+            if ch.get("summary"):
+                ch_sum = ch["summary"]
+                if bilingual and ch.get("summary_zh"):
+                    ch_sum += f"\n\n*{ch['summary_zh']}*"
+                tr_blocks.append(ch_sum)
+            for t in ch.get("turns") or []:
+                line = f"**[{t['time']}] {t['speaker']}:** {t['text']}"
+                if bilingual and t.get("translation"):
+                    line += f"\n\n*{t['translation']}*"
+                tr_blocks.append(line)
+        sections.append("\n\n".join(tr_blocks))
+
+    rendered = "\n\n".join(s for s in sections if s).strip() + "\n"
+    if out_path is not None:
+        dest = Path(out_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(rendered, encoding="utf-8")
+    return rendered
+
+
+# ---------------------------------------------------------------------------
+# 7. Logseq Outliner Markdown Exporter (`logseq.md`)
+# ---------------------------------------------------------------------------
+
+
+def _single_line(text: Any) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip()
+
+
+def export_logseq(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    out_path: Optional[Union[Path, str]] = None,
+    *,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+) -> str:
+    """Render Logseq-native page properties (`property:: value`) + nested `- ` outliner blocks."""
+    norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
+    info = _extract_meta_fields(metadata, norm)
+    bilingual = bool(norm["is_bilingual"])
+    target_lang_code = norm.get("target_language") or ("zh" if bilingual else None)
+
+    props: List[str] = [
+        "type:: [[Podcast]]",
+        f"title:: {_single_line(info['title'])}",
+    ]
+    if info["podcast"]:
+        props.append(f"podcast:: [[{_single_line(info['podcast'])}]]")
+    if info["url"]:
+        props.append(f"url:: {info['url']}")
+    if info["published"]:
+        props.append(f"published:: {info['published'][:10]}")
+    if info["duration"]:
+        props.append(f"duration:: {info['duration']}")
+    if info["speakers"]:
+        props.append("speakers:: " + ", ".join(f"[[{_single_line(s)}]]" for s in info["speakers"]))
+    if bilingual and target_lang_code:
+        props.append(f"target-language:: {target_lang_code}")
+    tags = ["#podcast", "#podlocal"]
+    plat_tag = _TAG_SANITIZE_RE.sub("-", info["source"].lower()).strip("-")
+    if plat_tag:
+        tags.append(f"#{plat_tag}")
+    props.append("tags:: " + ", ".join(tags))
+
+    lines: List[str] = [*props, ""]
+
+    # Summary
+    summary = norm.get("summary") or {}
+    if summary.get("text"):
+        lines.append("- ## Summary")
+        for para in str(summary["text"]).split("\n\n"):
+            p = _single_line(para)
+            if p:
+                lines.append(f"  - {p}")
+        if bilingual and summary.get("translation"):
+            for para in str(summary["translation"]).split("\n\n"):
+                p = _single_line(para)
+                if p:
+                    lines.append(f"    - *{p}*")
+
+    # Takeaways
+    if norm.get("takeaways"):
+        lines.append("- ## Key Takeaways")
+        for item in norm["takeaways"]:
+            lines.append(f"  - {_single_line(item['text'])}")
+            if bilingual and item.get("translation"):
+                lines.append(f"    - *{_single_line(item['translation'])}*")
+
+    # Q&A
+    if norm.get("qas"):
+        lines.append("- ## Q&A")
+        for qa in norm["qas"]:
+            lines.append(f"  - **Q:** {_single_line(qa['question'])}")
+            if bilingual and qa.get("question_zh"):
+                lines.append(f"    - *{_single_line(qa['question_zh'])}*")
+            lines.append(f"    - {_single_line(qa['answer'])}")
+            if bilingual and qa.get("answer_zh"):
+                lines.append(f"      - *{_single_line(qa['answer_zh'])}*")
+
+    # Keywords
+    if norm.get("keywords"):
+        lines.append("- ## Keywords")
+        for kw in norm["keywords"]:
+            term_part = f"[[{_single_line(kw['term'])}]]"
+            if bilingual and kw.get("term_zh"):
+                term_part += f" ({_single_line(kw['term_zh'])})"
+            lines.append(f"  - {term_part} — {_single_line(kw.get('description') or '')}")
+            if bilingual and kw.get("description_zh"):
+                lines.append(f"    - *{_single_line(kw['description_zh'])}*")
+
+    # Highlights
+    if norm.get("highlights"):
+        lines.append("- ## Highlights")
+        for hl in norm["highlights"]:
+            spk = f" **{_single_line(hl['speaker'])}**:" if hl.get("speaker") else ""
+            lines.append(f"  - `{hl['time']}`{spk} {_single_line(hl['text'])}")
+            if bilingual and hl.get("translation"):
+                lines.append(f"    - *{_single_line(hl['translation'])}*")
+
+    # Mindmap
+    if norm.get("mindmap"):
+        lines.append("- ## Mindmap")
+        for part in norm["mindmap"]:
+            p_lbl = _single_line(part["title"])
+            if bilingual and part.get("title_zh"):
+                p_lbl += f" — *{_single_line(part['title_zh'])}*"
+            lines.append(f"  - {p_lbl}")
+            for ch in part.get("chapters") or []:
+                c_lbl = _single_line(ch["title"])
+                if bilingual and ch.get("title_zh"):
+                    c_lbl += f" — *{_single_line(ch['title_zh'])}*"
+                lines.append(f"    - {c_lbl}")
+                for b in ch.get("bullets") or []:
+                    b_lbl = _single_line(b["text"])
+                    if bilingual and b.get("translation"):
+                        b_lbl += f" — *{_single_line(b['translation'])}*"
+                    lines.append(f"      - {b_lbl}")
+
+    # Transcript (folded by default in Logseq!)
+    if norm.get("chapters"):
+        lines.append("- ## Transcript")
+        lines.append("  collapsed:: true")
+        for ch in norm["chapters"]:
+            c_head = f"### {_single_line(ch['title'])} (`{ch['time']}`)"
+            if bilingual and ch.get("title_zh"):
+                c_head += f" — *{_single_line(ch['title_zh'])}*"
+            lines.append(f"  - {c_head}")
+            if ch.get("summary"):
+                lines.append(f"    - *Summary:* {_single_line(ch['summary'])}")
+            for t in ch.get("turns") or []:
+                lines.append(f"    - `{t['time']}` **{_single_line(t['speaker'])}**: {_single_line(t['text'])}")
+                if bilingual and t.get("translation"):
+                    lines.append(f"      - *{_single_line(t['translation'])}*")
+
+    rendered = "\n".join(lines).rstrip() + "\n"
+    if out_path is not None:
+        dest = Path(out_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(rendered, encoding="utf-8")
+    return rendered
+
+
+# ---------------------------------------------------------------------------
+# 8. Anki Flashcards TSV Exporter (`anki_flashcards.tsv`)
+# ---------------------------------------------------------------------------
+
+
+def _anki_sanitize_field(html_text: str) -> str:
+    return html_text.replace("\t", " ").replace("\r\n", "<br>").replace("\n", "<br>").strip()
+
+
+def _anki_slug(text: str) -> str:
+    cleaned = re.sub(r"[^0-9A-Za-z_-]+", "_", str(text or "").strip().lower()).strip("_")
+    return cleaned[:40] or "podcast"
+
+
+def export_anki_tsv(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    out_path: Optional[Union[Path, str]] = None,
+    *,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+) -> str:
+    """Export Anki 2.1.54+ self-describing UTF-8 TSV flashcards (Glossary + Q&As + Bilingual Highlights)."""
+    norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
+    info = _extract_meta_fields(metadata, norm)
+    bilingual = bool(norm["is_bilingual"])
+    target_lang = norm.get("target_language") or ("zh" if bilingual else None)
+
+    show_name = _single_line(info["podcast"] or info["title"] or "Podcast").replace("::", "-")
+    show_slug = _anki_slug(show_name)
+
+    lines: List[str] = [
+        "#separator:tab",
+        "#html:true",
+        "#tags column:3",
+        f"#deck:PodLocal::{show_name}",
+    ]
+
+    # 1. Glossary / Keywords cards
+    for kw in norm.get("keywords") or []:
+        term = _esc(kw["term"])
+        front = f"<b>{term}</b><br><small>Podcast: {_esc(show_name)}</small>"
+        back_parts = [_nl2br(kw.get("description") or "")]
+        if bilingual and kw.get("term_zh"):
+            back_parts.insert(0, f"<b>{_esc(kw['term_zh'])}</b>")
+        if bilingual and kw.get("description_zh"):
+            back_parts.append(f"<i>{_nl2br(kw['description_zh'])}</i>")
+        back = "<br>".join(p for p in back_parts if p)
+        tags = f"podlocal glossary {show_slug}"
+        lines.append(f"{_anki_sanitize_field(front)}\t{_anki_sanitize_field(back)}\t{tags}")
+
+    # 2. Q&A cards
+    for qa in norm.get("qas") or []:
+        q_front = f"<b>Q:</b> {_nl2br(qa['question'])}"
+        if bilingual and qa.get("question_zh"):
+            q_front += f"<br><small>{_nl2br(qa['question_zh'])}</small>"
+        a_back = _nl2br(qa["answer"])
+        if bilingual and qa.get("answer_zh"):
+            a_back += f"<br><br><i>{_nl2br(qa['answer_zh'])}</i>"
+        tags = f"podlocal qa {show_slug}"
+        lines.append(f"{_anki_sanitize_field(q_front)}\t{_anki_sanitize_field(a_back)}\t{tags}")
+
+    # 3. Bilingual Highlights (language-learning recall cards)
+    for hl in norm.get("highlights") or []:
+        if not (bilingual and hl.get("translation")):
+            continue
+        spk = f" — {_esc(hl['speaker'])}" if hl.get("speaker") else ""
+        front = f"{_nl2br(hl['text'])}<br><small>[{_esc(hl['time'])}{spk}]</small>"
+        back = f"{_nl2br(hl['translation'])}<br><small>{_esc(info['title'])}</small>"
+        lang_tag = _anki_slug(target_lang or "bilingual")
+        tags = f"podlocal highlight bilingual {lang_tag} {show_slug}"
+        lines.append(f"{_anki_sanitize_field(front)}\t{_anki_sanitize_field(back)}\t{tags}")
+
+    rendered = "\n".join(lines) + "\n"
+    if out_path is not None:
+        dest = Path(out_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(rendered, encoding="utf-8")
+    return rendered
+
+
+# ---------------------------------------------------------------------------
+# 9. Tana Paste Exporter (`tana_paste.txt`)
+# ---------------------------------------------------------------------------
+
+
+def export_tana(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    out_path: Optional[Union[Path, str]] = None,
+    *,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+) -> str:
+    """Export Tana Paste (`%%tana%%`) format with `#podcast` supertag and nested fields."""
+    norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
+    info = _extract_meta_fields(metadata, norm)
+    bilingual = bool(norm["is_bilingual"])
+
+    lines: List[str] = [
+        "%%tana%%",
+        f"- {_single_line(info['title'])} #podcast",
+    ]
+    if info["podcast"]:
+        lines.append(f"  - Podcast:: [[{_single_line(info['podcast'])}]]")
+    if info["url"]:
+        lines.append(f"  - URL:: {info['url']}")
+    if info["published"]:
+        lines.append(f"  - Published:: {info['published'][:10]}")
+    if info["duration"]:
+        lines.append(f"  - Duration:: {info['duration']}")
+    if info["speakers"]:
+        lines.append("  - Speakers::")
+        for spk in info["speakers"]:
+            lines.append(f"    - [[{_single_line(spk)}]]")
+
+    summary = norm.get("summary") or {}
+    if summary.get("text"):
+        lines.append(f"  - Summary:: {_single_line(summary['text'])}")
+        if bilingual and summary.get("translation"):
+            lines.append(f"    - {_single_line(summary['translation'])}")
+
+    if norm.get("takeaways"):
+        lines.append("  - Key Takeaways")
+        for item in norm["takeaways"]:
+            lines.append(f"    - {_single_line(item['text'])}")
+            if bilingual and item.get("translation"):
+                lines.append(f"      - {_single_line(item['translation'])}")
+
+    if norm.get("qas"):
+        lines.append("  - Q&A")
+        for qa in norm["qas"]:
+            lines.append(f"    - {_single_line(qa['question'])}")
+            if bilingual and qa.get("question_zh"):
+                lines.append(f"      - {_single_line(qa['question_zh'])}")
+            lines.append(f"      - {_single_line(qa['answer'])}")
+            if bilingual and qa.get("answer_zh"):
+                lines.append(f"        - {_single_line(qa['answer_zh'])}")
+
+    if norm.get("keywords"):
+        lines.append("  - Keywords")
+        for kw in norm["keywords"]:
+            term_part = f"[[{_single_line(kw['term'])}]]"
+            if bilingual and kw.get("term_zh"):
+                term_part += f" ({_single_line(kw['term_zh'])})"
+            lines.append(f"    - {term_part} — {_single_line(kw.get('description') or '')}")
+
+    if norm.get("highlights"):
+        lines.append("  - Highlights")
+        for hl in norm["highlights"]:
+            spk = f"{_single_line(hl['speaker'])}: " if hl.get("speaker") else ""
+            lines.append(f"    - [{hl['time']}] {spk}{_single_line(hl['text'])}")
+            if bilingual and hl.get("translation"):
+                lines.append(f"      - {_single_line(hl['translation'])}")
+
+    if norm.get("mindmap"):
+        lines.append("  - Mindmap")
+        for part in norm["mindmap"]:
+            lines.append(f"    - {_single_line(part['title'])}")
+            for ch in part.get("chapters") or []:
+                lines.append(f"      - {_single_line(ch['title'])}")
+                for b in ch.get("bullets") or []:
+                    lines.append(f"        - {_single_line(b['text'])}")
+
+    if norm.get("chapters"):
+        lines.append("  - Transcript")
+        for ch in norm["chapters"]:
+            lines.append(f"    - {_single_line(ch['title'])} [{ch['time']}]")
+            for t in ch.get("turns") or []:
+                lines.append(f"      - [{t['time']}] {_single_line(t['speaker'])}: {_single_line(t['text'])}")
+                if bilingual and t.get("translation"):
+                    lines.append(f"        - {_single_line(t['translation'])}")
+
+    rendered = "\n".join(lines) + "\n"
+    if out_path is not None:
+        dest = Path(out_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(rendered, encoding="utf-8")
+    return rendered
+
+
+# ---------------------------------------------------------------------------
+# 10. Readwise CSV & Direct Readwise API v2 Exporters
+# ---------------------------------------------------------------------------
+
+READWISE_API_URL = "https://readwise.io/api/v2/highlights/"
+READWISE_MAX_HIGHLIGHTS_PER_BATCH = 100
+READWISE_MAX_TEXT_CHARS = 8191
+READWISE_MAX_TITLE_CHARS = 511
+READWISE_MAX_AUTHOR_CHARS = 1024
+
+
+def build_readwise_highlights(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    *,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Build structured Readwise v2 highlight records for Summary, Highlights, and Takeaways."""
+    norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
+    info = _extract_meta_fields(metadata, norm)
+    bilingual = bool(norm["is_bilingual"])
+
+    title_str = (
+        f"{info['title']} — {info['podcast']}" if info["podcast"] else info["title"]
+    )[:READWISE_MAX_TITLE_CHARS]
+    author_str = (
+        info["podcast"] or ", ".join(info["speakers"]) or "PodLocal"
+    )[:READWISE_MAX_AUTHOR_CHARS]
+    source_url = info["url"] if info["url"].startswith(("http://", "https://")) else ""
+    image_url = info["cover_url"] if info["cover_url"].startswith(("http://", "https://")) else ""
+
+    records: List[Dict[str, Any]] = []
+    order_idx = 1
+
+    def _make_record(
+        text: str,
+        note: str,
+        location: int,
+        location_type: str,
+    ) -> Dict[str, Any]:
+        rec: Dict[str, Any] = {
+            "text": text[:READWISE_MAX_TEXT_CHARS],
+            "title": title_str,
+            "author": author_str,
+            "source_type": "podlocal",
+            "category": "podcasts",
+            "note": note[:READWISE_MAX_TEXT_CHARS],
+            "location": int(location),
+            "location_type": location_type,
+        }
+        if source_url:
+            rec["source_url"] = source_url
+            if location_type == "time_offset" and location > 0:
+                rec["highlight_url"] = f"{source_url}#t={int(location)}"
+        if image_url:
+            rec["image_url"] = image_url
+        return rec
+
+    # 1. Summary
+    summary = norm.get("summary") or {}
+    if summary.get("text"):
+        txt = str(summary["text"]).strip()
+        if bilingual and summary.get("translation"):
+            txt += f"\n\n{str(summary['translation']).strip()}"
+        records.append(_make_record(txt, ".summary", order_idx, "order"))
+        order_idx += 1
+
+    # 2. Timestamped Highlights
+    for hl in norm.get("highlights") or []:
+        txt = str(hl["text"]).strip()
+        if bilingual and hl.get("translation"):
+            txt += f"\n{str(hl['translation']).strip()}"
+        secs = max(0, int(round(float(hl.get("start") or 0.0))))
+        spk = str(hl.get("speaker") or "").strip()
+        note = f"Speaker: {spk} ({hl['time']})" if spk else f"Highlight ({hl['time']})"
+        records.append(_make_record(txt, note, secs, "time_offset"))
+
+    # 3. Key Takeaways
+    for item in norm.get("takeaways") or []:
+        txt = str(item["text"]).strip()
+        if bilingual and item.get("translation"):
+            txt += f"\n{str(item['translation']).strip()}"
+        records.append(_make_record(txt, "Key Takeaway", order_idx, "order"))
+        order_idx += 1
+
+    return records
+
+
+def export_readwise_csv(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    out_path: Optional[Union[Path, str]] = None,
+    *,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+) -> str:
+    """Export official Readwise CSV (`Highlight,Title,Author,URL,Note,Location,Location Type`)."""
+    records = build_readwise_highlights(metadata, notes, fallback_transcript=fallback_transcript)
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["Highlight", "Title", "Author", "URL", "Note", "Location", "Location Type"])
+    for rec in records:
+        writer.writerow(
+            [
+                rec["text"],
+                rec["title"],
+                rec["author"],
+                rec.get("source_url", ""),
+                rec.get("note", ""),
+                rec["location"],
+                rec["location_type"],
+            ]
+        )
+    rendered = buf.getvalue()
+    if out_path is not None:
+        dest = Path(out_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(rendered, encoding="utf-8")
+    return rendered
+
+
+def _readwise_post(token: str, payload: Dict[str, Any], timeout: int = 30) -> Dict[str, Any]:
+    req = Request(
+        READWISE_API_URL,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Token {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            parsed = json.loads(raw) if raw.strip() else {}
+            return parsed if isinstance(parsed, dict) else {"results": parsed}
+    except HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", errors="replace")[:400]
+        except OSError:
+            pass
+        raise RuntimeError(f"Readwise API failed (HTTP {exc.code}): {body or exc.reason}") from exc
+    except (URLError, OSError) as exc:
+        raise RuntimeError(f"Readwise API connection error: {exc}") from exc
+
+
+def export_readwise_api(
+    metadata: Dict[str, Any],
+    notes: Dict[str, Any],
+    token: Optional[str] = None,
+    *,
+    fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+    request_fn: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Push episode summary, highlights, and takeaways to Readwise API v2 (`<=100` per batch)."""
+    eff_token = (token or os.environ.get("READWISE_TOKEN") or "").strip()
+    if not eff_token:
+        raise ValueError(
+            "Readwise API export requires a Readwise access token "
+            "(pass `token=` / `--readwise-token` or set `READWISE_TOKEN` env var; "
+            "get yours at https://readwise.io/access_token)."
+        )
+
+    records = build_readwise_highlights(metadata, notes, fallback_transcript=fallback_transcript)
+    if not records:
+        return {"total_highlights": 0, "batches": 0, "requests": 0}
+
+    sender = request_fn or _readwise_post
+    batches = [
+        records[i : i + READWISE_MAX_HIGHLIGHTS_PER_BATCH]
+        for i in range(0, len(records), READWISE_MAX_HIGHLIGHTS_PER_BATCH)
+    ]
+    responses: List[Any] = []
+    for batch in batches:
+        responses.append(sender(eff_token, {"highlights": batch}))
+
+    return {
+        "total_highlights": len(records),
+        "batches": len(batches),
+        "requests": len(batches),
+        "responses": responses,
     }

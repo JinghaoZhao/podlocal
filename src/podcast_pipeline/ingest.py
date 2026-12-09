@@ -31,12 +31,13 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlunparse
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
+from podcast_pipeline.feeds import FeedError, validate_public_feed_url
 from podcast_pipeline.schema import (
     AudioInfo,
     EpisodeInfo,
@@ -251,6 +252,20 @@ def canonicalize_url(url: str) -> str:
     return urlunparse((parsed.scheme, parsed.netloc, path, parsed.params, "", ""))
 
 
+WEB_PODCAST_PLATFORMS = (
+    "overcast",
+    "pocket_casts",
+    "castro",
+    "substack",
+    "transistor",
+    "buzzsprout",
+    "podbean",
+    "castbox",
+    "snipd",
+    "web_episode",
+)
+
+
 def detect_platform(raw_input: str) -> Tuple[str, str]:
     """Return (platform, normalized_target) for a URL, pasted share copy, or local path."""
     target = extract_url_from_text(raw_input)
@@ -274,10 +289,31 @@ def detect_platform(raw_input: str) -> Tuple[str, str]:
         return "youtube", canonical
     if host == "open.spotify.com":
         return "spotify", canonical
-    if any(tok in path for tok in (".xml", ".rss", "/feed", "/rss")) or "feed" in host:
+    # Direct RSS/Atom feeds take priority over host-based web episode matching
+    if any(tok in path for tok in (".xml", ".rss", "/feed", "/rss")) or host.startswith(("feeds.", "rss.")):
         return "rss", canonical
-    # Default HTTP(S) fallback: treat as RSS feed URL
-    return "rss", canonical
+    if host == "overcast.fm" or host.endswith(".overcast.fm"):
+        return "overcast", canonical
+    if host in ("pca.st", "pocketcasts.com", "www.pocketcasts.com", "play.pocketcasts.com"):
+        return "pocket_casts", canonical
+    if host == "castro.fm" or host.endswith(".castro.fm"):
+        return "castro", canonical
+    if host == "substack.com" or host.endswith(".substack.com"):
+        return "substack", canonical
+    if host == "transistor.fm" or host.endswith(".transistor.fm"):
+        return "transistor", canonical
+    if host == "buzzsprout.com" or host.endswith(".buzzsprout.com"):
+        return "buzzsprout", canonical
+    if host == "podbean.com" or host.endswith(".podbean.com"):
+        return "podbean", canonical
+    if host == "castbox.fm" or host.endswith(".castbox.fm"):
+        return "castbox", canonical
+    if host == "snipd.com" or host.endswith(".snipd.com"):
+        return "snipd", canonical
+    if "feed" in host:
+        return "rss", canonical
+    # Generic web podcast episode auto-resolver (also detects XML feeds by content)
+    return "web_episode", canonical
 
 
 # ---------------------------------------------------------------------------
@@ -1420,6 +1456,356 @@ def ingest_local(
 
 
 # ---------------------------------------------------------------------------
+# Universal International Web Podcast Episode Auto-Resolver
+# (Overcast, Pocket Casts, Castro, Substack, Transistor, Buzzsprout, Podbean,
+#  Castbox, Snipd, and generic JSON-LD / HTML5 <audio> / OG / RSS pages)
+# ---------------------------------------------------------------------------
+
+_ISO_DURATION_RE = re.compile(
+    r"^P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?$",
+    re.IGNORECASE,
+)
+
+
+def _parse_iso8601_duration(value: Any) -> int:
+    """Parse ISO-8601 duration (`PT1H23M45S`), `HH:MM:SS`, or numeric seconds into integer seconds."""
+    if value is None or value == "":
+        return 0
+    if isinstance(value, (int, float)):
+        return max(0, int(round(value)))
+    raw = str(value).strip()
+    m = _ISO_DURATION_RE.match(raw)
+    if m and any(m.group(k) for k in ("days", "hours", "minutes", "seconds")):
+        days = int(m.group("days") or 0)
+        hours = int(m.group("hours") or 0)
+        minutes = int(m.group("minutes") or 0)
+        seconds = int(round(float(m.group("seconds") or 0)))
+        return days * 86400 + hours * 3600 + minutes * 60 + seconds
+    return parse_timestamp(raw)
+
+
+def _strip_audio_fragment(url: str) -> str:
+    """Strip `#t=123` playback fragments (e.g. Overcast / Castro) while keeping audio URL intact."""
+    parts = urlparse(url.strip())
+    return urlunparse((parts.scheme, parts.netloc, parts.path, parts.params, parts.query, ""))
+
+
+def _extract_meta_tag_map(html: str) -> Dict[str, str]:
+    """Extract `<meta property=... content=...>` and `<meta name=... content=...>` pairs."""
+    tags: Dict[str, str] = {}
+    for m in re.finditer(r"<meta\b([^>]+)>", html, re.IGNORECASE):
+        attrs_raw = m.group(1)
+        attrs: Dict[str, str] = {}
+        for am in re.finditer(r'([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', attrs_raw):
+            k = am.group(1).lower()
+            v = unescape(am.group(2) if am.group(2) is not None else am.group(3)).strip()
+            attrs[k] = v
+        key = attrs.get("property") or attrs.get("name")
+        val = attrs.get("content")
+        if key and val and key.lower() not in tags:
+            tags[key.lower()] = val
+    return tags
+
+
+def _iter_jsonld_objects(html: str) -> List[Dict[str, Any]]:
+    """Parse all `<script type="application/ld+json">` objects, expanding lists and `@graph`."""
+    found: List[Dict[str, Any]] = []
+    for m in re.finditer(
+        r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+        html,
+        re.IGNORECASE | re.DOTALL,
+    ):
+        raw = m.group(1).strip()
+        if not raw:
+            continue
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            continue
+        stack: List[Any] = [parsed]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, list):
+                stack.extend(reversed(item))
+            elif isinstance(item, dict):
+                found.append(item)
+                graph = item.get("@graph")
+                if isinstance(graph, list):
+                    stack.extend(reversed(graph))
+    return found
+
+
+def _jsonld_types(obj: Dict[str, Any]) -> set[str]:
+    raw = obj.get("@type")
+    if isinstance(raw, str):
+        return {raw.lower()}
+    if isinstance(raw, list):
+        return {str(x).lower() for x in raw if x}
+    return set()
+
+
+def _extract_jsonld_url(val: Any) -> str:
+    if isinstance(val, str) and val.strip():
+        return val.strip()
+    if isinstance(val, dict):
+        for k in ("contentUrl", "url", "@id"):
+            if isinstance(val.get(k), str) and val[k].strip():
+                return val[k].strip()
+    if isinstance(val, list):
+        for item in val:
+            u = _extract_jsonld_url(item)
+            if u:
+                return u
+    return ""
+
+
+def _parse_web_podcast_html(
+    html: str,
+    page_url: str,
+    *,
+    platform: str = "web_episode",
+) -> Tuple[Optional[EpisodeMetadata], str, Optional[str]]:
+    """Run the 4-layer HTML podcast extraction waterfall.
+
+    Returns `(EpisodeMetadata | None, shownotes_text, discovered_rss_url | None)`:
+    - Layer 1: JSON-LD `PodcastEpisode` / `AudioObject` / `Episode`
+    - Layer 2: HTML5 `<audio src>` / `<source src>` / player `data-audio-url`
+    - Layer 3: Open Graph `og:audio:secure_url` / `og:audio` / `twitter:player:stream`
+    - Layer 4: Substack inline `podcast_url` + `<link rel="alternate" type="application/rss+xml">`
+    """
+    meta_tags = _extract_meta_tag_map(html)
+
+    title = ""
+    show_title = ""
+    description = ""
+    published = ""
+    duration_sec = 0
+    cover_url = ""
+    audio_url = ""
+    audio_mime = ""
+    discovered_rss: Optional[str] = None
+
+    # Layer 1: JSON-LD PodcastEpisode / AudioObject / Episode
+    for obj in _iter_jsonld_objects(html):
+        types = _jsonld_types(obj)
+        if not (types & {"podcastepisode", "audioobject", "episode"}):
+            continue
+        if not title:
+            title = str(obj.get("name") or obj.get("headline") or "").strip()
+        if not show_title:
+            series = obj.get("partOfSeries")
+            if isinstance(series, dict):
+                show_title = str(series.get("name") or "").strip()
+                if not cover_url:
+                    cover_url = _extract_jsonld_url(series.get("image"))
+        if not description:
+            description = str(obj.get("description") or "").strip()
+        if not published:
+            published = str(obj.get("datePublished") or "").strip()
+        if not duration_sec and obj.get("duration"):
+            duration_sec = _parse_iso8601_duration(obj.get("duration"))
+        if not cover_url:
+            cover_url = _extract_jsonld_url(obj.get("image"))
+        if not audio_url:
+            for key in ("associatedMedia", "audio", "enclosure"):
+                candidate = _extract_jsonld_url(obj.get(key))
+                if candidate:
+                    audio_url = candidate
+                    if isinstance(obj.get(key), dict) and obj[key].get("encodingFormat"):
+                        audio_mime = str(obj[key]["encodingFormat"])
+                    break
+            if not audio_url and isinstance(obj.get("contentUrl"), str):
+                audio_url = obj["contentUrl"].strip()
+
+    # Layer 2: HTML5 <audio> & <source> & player data attributes
+    if not audio_url:
+        for m in re.finditer(r"<(?:audio|source)\b([^>]+)>", html, re.IGNORECASE):
+            attrs_raw = m.group(1)
+            src_m = re.search(r'\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\')', attrs_raw, re.IGNORECASE)
+            if not src_m:
+                continue
+            src = unescape(src_m.group(1) or src_m.group(2)).strip()
+            type_m = re.search(r'\btype\s*=\s*(?:"([^"]+)"|\'([^\']+)\')', attrs_raw, re.IGNORECASE)
+            mime = unescape(type_m.group(1) or type_m.group(2)).strip().lower() if type_m else ""
+            if m.group(0).lower().startswith("<audio") or mime.startswith("audio/") or re.search(
+                r"\.(?:mp3|m4a|wav|ogg|opus|aac)(?:[?#]|$)", src, re.IGNORECASE
+            ):
+                audio_url = urljoin(page_url, src)
+                audio_mime = mime or audio_mime
+                break
+
+    if not audio_url:
+        for m in re.finditer(
+            r'\bdata-(?:audio-url|enclosure-url|stream-url|src)\s*=\s*(?:"([^"]+)"|\'([^\']+)\')',
+            html,
+            re.IGNORECASE,
+        ):
+            src = unescape(m.group(1) or m.group(2)).strip()
+            if src.startswith(("http://", "https://", "/")):
+                audio_url = urljoin(page_url, src)
+                break
+
+    # Layer 3: Open Graph & Twitter meta tags
+    if not audio_url:
+        for k in ("og:audio:secure_url", "og:audio", "twitter:player:stream"):
+            if meta_tags.get(k):
+                audio_url = urljoin(page_url, meta_tags[k])
+                break
+
+    # Layer 4: Substack / inline JSON audio URLs + RSS <link rel="alternate">
+    if not audio_url:
+        for pat in (
+            r'"podcast_url"\s*:\s*"(https?:\\?/\\?/[^"]+)"',
+            r'"audio_url"\s*:\s*"(https?:\\?/\\?/[^"]+)"',
+            r'"media_url"\s*:\s*"(https?:\\?/\\?/[^"]+\.(?:mp3|m4a|aac|ogg)[^"]*)"',
+        ):
+            m_sub = re.search(pat, html, re.IGNORECASE)
+            if m_sub:
+                audio_url = m_sub.group(1).replace("\\/", "/").strip()
+                break
+
+    for m_link in re.finditer(r"<link\b([^>]+)>", html, re.IGNORECASE):
+        attrs_raw = m_link.group(1)
+        rel_m = re.search(r'\brel\s*=\s*(?:"([^"]+)"|\'([^\']+)\')', attrs_raw, re.IGNORECASE)
+        type_m = re.search(r'\btype\s*=\s*(?:"([^"]+)"|\'([^\']+)\')', attrs_raw, re.IGNORECASE)
+        href_m = re.search(r'\bhref\s*=\s*(?:"([^"]+)"|\'([^\']+)\')', attrs_raw, re.IGNORECASE)
+        if not (rel_m and type_m and href_m):
+            continue
+        rel_v = (rel_m.group(1) or rel_m.group(2)).lower()
+        type_v = (type_m.group(1) or type_m.group(2)).lower()
+        if "alternate" in rel_v and ("rss+xml" in type_v or "atom+xml" in type_v):
+            discovered_rss = urljoin(page_url, unescape(href_m.group(1) or href_m.group(2)).strip())
+            break
+
+    # Fill metadata fallbacks from OG / <title>
+    if not title:
+        title = meta_tags.get("og:title") or meta_tags.get("twitter:title") or ""
+    if not title:
+        m_t = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+        if m_t:
+            title = unescape(re.sub(r"\s+", " ", m_t.group(1))).strip()
+
+    # Overcast commonly formats og:title as "Episode Title — Show Name"
+    if platform == "overcast" and not show_title and " — " in title:
+        ep_part, show_part = title.rsplit(" — ", 1)
+        if ep_part.strip() and show_part.strip():
+            title, show_title = ep_part.strip(), show_part.strip()
+    if not show_title:
+        show_title = meta_tags.get("og:site_name") or urlparse(page_url).hostname or ""
+
+    if not description:
+        description = meta_tags.get("og:description") or meta_tags.get("description") or ""
+    if not cover_url:
+        cover_url = meta_tags.get("og:image") or meta_tags.get("twitter:image") or ""
+    if cover_url:
+        cover_url = urljoin(page_url, cover_url)
+
+    # Detect Substack subscriber-only paywall when no public audio URL exists
+    if not audio_url and platform == "substack" and re.search(r'"audience"\s*:\s*"only_paid"', html):
+        raise IngestionError(
+            "This Substack podcast episode is subscriber-only (paywalled) and does not expose public audio. "
+            "Use your personal private RSS URL from Substack or a downloaded local audio file instead."
+        )
+
+    shownotes_text = html_to_text(description) if "<" in description else description.strip()
+
+    if not audio_url:
+        return None, shownotes_text, discovered_rss
+
+    clean_audio_url = _strip_audio_fragment(audio_url)
+    canon = canonicalize_url(page_url)
+    ep_hash = hashlib.sha1(canon.encode("utf-8")).hexdigest()[:12]
+    prefix = re.sub(r"[^a-z0-9]+", "", platform.lower())[:8] or "web"
+    episode_id = f"{prefix}_{ep_hash}"
+
+    chapters = extract_chapters_from_shownotes(description, shownotes_text)
+    speakers = extract_speakers_from_shownotes(shownotes_text)
+    lang_info = detect_language_info(title, shownotes_text)
+
+    meta = EpisodeMetadata(
+        source_platform=platform,
+        episode_id=episode_id,
+        canonical_url=canon,
+        podcast=PodcastInfo(
+            title=show_title,
+            cover_url=cover_url or None,
+            feed_url=discovered_rss,
+        ),
+        episode=EpisodeInfo(
+            title=title or episode_id,
+            pub_date_utc=published or None,
+            duration_seconds=duration_sec,
+            duration_formatted=format_timestamp(duration_sec) if duration_sec else "00:00",
+            cover_url=cover_url or None,
+        ),
+        language=lang_info,
+        speakers_from_shownotes=speakers,
+        chapters_from_shownotes=chapters,
+        audio=AudioInfo(
+            url=clean_audio_url,
+            mime_type=audio_mime or None,
+            format=infer_audio_extension(clean_audio_url, audio_mime or None),
+        ),
+    )
+    return meta, shownotes_text, discovered_rss
+
+
+def ingest_web_episode(
+    url: str,
+    *,
+    platform: str = "web_episode",
+    output_root: Path | str = DEFAULT_OUTPUT_ROOT,
+    skip_download: bool = False,
+    dry_run: bool = False,
+    allow_private: bool = False,
+    fetch_fn: Optional[Callable[[str], Tuple[str, Dict[str, str], str]]] = None,
+) -> Tuple[EpisodeMetadata, str]:
+    """Ingest a podcast episode from Overcast, Pocket Casts, Castro, Substack, or any web page."""
+    try:
+        safe_url = validate_public_feed_url(url, allow_private=allow_private)
+    except FeedError as exc:
+        raise IngestionError(str(exc)) from exc
+
+    text, resp_headers, final_url = fetch_fn(safe_url) if fetch_fn is not None else _http_get_text(safe_url)
+    stripped = text.lstrip()
+    ctype = (resp_headers.get("content-type") or "").lower()
+
+    # If the target URL actually returned an RSS/Atom XML feed, parse as RSS directly
+    if stripped.startswith(("<?xml", "<rss", "<feed")) or "xml" in ctype:
+        meta, shownotes = _parse_rss_xml(text, final_url or safe_url)
+        return _finalize_episode(meta, shownotes, Path(output_root), skip_download=skip_download, dry_run=dry_run)
+
+    meta, shownotes, discovered_rss = _parse_web_podcast_html(text, final_url or safe_url, platform=platform)
+    if meta is not None:
+        return _finalize_episode(meta, shownotes, Path(output_root), skip_download=skip_download, dry_run=dry_run)
+
+    # Layer 4 fallback: follow <link rel="alternate" type="application/rss+xml"> and match episode
+    if discovered_rss:
+        try:
+            safe_rss = validate_public_feed_url(discovered_rss, allow_private=allow_private)
+        except FeedError as exc:
+            raise IngestionError(f"Discovered RSS feed blocked: {exc}") from exc
+        meta_tags = _extract_meta_tag_map(text)
+        title_hint = meta_tags.get("og:title") or meta_tags.get("twitter:title") or None
+        if fetch_fn is not None:
+            rss_text, _, _ = fetch_fn(safe_rss)
+            rss_meta, rss_notes = _parse_rss_xml(rss_text, safe_rss, title_match=title_hint)
+            return _finalize_episode(rss_meta, rss_notes, Path(output_root), skip_download=skip_download, dry_run=dry_run)
+        return ingest_rss(
+            safe_rss,
+            output_root=output_root,
+            title_match=title_hint,
+            skip_download=skip_download,
+            dry_run=dry_run,
+        )
+
+    raise IngestionError(
+        f"Could not find a public audio enclosure or RSS feed on {final_url or safe_url}. "
+        "Try pasting the podcast's RSS feed URL, Apple Podcasts link, or a local audio file."
+    )
+
+
+# ---------------------------------------------------------------------------
 # Finalization & Public Entry Point
 # ---------------------------------------------------------------------------
 
@@ -1507,6 +1893,14 @@ def ingest_episode(
         meta, _ = ingest_spotify(target, output_root=root, skip_download=skip_download, dry_run=dry_run)
     elif platform == "youtube":
         meta, _ = ingest_youtube(target, output_root=root, skip_download=skip_download, dry_run=dry_run)
+    elif platform in WEB_PODCAST_PLATFORMS:
+        meta, _ = ingest_web_episode(
+            target,
+            platform=platform,
+            output_root=root,
+            skip_download=skip_download,
+            dry_run=dry_run,
+        )
     elif platform == "local":
         meta, _ = ingest_local(target, output_root=root, skip_download=skip_download, dry_run=dry_run)
     else:

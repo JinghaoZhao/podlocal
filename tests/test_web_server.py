@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from urllib.parse import quote
 
 from podcast_pipeline.web import DEMO_EPISODE_ID, create_server, export_static_demo
@@ -69,6 +71,8 @@ class WebServerTestCase(unittest.TestCase):
         for asset, expected_ct in (
             ("/static/styles.css", "text/css"),
             ("/static/app.js", "application/javascript"),
+            ("/static/manifest.json", "application/json"),
+            ("/static/icon.svg", "image/svg+xml"),
         ):
             st, h, b = self._request("GET", asset)
             self.assertEqual(st, 200)
@@ -167,6 +171,11 @@ class WebServerTestCase(unittest.TestCase):
         checks = {
             "obsidian": ("text/markdown", b"---"),
             "notion": ("text/markdown", b"## Summary"),
+            "markdown": ("text/markdown", b"## Summary"),
+            "logseq": ("text/markdown", b"title::"),
+            "tana": ("text/plain", b"%%tana%%"),
+            "anki": ("text/tab-separated-values", b"#separator:tab"),
+            "readwise-csv": ("text/csv", b"Highlight,Title,Author"),
             "srt": ("application/x-subrip", b"-->"),
             "vtt": ("text/vtt", b"WEBVTT"),
             "html": ("text/html", b"<!DOCTYPE html>"),
@@ -306,9 +315,164 @@ class WebServerTestCase(unittest.TestCase):
         self.assertIn("ask-drawer", index_html)
         self.assertIn("bookmarklet-link", index_html)
         self.assertIn("Send to PodLocal", index_html)
+        self.assertIn("settings-modal-backdrop", index_html)
+        self.assertIn("discover-panel", index_html)
+        self.assertTrue((out_dir / "manifest.json").is_file())
+        self.assertTrue((out_dir / "icon.svg").is_file())
+        self.assertTrue((out_dir / "data" / "settings_presets.json").is_file())
+        self.assertTrue((out_dir / "data" / "exports" / f"{DEMO_EPISODE_ID}-anki.tsv").is_file())
+        self.assertTrue((out_dir / "data" / "exports" / f"{DEMO_EPISODE_ID}-logseq.md").is_file())
+        self.assertTrue((out_dir / "data" / "exports" / f"{DEMO_EPISODE_ID}-readwise-csv.csv").is_file())
+        self.assertTrue((out_dir / "data" / "exports" / f"{DEMO_EPISODE_ID}-tana.txt").is_file())
+        self.assertTrue((out_dir / "data" / "exports" / f"{DEMO_EPISODE_ID}-markdown.md").is_file())
+        presets_doc = json.loads((out_dir / "data" / "settings_presets.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(presets_doc.get("presets", [])), 14)
+        self.assertGreaterEqual(len(presets_doc.get("target_languages", [])), 9)
         app_js = (out_dir / "app.js").read_text(encoding="utf-8")
         self.assertIn("askEpisodeStatic", app_js)
         self.assertIn("handleAddQueryParam", app_js)
+        self.assertIn("openSettingsModal", app_js)
+
+    def test_settings_api_endpoints_and_key_masking(self) -> None:
+        cfg_file = Path(self.tmpdir.name) / "test_config.json"
+        with mock.patch.dict(os.environ, {"PODLOCAL_CONFIG_PATH": str(cfg_file)}):
+            # GET /api/settings
+            st, _, raw = self._request("GET", "/api/settings")
+            self.assertEqual(st, 200)
+            cfg = json.loads(raw)
+            self.assertIn("presets", cfg)
+            self.assertIn("target_languages", cfg)
+            self.assertGreaterEqual(len(cfg["presets"]), 8)
+
+            # POST /api/settings saves key & target language, masks secret in response
+            secret_key = "AIzaSyTestSecretKey9876543210"
+            save_body = json.dumps(
+                {
+                    "provider": "gemini",
+                    "model": "gemini-2.5-flash",
+                    "api_key": secret_key,
+                    "target_language": "ja",
+                }
+            ).encode("utf-8")
+            st, _, raw = self._request(
+                "POST",
+                "/api/settings",
+                headers={"Content-Type": "application/json", "Content-Length": str(len(save_body))},
+                body=save_body,
+            )
+            self.assertEqual(st, 200)
+            self.assertNotIn(secret_key.encode("utf-8"), raw)
+            updated = json.loads(raw)
+            self.assertEqual(updated["llm"]["provider"], "gemini")
+            self.assertTrue(updated["llm"]["has_api_key"])
+            self.assertEqual(updated["target_language"], "ja")
+
+            # Invalid provider -> 400
+            bad_body = json.dumps({"provider": "unknown_provider_xyz"}).encode("utf-8")
+            st, _, _ = self._request(
+                "POST",
+                "/api/settings",
+                headers={"Content-Type": "application/json", "Content-Length": str(len(bad_body))},
+                body=bad_body,
+            )
+            self.assertEqual(st, 400)
+
+            # POST /api/settings/test (mocked connectivity probe)
+            test_body = json.dumps({"provider": "gemini", "model": "gemini-2.5-flash"}).encode("utf-8")
+            with mock.patch(
+                "podcast_pipeline.config_store.test_llm_connection",
+                return_value={
+                    "ok": True,
+                    "provider": "gemini",
+                    "model": "gemini-2.5-flash",
+                    "latency_ms": 42,
+                    "message": "Connected to Gemini",
+                },
+            ) as mocked_test:
+                st, _, raw = self._request(
+                    "POST",
+                    "/api/settings/test",
+                    headers={"Content-Type": "application/json", "Content-Length": str(len(test_body))},
+                    body=test_body,
+                )
+                self.assertEqual(st, 200)
+                probe = json.loads(raw)
+                self.assertTrue(probe["ok"])
+                self.assertEqual(probe["latency_ms"], 42)
+                mocked_test.assert_called_once()
+
+            # Missing provider on test -> 400
+            st, _, _ = self._request(
+                "POST",
+                "/api/settings/test",
+                headers={"Content-Type": "application/json", "Content-Length": "2"},
+                body=b"{}",
+            )
+            self.assertEqual(st, 400)
+
+    def test_podcast_discovery_and_ssrf_protection(self) -> None:
+        # Empty search query -> 400
+        st, _, _ = self._request("GET", "/api/podcasts/search?q=")
+        self.assertEqual(st, 400)
+
+        # Mocked search results
+        fake_shows = [
+            {
+                "title": "Lex Fridman Podcast",
+                "author": "Lex Fridman",
+                "feed_url": "https://lexfridman.com/feed/podcast/",
+                "artwork_url": "https://example.com/lex.jpg",
+                "track_count": 450,
+                "genres": ["Technology"],
+                "country": "us",
+            }
+        ]
+        with mock.patch("podcast_pipeline.feeds.search_podcasts", return_value=fake_shows):
+            st, _, raw = self._request("GET", "/api/podcasts/search?q=Lex+Fridman&country=us")
+            self.assertEqual(st, 200)
+            data = json.loads(raw)
+            self.assertEqual(data["total"], 1)
+            self.assertEqual(data["results"][0]["title"], "Lex Fridman Podcast")
+
+        # SSRF protection: reject localhost / private IP / file:// on /api/podcasts/episodes
+        for bad_url in (
+            "http://127.0.0.1:8765/api/settings",
+            "http://localhost/feed.xml",
+            "http://169.254.169.254/latest/meta-data/",
+            "file:///etc/passwd",
+        ):
+            st, _, _ = self._request("GET", f"/api/podcasts/episodes?feed_url={quote(bad_url, safe='')}")
+            self.assertEqual(st, 400, f"Expected 400 SSRF block for {bad_url}, got {st}")
+
+        # Mocked valid public feed preview
+        fake_preview = {
+            "feed_url": "https://example.com/podcast.xml",
+            "title": "Example Cast",
+            "artwork_url": "",
+            "description": "Test show",
+            "total_in_feed": 1,
+            "episodes": [
+                {
+                    "title": "Ep 1",
+                    "audio_url": "https://example.com/ep1.mp3",
+                    "published": "2026-12-01",
+                    "duration": "45:00",
+                    "summary": "Intro episode",
+                    "guid": "ep-1",
+                    "link": "https://example.com/ep1",
+                    "episode_index": 0,
+                }
+            ],
+        }
+        with mock.patch("podcast_pipeline.feeds.validate_public_feed_url", return_value="https://example.com/podcast.xml"), \
+             mock.patch("podcast_pipeline.feeds.preview_feed_episodes", return_value=fake_preview):
+            st, _, raw = self._request(
+                "GET", f"/api/podcasts/episodes?feed_url={quote('https://example.com/podcast.xml', safe='')}"
+            )
+            self.assertEqual(st, 200)
+            preview = json.loads(raw)
+            self.assertEqual(preview["title"], "Example Cast")
+            self.assertEqual(len(preview["episodes"]), 1)
 
     def test_ask_episode_endpoint_and_validation(self) -> None:
         # Valid English grounded question

@@ -12,22 +12,57 @@ from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Sequence
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 DEFAULT_EPISODES_DIR = "episodes"
-SUPPORTED_EXPORT_FORMATS = ("obsidian", "notion-md", "srt", "vtt", "html", "notion-api")
+SUPPORTED_TARGET_LANG_CHOICES = ("none", "zh", "en", "ja", "ko", "es", "fr", "de", "pt")
+SUPPORTED_EXPORT_FORMATS = (
+    "obsidian",
+    "notion-md",
+    "srt",
+    "vtt",
+    "html",
+    "markdown",
+    "logseq",
+    "anki",
+    "readwise-csv",
+    "readwise-api",
+    "tana",
+    "notion-api",
+)
 ALL_FILE_EXPORT_FORMATS = ("obsidian", "notion-md", "srt", "vtt", "html")
+ALL_PKM_FILE_EXPORT_FORMATS = (
+    "obsidian",
+    "notion-md",
+    "srt",
+    "vtt",
+    "html",
+    "markdown",
+    "logseq",
+    "anki",
+    "readwise-csv",
+    "tana",
+)
 
 _FORMAT_ALIASES = {
     "obsidian": "obsidian",
-    "md": "obsidian",
-    "markdown": "obsidian",
+    "markdown": "markdown",
+    "md": "markdown",
+    "clean-md": "markdown",
     "notion-md": "notion-md",
     "notion": "notion-md",
     "srt": "srt",
     "vtt": "vtt",
     "webvtt": "vtt",
     "html": "html",
+    "logseq": "logseq",
+    "anki": "anki",
+    "tsv": "anki",
+    "readwise-csv": "readwise-csv",
+    "readwise": "readwise-csv",
+    "readwise-api": "readwise-api",
+    "tana": "tana",
+    "tana-paste": "tana",
     "notion-api": "notion-api",
     "notion-rest": "notion-api",
 }
@@ -47,8 +82,13 @@ def parse_export_formats(raw: str) -> List[str]:
                 if fmt not in out:
                     out.append(fmt)
             continue
+        if key in ("all-pkm", "everything"):
+            for fmt in ALL_PKM_FILE_EXPORT_FORMATS:
+                if fmt not in out:
+                    out.append(fmt)
+            continue
         if key not in _FORMAT_ALIASES:
-            valid = ", ".join((*SUPPORTED_EXPORT_FORMATS, "all"))
+            valid = ", ".join((*SUPPORTED_EXPORT_FORMATS, "all", "all-pkm"))
             raise ValueError(f"Unknown export format {token!r}. Valid options: {valid}")
         canonical = _FORMAT_ALIASES[key]
         if canonical not in out:
@@ -94,13 +134,20 @@ def export_episode_formats(
     out_path: Optional[Path | str] = None,
     notion_token: Optional[str] = None,
     notion_database_id: Optional[str] = None,
+    readwise_token: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Export an episode directory into one or more target formats."""
     from podcast_pipeline.exporters import (
+        export_anki_tsv,
+        export_clean_markdown,
+        export_logseq,
         export_notion_rest_api,
         export_obsidian,
+        export_readwise_api,
+        export_readwise_csv,
         export_srt,
         export_standalone_html,
+        export_tana,
         export_vtt,
     )
     from podcast_pipeline.render_notion_md import render_episode_files
@@ -160,6 +207,34 @@ def export_episode_formats(
             html_doc = export_standalone_html(metadata, notes, fallback_transcript=fallback_transcript)
             dest.write_text(html_doc, encoding="utf-8")
             results["html"] = str(dest)
+        elif fmt == "markdown":
+            dest = single_custom_out if single_custom_out else (out_root / "notes.md")
+            export_clean_markdown(metadata, notes, out_path=dest, fallback_transcript=fallback_transcript)
+            results["markdown"] = str(dest)
+        elif fmt == "logseq":
+            dest = single_custom_out if single_custom_out else (out_root / "logseq.md")
+            export_logseq(metadata, notes, out_path=dest, fallback_transcript=fallback_transcript)
+            results["logseq"] = str(dest)
+        elif fmt == "anki":
+            dest = single_custom_out if single_custom_out else (out_root / "anki_flashcards.tsv")
+            export_anki_tsv(metadata, notes, out_path=dest, fallback_transcript=fallback_transcript)
+            results["anki"] = str(dest)
+        elif fmt == "readwise-csv":
+            dest = single_custom_out if single_custom_out else (out_root / "readwise.csv")
+            export_readwise_csv(metadata, notes, out_path=dest, fallback_transcript=fallback_transcript)
+            results["readwise-csv"] = str(dest)
+        elif fmt == "readwise-api":
+            res = export_readwise_api(
+                metadata,
+                notes,
+                token=readwise_token,
+                fallback_transcript=fallback_transcript,
+            )
+            results["readwise-api"] = res
+        elif fmt == "tana":
+            dest = single_custom_out if single_custom_out else (out_root / "tana_paste.txt")
+            export_tana(metadata, notes, out_path=dest, fallback_transcript=fallback_transcript)
+            results["tana"] = str(dest)
         elif fmt == "notion-api":
             res = export_notion_rest_api(
                 metadata,
@@ -244,6 +319,7 @@ def _cmd_synthesize(args: argparse.Namespace) -> int:
             args.episode_dir,
             llm=args.llm,
             force_bilingual=force_bilingual,
+            target_lang=args.target_lang,
             max_transcript_chars=args.max_transcript_chars,
             out_path=args.out,
             verbose=True,
@@ -254,6 +330,7 @@ def _cmd_synthesize(args: argparse.Namespace) -> int:
 
     print(
         f"[synthesize] Done | bilingual={notes['is_bilingual']} | "
+        f"target_lang={notes.get('target_language')} | "
         f"takeaways={len(notes['takeaways'])} | qas={len(notes['qas'])} | "
         f"chapters={len(notes['chapters'])}"
     )
@@ -277,6 +354,7 @@ def _cmd_export(args: argparse.Namespace) -> int:
             out_path=args.out,
             notion_token=args.notion_token,
             notion_database_id=args.notion_database_id,
+            readwise_token=args.readwise_token,
         )
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -329,7 +407,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"[3/4] Synthesizing Podwise notes (llm={args.llm})...")
         force_bi: Optional[bool] = True if args.bilingual else (False if args.single_lang else None)
         try:
-            synthesize_episode(ep_dir, llm=args.llm, force_bilingual=force_bi, verbose=True)
+            synthesize_episode(
+                ep_dir,
+                llm=args.llm,
+                force_bilingual=force_bi,
+                target_lang=args.target_lang,
+                verbose=True,
+            )
         except SynthesisError as exc:
             print(f"ERROR (synthesize): {exc}", file=sys.stderr)
             return 1
@@ -427,6 +511,7 @@ def _cmd_watch(args: argparse.Namespace) -> int:
         interval=args.interval,
         limit_per_feed=args.limit,
         llm=args.llm,
+        target_lang=args.target_lang,
         export_formats=formats,
         backend=args.backend,
         asr_backend=args.asr_backend,
@@ -514,6 +599,47 @@ def _cmd_ask(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_search(args: argparse.Namespace) -> int:
+    from podcast_pipeline.feeds import FeedError, preview_feed_episodes, search_podcasts
+
+    try:
+        if args.episodes:
+            preview = preview_feed_episodes(args.episodes, limit=args.limit)
+            if args.as_json:
+                print(json.dumps(preview, ensure_ascii=False, indent=2))
+                return 0
+            print(f"{preview['title']} ({preview['feed_url']})")
+            for ep in preview["episodes"]:
+                dur = f" [{ep['duration']}]" if ep.get("duration") else ""
+                pub = f" ({ep['published'][:16]})" if ep.get("published") else ""
+                print(f"  {ep['episode_index'] + 1:>2}. {ep['title']}{dur}{pub}")
+                if ep.get("audio_url"):
+                    print(f"      audio: {ep['audio_url']}")
+            return 0
+
+        if not args.query:
+            print("ERROR: Provide a podcast search query or --episodes <feed_url>.", file=sys.stderr)
+            return 2
+
+        results = search_podcasts(args.query, country=args.country, limit=args.limit)
+    except FeedError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps({"query": args.query, "country": args.country, "results": results}, ensure_ascii=False, indent=2))
+        return 0
+    if not results:
+        print(f"No podcasts found for {args.query!r}.")
+        return 0
+    for idx, show in enumerate(results, start=1):
+        genres = ", ".join(show.get("genres") or [])
+        genre_str = f" [{genres}]" if genres else ""
+        print(f"{idx:>2}. {show['title']} — {show['author']} ({show['track_count']} eps){genre_str}")
+        print(f"    RSS: {show['feed_url']}")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     try:
         from podcast_pipeline.web.server import serve
@@ -558,12 +684,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument(
         "--llm",
         default="auto",
-        help="LLM provider for synthesis: auto | none | ollama:<model> | openai:<model> | anthropic:<model> (default: auto).",
+        help="LLM provider for synthesis: auto | none | ollama:<model> | gemini:<model> | deepseek:<model> | openrouter:<model> | siliconflow:<model> | openai:<model> | anthropic:<model> (default: auto).",
     )
     p_run.add_argument(
         "--export",
         default="obsidian,notion-md,srt,html",
-        help="Comma-separated export formats: obsidian,notion-md,srt,vtt,html,notion-api,all (default: obsidian,notion-md,srt,html).",
+        help="Comma-separated export formats: obsidian,notion-md,srt,vtt,html,markdown,logseq,anki,readwise-csv,readwise-api,tana,notion-api,all,all-pkm.",
     )
     p_run.add_argument("--out-dir", default=DEFAULT_EPISODES_DIR, help="Root directory for episode folders (default: episodes).")
     p_run.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend: auto (MLX on Apple Silicon, faster-whisper elsewhere), mlx, or faster-whisper.")
@@ -573,8 +699,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--skip-download", action="store_true", help="Do not re-download audio if already present.")
     p_run.add_argument("--no-synthesize", action="store_true", help="Stop after transcription (skip Stage-3 LLM synthesis).")
     bi_grp_run = p_run.add_mutually_exclusive_group()
-    bi_grp_run.add_argument("--bilingual", action="store_true", help="Force EN->ZH bilingual notes output.")
+    bi_grp_run.add_argument("--bilingual", action="store_true", help="Force bilingual notes output.")
     bi_grp_run.add_argument("--single-lang", action="store_true", help="Force single-language notes output.")
+    p_run.add_argument(
+        "--target-lang",
+        choices=list(SUPPORTED_TARGET_LANG_CHOICES),
+        default=None,
+        help="Target bilingual translation language: none | zh | en | ja | ko | es | fr | de | pt.",
+    )
     p_run.set_defaults(func=_cmd_run)
 
     # ingest
@@ -604,31 +736,41 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.set_defaults(func=_cmd_transcribe)
 
     # synthesize
-    p_syn = sub.add_parser("synthesize", help="Stage 3: Standalone LLM synthesis & EN->ZH bilingual translation.")
+    p_syn = sub.add_parser("synthesize", help="Stage 3: Standalone LLM synthesis & multi-language bilingual translation.")
     p_syn.add_argument("episode_dir", help="Episode directory containing transcript_raw.json.")
     p_syn.add_argument(
         "--llm",
         default="auto",
-        help="LLM specifier: auto | ollama:<model> | openai:<model> | anthropic:<model> (default: auto).",
+        help="LLM specifier: auto | ollama:<model> | gemini:<model> | deepseek:<model> | openrouter:<model> | siliconflow:<model> | openai:<model> | anthropic:<model> (default: auto).",
     )
     bi_grp = p_syn.add_mutually_exclusive_group()
-    bi_grp.add_argument("--bilingual", action="store_true", help="Force EN->ZH bilingual output.")
+    bi_grp.add_argument("--bilingual", action="store_true", help="Force bilingual output.")
     bi_grp.add_argument("--single-lang", action="store_true", help="Force single-language output.")
+    p_syn.add_argument(
+        "--target-lang",
+        choices=list(SUPPORTED_TARGET_LANG_CHOICES),
+        default=None,
+        help="Target bilingual translation language: none | zh | en | ja | ko | es | fr | de | pt.",
+    )
     p_syn.add_argument("--max-transcript-chars", type=int, default=48_000, help="Context threshold before chunking turns.")
     p_syn.add_argument("--out", default=None, help="Optional output path for notes.json.")
     p_syn.set_defaults(func=_cmd_synthesize)
 
     # export
-    p_exp = sub.add_parser("export", help="Stage 4: Export episode notes/transcript to Obsidian, Notion, SRT, VTT, or HTML.")
+    p_exp = sub.add_parser(
+        "export",
+        help="Stage 4: Export episode notes/transcript to Obsidian, Notion, Logseq, Anki, Readwise, Tana, Markdown, SRT, VTT, or HTML.",
+    )
     p_exp.add_argument("episode_dir", help="Episode directory containing notes.json (or transcript_raw.json).")
     p_exp.add_argument(
         "--format",
         required=True,
-        help="Export format(s): obsidian | notion-md | srt | vtt | html | notion-api | all (comma-separated allowed).",
+        help="Export format(s): obsidian | notion-md | srt | vtt | html | markdown | logseq | anki | readwise-csv | readwise-api | tana | notion-api | all | all-pkm.",
     )
     p_exp.add_argument("--out", default=None, help="Optional output file path (single format) or directory (multiple formats).")
     p_exp.add_argument("--notion-token", default=None, help="Optional Notion integration token (defaults to NOTION_TOKEN env var).")
     p_exp.add_argument("--notion-database-id", default=None, help="Optional Notion database ID (defaults to NOTION_DATABASE_ID env var).")
+    p_exp.add_argument("--readwise-token", default=None, help="Optional Readwise access token (defaults to READWISE_TOKEN env var).")
     p_exp.set_defaults(func=_cmd_export)
 
     # feed
@@ -666,6 +808,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_watch.add_argument("--interval", type=int, default=3600, help="Polling interval in seconds when daemonized (default: 3600).")
     p_watch.add_argument("--limit", type=int, default=1, help="Max new episodes to pull per feed per check (default: 1).")
     p_watch.add_argument("--llm", default="auto", help="LLM provider for synthesis (default: auto, or none).")
+    p_watch.add_argument(
+        "--target-lang",
+        choices=list(SUPPORTED_TARGET_LANG_CHOICES),
+        default=None,
+        help="Target bilingual translation language: none | zh | en | ja | ko | es | fr | de | pt.",
+    )
     p_watch.add_argument("--export", default="obsidian,srt,html", help="Comma-separated export formats (default: obsidian,srt,html).")
     p_watch.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
     p_watch.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
@@ -686,6 +834,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_ask.add_argument("--demo", action="store_true", help="Fall back to built-in demo episodes when episodes-dir is empty.")
     p_ask.add_argument("--json", action="store_true", dest="as_json", help="Print structured JSON with answer and citations.")
     p_ask.set_defaults(func=_cmd_ask)
+
+    # search
+    p_search = sub.add_parser(
+        "search",
+        help="Search global podcasts via Apple Podcasts directory or preview episodes from an RSS feed.",
+    )
+    p_search.add_argument("query", nargs="?", default="", help="Podcast name, host, or topic to search.")
+    p_search.add_argument("--country", default="us", help="2-letter storefront country code (default: us; e.g. cn, jp, kr, gb).")
+    p_search.add_argument("--limit", type=int, default=12, help="Max results or episodes to return (default: 12).")
+    p_search.add_argument("--episodes", default=None, help="Preview recent episodes from a specific RSS feed URL.")
+    p_search.add_argument("--json", action="store_true", dest="as_json", help="Print results as JSON.")
+    p_search.set_defaults(func=_cmd_search)
 
     # ui
     p_ui = sub.add_parser("ui", help="Launch the local PodLocal Interactive Web Reader.")
