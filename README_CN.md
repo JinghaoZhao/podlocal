@@ -120,7 +120,7 @@ npx skills add JinghaoZhao/podlocal -g
 
 ## 姐妹项目
 
-如果你只需要一个**极简、专注 Notion MCP 的轻量 Agent Skill**，欢迎查看姐妹项目：**[podcast-to-notion-skill](https://github.com/JinghaoZhao/podcast-to-notion-skill)**。
+如果你只需要一个**轻量纯净的通用播客 AI Agent Skill**（不含 Web UI / Docker / iOS 客户端，同样支持 15+ 平台输入与 11 种导出），欢迎查看姐妹项目：**[podcast-agent-skill](https://github.com/JinghaoZhao/podcast-agent-skill)**。
 
 ---
 

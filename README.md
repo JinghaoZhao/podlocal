@@ -199,7 +199,7 @@ PYTHONPATH=src .venv/bin/python -m podcast_pipeline.render_notion_md --self-test
 
 ## Sister Project
 
-Looking for a **minimal, pure Notion-MCP Agent Skill** without the Web UI, Docker, or multi-format CLI? Check out our sister repository: **[podcast-to-notion-skill](https://github.com/JinghaoZhao/podcast-to-notion-skill)**.
+Looking for a **lightweight, pure AI Agent Skill** without the Web UI, Docker, or iOS app? Check out our sister repository: **[podcast-agent-skill](https://github.com/JinghaoZhao/podcast-agent-skill)** (same 15+ inputs, 11 exports, 9-language & cross-platform core engine, packaged specifically for Claude Code, Antigravity, Codex, and Cursor).
 
 ---
 
