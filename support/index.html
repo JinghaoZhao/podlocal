@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support &amp; FAQ — PodLocal</title>
+  <meta name="description" content="Get help with PodLocal: iOS standalone setup, Bring-Your-Own AI keys, Apple Silicon Mac / Docker companion server, and open-source issue tracker." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/support/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <style>
+    :root {
+      --bg: #FAF9F6;
+      --surface: #FFFFFF;
+      --border: rgba(15, 23, 42, 0.08);
+      --text: #111827;
+      --muted: #525866;
+      --accent: #5B3DF5;
+      --brass: #B45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0E0F14;
+        --surface: #181A22;
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #F5F5F7;
+        --muted: #A1A7B8;
+        --accent: #9E8CFF;
+        --brass: #F5B731;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px 72px;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 36px;
+      gap: 12px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+    .nav-links {
+      display: flex;
+      gap: 18px;
+      font-size: 14px;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: var(--accent);
+    }
+    h1 {
+      font-size: 32px;
+      letter-spacing: -0.025em;
+      margin: 0 0 8px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 15px;
+      margin: 0 0 28px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 26px;
+      margin-bottom: 18px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 10px;
+      letter-spacing: -0.01em;
+    }
+    p, li {
+      color: var(--muted);
+      font-size: 15px;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+    li { margin-bottom: 6px; }
+    strong { color: var(--text); }
+    a { color: var(--accent); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--text);
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../">
+        <img src="../icon.svg" alt="PodLocal" width="26" height="26" />
+        <span>PodLocal</span>
+      </a>
+      <div class="nav-links">
+        <a href="../">Live Demo</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../support/" class="active">Support</a>
+        <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </nav>
+
+    <h1>PodLocal Support</h1>
+    <p class="meta">Open-source, local-first AI podcast player &amp; knowledge studio for iOS, macOS, Docker, and AI agents.</p>
+
+    <div class="card">
+      <h2>Quick Start on iOS (Zero Server Needed)</h2>
+      <ul>
+        <li><strong>Listen Immediately:</strong> Browse real-time Apple Podcasts Top Charts across 8 countries, subscribe to any RSS / Xiaoyuzhou / Patreon private feed, or import local audio files.</li>
+        <li><strong>Enable AI Notes &amp; Ask AI:</strong> Open <strong>Settings → AI Provider</strong>, pick a provider (Google Gemini &amp; Groq offer free tiers), paste your API key, and PodLocal automatically activates it and loads the latest models.</li>
+        <li><strong>Private by Design:</strong> API keys stay exclusively inside your iOS Keychain.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Optional Apple Silicon Mac / NAS Companion Server</h2>
+      <p>Want 75× real-time local MLX speaker-diarized transcription on your own Mac or Docker NAS? Run:</p>
+      <p><code>podlocal ui --host 0.0.0.0 --port 8765</code></p>
+      <p>Then enter your LAN or Tailscale URL under <strong>Settings → Self-Hosted PodLocal Server</strong> to sync your full library.</p>
+    </div>
+
+    <div class="card">
+      <h2>Bug Reports, Feature Requests &amp; Contact</h2>
+      <p>Found a bug, RSS feed edge case, or feature idea? Open a GitHub Issue or Discussion and we will respond quickly.</p>
+      <div class="cta-row">
+        <a class="btn" href="https://github.com/JinghaoZhao/podlocal/issues/new" target="_blank" rel="noopener noreferrer">Report an Issue ↗</a>
+        <a class="btn secondary" href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
+        <a class="btn secondary" href="mailto:jhzsea@gmail.com">Email Maintainer</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

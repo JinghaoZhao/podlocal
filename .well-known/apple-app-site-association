@@ -1,0 +1,22 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": [
+          "P7WLRKTBY3.madvincent.ai.podlocal"
+        ],
+        "components": [
+          {
+            "/": "/open*",
+            "comment": "Open podcast or episode URL directly in PodLocal iOS"
+          },
+          {
+            "/": "/clip/*",
+            "comment": "Open shared episode highlight in PodLocal iOS"
+          }
+        ]
+      }
+    ]
+  }
+}

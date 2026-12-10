@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — PodLocal</title>
+  <meta name="description" content="PodLocal Privacy Policy: local-first architecture, zero telemetry, iOS Keychain API key storage, and full ownership of your podcast archive." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/privacy/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <style>
+    :root {
+      --bg: #FAF9F6;
+      --surface: #FFFFFF;
+      --border: rgba(15, 23, 42, 0.08);
+      --text: #111827;
+      --muted: #525866;
+      --accent: #5B3DF5;
+      --brass: #B45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0E0F14;
+        --surface: #181A22;
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #F5F5F7;
+        --muted: #A1A7B8;
+        --accent: #9E8CFF;
+        --brass: #F5B731;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px 72px;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 36px;
+      gap: 12px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+    .nav-links {
+      display: flex;
+      gap: 18px;
+      font-size: 14px;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: var(--accent);
+    }
+    h1 {
+      font-size: 32px;
+      letter-spacing: -0.025em;
+      margin: 0 0 8px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0 0 28px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 26px;
+      margin-bottom: 18px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 10px;
+      letter-spacing: -0.01em;
+    }
+    p, li {
+      color: var(--muted);
+      font-size: 15px;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+    li { margin-bottom: 6px; }
+    strong { color: var(--text); }
+    a { color: var(--accent); }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--brass);
+      background: color-mix(in srgb, var(--brass) 12%, transparent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../">
+        <img src="../icon.svg" alt="PodLocal" width="26" height="26" />
+        <span>PodLocal</span>
+      </a>
+      <div class="nav-links">
+        <a href="../">Live Demo</a>
+        <a href="../privacy/" class="active">Privacy</a>
+        <a href="../support/">Support</a>
+        <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </nav>
+
+    <div class="badge">Local-First · Zero Telemetry</div>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective Date: December 9, 2026 · Applies to PodLocal for iOS, macOS, Web &amp; CLI</p>
+
+    <div class="card">
+      <h2>1. Zero Collection, Zero Tracking</h2>
+      <p><strong>PodLocal does not operate user accounts, cloud tracking servers, advertising SDKs, or analytics beacons.</strong> We do not collect, sell, rent, or transmit your personal information, listening history, subscriptions, transcripts, or highlights to PodLocal.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. On-Device Data Storage</h2>
+      <ul>
+        <li><strong>Library &amp; Offline Audio:</strong> Your podcast subscriptions, playback positions, bookmarks, notes, and downloaded audio remain stored locally on your device (or your own self-hosted Mac/NAS server if you optionally configure one).</li>
+        <li><strong>Credentials &amp; API Keys:</strong> Any AI provider API key, private RSS credentials, or self-hosted bearer token you enter on iOS is stored exclusively in the system <strong>iOS Keychain</strong> and is never uploaded to PodLocal.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>3. Optional Bring-Your-Own AI &amp; Podcast Feeds</h2>
+      <p>PodLocal connects directly from your device to services you explicitly choose:</p>
+      <ul>
+        <li><strong>Podcast Publishers &amp; Apple Podcasts Directory:</strong> Fetching RSS feeds, show artwork, audio streams, and public chart metadata communicates directly with the podcast host or Apple's public iTunes API.</li>
+        <li><strong>Your Chosen AI Provider:</strong> When you trigger AI transcription, summarization, translation, or Ask AI, your request is sent directly from your device to the provider you configured (e.g., Google Gemini, OpenAI, Anthropic, Groq, DeepSeek, OpenRouter, or a local Ollama / MLX server) under that provider's privacy terms.</li>
+        <li><strong>Voice Ask (Optional):</strong> If you use Voice Ask on iOS, microphone and speech recognition permissions are used solely to transcribe your spoken question on demand.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>4. Full Data Ownership &amp; Deletion</h2>
+      <p>PodLocal exports your notes, transcripts, highlights, and permanent archives in open plain-text formats (Markdown, JSON, SRT, VTT, TSV). Removing an episode, clearing keys in Settings, or uninstalling the app permanently removes its local data.</p>
+    </div>
+
+    <div class="card">
+      <h2>5. Open Source &amp; Contact</h2>
+      <p>PodLocal is open-source software (MIT License). You can inspect the complete source code at <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">github.com/JinghaoZhao/podlocal</a> or reach out via <a href="../support/">PodLocal Support</a>.</p>
+    </div>
+  </div>
+</body>
+</html>
