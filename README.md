@@ -15,7 +15,7 @@
 
 **English** | [简体中文](./README_CN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
-<h3><a href="https://zhaojinghao.com/podlocal/">🚀 Try Live Interactive Demo (Zero Install — Browse Settings, Mindmap & Ask Episode Live!) →</a></h3>
+<h3><a href="https://podlocal.madvincent.app/">🚀 Try Live Interactive Demo (Zero Install — Browse Settings, Mindmap & Ask Episode Live!) →</a></h3>
 
 </div>
 
@@ -36,7 +36,7 @@
 
 ## Interactive Web Reader Preview
 
-> **[Launch the Live Interactive Demo →](https://zhaojinghao.com/podlocal/)** *(zero install — explore `⚙️ Settings` presets, **Ask This Episode (`⌘J`)** with clickable `[MM:SS]` citations, synced audio, dynamic multi-language toggle, collapsible Mindmap, `⌘K` search, and 1-click Obsidian/Notion/Logseq/Anki/Readwise/Tana exports right in your browser!)*
+> **[Launch the Live Interactive Demo →](https://podlocal.madvincent.app/)** *(zero install — explore `⚙️ Settings` presets, **Ask This Episode (`⌘J`)** with clickable `[MM:SS]` citations, synced audio, dynamic multi-language toggle, collapsible Mindmap, `⌘K` search, and 1-click Obsidian/Notion/Logseq/Anki/Readwise/Tana exports right in your browser!)*
 
 <div align="center">
   <img src="./assets/webui-reader.png" alt="PodLocal Interactive Web Reader — Light Mode with Synced Audio Player and Bilingual Notes" width="100%" />

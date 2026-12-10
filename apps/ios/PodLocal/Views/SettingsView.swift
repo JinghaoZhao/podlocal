@@ -245,7 +245,7 @@ struct SettingsView: View {
                             Label("Open-Source on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
                         }
                     }
-                    if let demoURL = URL(string: "https://zhaojinghao.com/podlocal/") {
+                    if let demoURL = URL(string: "https://podlocal.madvincent.app/") {
                         Link(destination: demoURL) {
                             Label("Live Web Demo", systemImage: "globe")
                         }

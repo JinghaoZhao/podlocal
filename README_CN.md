@@ -15,7 +15,7 @@
 
 [English](./README.md) | **简体中文** | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
-<h3><a href="https://zhaojinghao.com/podlocal/">🚀 立即在线体验交互式 Demo（零安装，直接体验设置面板、思维导图与「播客问答」！）→</a></h3>
+<h3><a href="https://podlocal.madvincent.app/">🚀 立即在线体验交互式 Demo（零安装，直接体验设置面板、思维导图与「播客问答」！）→</a></h3>
 
 </div>
 
@@ -36,7 +36,7 @@
 
 ## 交互式 Web 阅读器预览
 
-> **[点击在线体验交互式 Demo →](https://zhaojinghao.com/podlocal/)** *（无需安装，直接在浏览器体验 `⚙️ Settings` 14 家 AI 预设、**Ask This Episode（`⌘J`）** 带时间戳跳转的播客问答、同步音频播放、中英双语紫底切换、折叠思维导图、`⌘K` 全文搜索与 11 种导出！）*
+> **[点击在线体验交互式 Demo →](https://podlocal.madvincent.app/)** *（无需安装，直接在浏览器体验 `⚙️ Settings` 14 家 AI 预设、**Ask This Episode（`⌘J`）** 带时间戳跳转的播客问答、同步音频播放、中英双语紫底切换、折叠思维导图、`⌘K` 全文搜索与 11 种导出！）*
 
 <div align="center">
   <img src="./assets/webui-reader.png" alt="PodLocal 交互式 Web 阅读器 — 浅色模式（同步音频播放器 + 中英双语紫底摘要）" width="100%" />
