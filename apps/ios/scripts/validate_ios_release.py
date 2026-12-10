@@ -19,8 +19,8 @@ def main() -> None:
     assert "madvincent.ai.podlocal" in pbx_text
     assert "madvincent.ai.podlocal.shareextension" in pbx_text
     assert "CODE_SIGN_STYLE = Automatic;" in pbx_text
-    assert "MARKETING_VERSION = 1.4;" in pbx_text, "Expected MARKETING_VERSION = 1.4"
-    assert "CURRENT_PROJECT_VERSION = 5;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 5"
+    assert "MARKETING_VERSION = 1.5;" in pbx_text, "Expected MARKETING_VERSION = 1.5"
+    assert "CURRENT_PROJECT_VERSION = 6;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 6"
     for required_swift in [
         "PodLocalMotion.swift",
         "EpisodeDownloadManager.swift",
@@ -31,6 +31,8 @@ def main() -> None:
         "MorningBriefingView.swift",
         "ResourcesVaultView.swift",
         "VoiceAskService.swift",
+        "AudioTranscriptionService.swift",
+        "ExportIntegrationsService.swift",
         "PodLocalAppIntents.swift",
     ]:
         assert required_swift in pbx_text, f"Missing {required_swift} in pbxproj"

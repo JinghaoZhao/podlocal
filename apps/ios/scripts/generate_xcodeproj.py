@@ -16,8 +16,8 @@ SCHEMES_DIR = PROJ_DIR / "xcshareddata" / "xcschemes"
 
 TEAM_ID = "P7WLRKTBY3"
 DEPLOYMENT_TARGET = "17.0"
-MARKETING_VERSION = "1.4"
-BUILD_NUMBER = "5"
+MARKETING_VERSION = "1.5"
+BUILD_NUMBER = "6"
 
 
 def uid(seed: str) -> str:

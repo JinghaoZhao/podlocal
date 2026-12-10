@@ -271,10 +271,7 @@ struct LibraryView: View {
                                     } else {
                                         Button("Import & Analyze") {
                                             Task {
-                                                let detail = await appState.resolveAndSaveURL(url: item.url, title: item.title)
-                                                if SharedConfigStore.shared.isActiveAIReady {
-                                                    await appState.generateAINotesOnDevice(for: detail.episodeID)
-                                                }
+                                                await appState.importAndAutoAnalyzeSharedURL(url: item.url, title: item.title)
                                             }
                                         }
                                         .font(.caption.weight(.semibold))

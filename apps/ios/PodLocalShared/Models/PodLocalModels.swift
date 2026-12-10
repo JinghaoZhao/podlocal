@@ -320,6 +320,8 @@ public struct EpisodeMeta: Codable, Sendable {
     public let coverURL: String?
     public let labels: [String]?
     public let shownotes: String?
+    public let transcriptURL: String?
+    public let transcriptType: String?
 
     enum CodingKeys: String, CodingKey {
         case title
@@ -329,6 +331,8 @@ public struct EpisodeMeta: Codable, Sendable {
         case coverURL = "cover_url"
         case labels
         case shownotes
+        case transcriptURL = "transcript_url"
+        case transcriptType = "transcript_type"
     }
 
     public init(
@@ -338,7 +342,9 @@ public struct EpisodeMeta: Codable, Sendable {
         durationFormatted: String? = nil,
         coverURL: String? = nil,
         labels: [String]? = nil,
-        shownotes: String? = nil
+        shownotes: String? = nil,
+        transcriptURL: String? = nil,
+        transcriptType: String? = nil
     ) {
         self.title = title
         self.pubDateUTC = pubDateUTC
@@ -347,6 +353,8 @@ public struct EpisodeMeta: Codable, Sendable {
         self.coverURL = coverURL
         self.labels = labels
         self.shownotes = shownotes
+        self.transcriptURL = transcriptURL
+        self.transcriptType = transcriptType
     }
 }
 
@@ -848,6 +856,8 @@ public struct RSSEpisode: Identifiable, Hashable, Sendable {
     public let durationFormatted: String?
     public let durationSeconds: Double
     public let artworkURL: String?
+    public let transcriptURL: String?
+    public let transcriptType: String?
 
     public init(
         id: String,
@@ -860,7 +870,9 @@ public struct RSSEpisode: Identifiable, Hashable, Sendable {
         published: String? = nil,
         durationFormatted: String? = nil,
         durationSeconds: Double = 0,
-        artworkURL: String? = nil
+        artworkURL: String? = nil,
+        transcriptURL: String? = nil,
+        transcriptType: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -874,6 +886,8 @@ public struct RSSEpisode: Identifiable, Hashable, Sendable {
         self.durationFormatted = durationFormatted
         self.durationSeconds = durationSeconds
         self.artworkURL = artworkURL
+        self.transcriptURL = transcriptURL
+        self.transcriptType = transcriptType
     }
 }
 
@@ -1031,6 +1045,14 @@ public struct AIProviderPreset: Identifiable, Hashable, Sendable {
     public let supportsWhisper: Bool
     public let whisperModel: String?
 
+    public var supportsNativeAudio: Bool {
+        id == "gemini"
+    }
+
+    public var supportsAnyCloudAudio: Bool {
+        supportsWhisper || supportsNativeAudio
+    }
+
     public var suggestedModels: [String] {
         models.map(\.id)
     }
@@ -1043,9 +1065,9 @@ public struct AIProviderPreset: Identifiable, Hashable, Sendable {
         .init(
             id: "gemini",
             name: "Google Gemini",
-            badge: "Free Tier",
+            badge: "Free + Audio",
             category: .freeTier,
-            tagline: "Best free all-rounder — huge context window for full podcasts",
+            tagline: "Best free all-rounder — native audio transcription + 1M context",
             iconName: "sparkles",
             apiStyle: .openAICompatible,
             defaultBaseURL: "https://generativelanguage.googleapis.com/v1beta/openai",

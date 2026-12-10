@@ -892,7 +892,9 @@ final class AppState {
                     durationSeconds: ep.durationSeconds > 0 ? ep.durationSeconds : nil,
                     durationFormatted: ep.durationFormatted,
                     coverURL: ep.artworkURL,
-                    shownotes: richNotes.isEmpty ? nil : richNotes
+                    shownotes: richNotes.isEmpty ? nil : richNotes,
+                    transcriptURL: ep.transcriptURL,
+                    transcriptType: ep.transcriptType
                 ),
                 audio: AudioMeta(
                     url: ep.audioURL,
@@ -959,7 +961,11 @@ final class AppState {
         return sanitized
     }
 
-    /// Smart URL resolver for Add Podcast: cleans pasted share text, resolves Apple Podcasts / RSS / OpenGraph episode pages!
+    /// Smart universal URL resolver for Share Sheet & Add Podcast:
+    /// 1. Apple Podcasts show OR exact episode (`?i=<trackId>`) -> iTunes Lookup + RSS cross-match
+    /// 2. Direct RSS / Atom feed -> import latest episode + subscribe
+    /// 3. Podcast episode pages (Xiaoyuzhou `__NEXT_DATA__`, Pocket Casts/Substack JSON-LD, Overcast `<audio>` & RSS autodiscovery)
+    /// 4. Spotify & audio-less pages -> automatic cross-platform public RSS match via iTunes Search
     func resolveAndSaveURL(url rawURL: String, title: String? = nil, shownotes: String? = nil) async -> EpisodeDetail {
         let extracted = Self.extractFirstHTTPURL(from: rawURL)
         let cleaned = Self.stripAndStoreEmbeddedFeedAuth(from: extracted.url)
@@ -968,21 +974,17 @@ final class AppState {
         consumeMatchingPendingSharedItem(url: rawURL.trimmingCharacters(in: .whitespacesAndNewlines))
         consumeMatchingPendingSharedItem(url: cleaned)
 
-        // 1. Apple Podcasts show link -> iTunes Lookup -> latest RSS episode + subscribe
-        if cleaned.lowercased().contains("podcasts.apple.com"),
-           let show = try? await PodcastDiscoveryService.lookupApplePodcast(fromURL: cleaned),
-           let feedURL = show.feedUrl,
-           let preview = try? await PodcastDiscoveryService.fetchFeedEpisodes(
-               feedURL: feedURL,
-               fallbackShowTitle: show.collectionName,
-               fallbackArtwork: show.bestArtworkURL,
-               limit: 1
-           ),
-           let latest = preview.episodes.first {
-            if !isSubscribed(feedURL: feedURL) {
+        let lowerURL = cleaned.lowercased()
+
+        // 1. Apple Podcasts show OR exact episode link (`?i=<trackId>`)
+        if lowerURL.contains("podcasts.apple.com"),
+           let appleResult = try? await PodcastDiscoveryService.lookupApplePodcastOrEpisode(fromURL: cleaned) {
+            if let show = appleResult.show, let feedURL = show.feedUrl, !isSubscribed(feedURL: feedURL) {
                 toggleSubscription(for: show)
             }
-            return saveRSSEpisodeToLibrary(latest)
+            if let matched = appleResult.matchedEpisode {
+                return saveRSSEpisodeToLibrary(matched)
+            }
         }
 
         // 2. Direct RSS / XML feed URL -> import latest episode + subscribe
@@ -1002,22 +1004,73 @@ final class AppState {
             return saveRSSEpisodeToLibrary(latest)
         }
 
-        // 3. Direct webpage (e.g. Xiaoyuzhou, web players) -> extract OpenGraph title/audio/image/description
-        let lowerURL = cleaned.lowercased()
+        // 3. Direct webpage (Xiaoyuzhou, Spotify, Overcast, Pocket Casts, Substack, Castro, Snipd, web players)
         let looksLikeDirectAudio = lowerURL.hasSuffix(".mp3") || lowerURL.hasSuffix(".m4a") || lowerURL.hasSuffix(".wav")
         if !looksLikeDirectAudio, let og = await PodcastDiscoveryService.fetchWebpageMetadata(urlString: cleaned) {
+            let resolvedTitle = og.title ?? effectiveTitle
+            let resolvedNotes = [shownotes, og.shownotes, og.description]
+                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .first(where: { !$0.isEmpty })
+
+            // If page lacks direct MP3 (e.g. Spotify) OR advertises an RSS feed, try cross-matching public RSS for direct MP3 + <podcast:transcript>!
+            if og.audioURL == nil || og.rssFeedURL != nil,
+               let lookupTitle = resolvedTitle, !lookupTitle.isEmpty,
+               let rssMatch = await PodcastDiscoveryService.resolvePublicRSSMatch(
+                   episodeTitle: lookupTitle,
+                   podcastTitle: og.siteName,
+                   discoveredRSSURL: og.rssFeedURL
+               ) {
+                if let show = rssMatch.show, let feedURL = show.feedUrl, !isSubscribed(feedURL: feedURL) {
+                    toggleSubscription(for: show)
+                }
+                return saveRSSEpisodeToLibrary(rssMatch.episode)
+            }
+
             return saveURLEpisodeToLibrary(
                 url: cleaned,
-                title: effectiveTitle ?? og.title,
-                shownotes: (shownotes?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false) ? shownotes : og.description,
+                title: resolvedTitle,
+                shownotes: resolvedNotes,
                 overrideAudioURL: og.audioURL,
                 overrideCoverURL: og.imageURL,
-                overridePodcastTitle: og.siteName
+                overridePodcastTitle: og.siteName,
+                overrideDurationSeconds: og.durationSeconds,
+                overrideTranscriptURL: og.transcriptURL,
+                overrideTranscriptType: og.transcriptType
             )
         }
 
-        // 4. Fallback: direct episode URL or MP3 link
+        // 4. Fallback: try cross-platform RSS lookup if we at least have a shared title (e.g. Spotify share text without OG fetch)
+        if !looksLikeDirectAudio,
+           let effectiveTitle, effectiveTitle.count >= 4,
+           let rssMatch = await PodcastDiscoveryService.resolvePublicRSSMatch(
+               episodeTitle: effectiveTitle,
+               podcastTitle: nil
+           ) {
+            if let show = rssMatch.show, let feedURL = show.feedUrl, !isSubscribed(feedURL: feedURL) {
+                toggleSubscription(for: show)
+            }
+            return saveRSSEpisodeToLibrary(rssMatch.episode)
+        }
+
+        // 5. Direct episode URL or MP3 link
         return saveURLEpisodeToLibrary(url: cleaned, title: effectiveTitle, shownotes: shownotes)
+    }
+
+    /// Seamless 1-step handler for links shared from Apple Podcasts, Xiaoyuzhou, Spotify, Overcast, Pocket Casts, etc.:
+    /// resolves the episode, routes straight into the reader, and kicks off AI Notes (or free on-device transcription when 0 API keys).
+    func importAndAutoAnalyzeSharedURL(url rawURL: String, title: String? = nil) async {
+        selectedTab = 0
+        showBanner("Importing shared podcast episode…")
+        let detail = await resolveAndSaveURL(url: rawURL, title: title)
+        navigateToEpisodeID = detail.episodeID
+
+        if SharedConfigStore.shared.isActiveAIReady {
+            await generateAINotesOnDevice(for: detail.episodeID)
+        } else if detail.allTurns.isEmpty && (detail.audioURL != nil || detail.metadata.episode?.transcriptURL != nil) {
+            await transcribeOnlyOnDevice(for: detail.episodeID)
+        } else if detail.audioURL == nil && detail.metadata.episode?.transcriptURL == nil {
+            showBanner("Imported \"\(detail.displayTitle)\" (no public audio stream found — shownotes saved)")
+        }
     }
 
     @discardableResult
@@ -1027,7 +1080,10 @@ final class AppState {
         shownotes: String? = nil,
         overrideAudioURL: String? = nil,
         overrideCoverURL: String? = nil,
-        overridePodcastTitle: String? = nil
+        overridePodcastTitle: String? = nil,
+        overrideDurationSeconds: Double? = nil,
+        overrideTranscriptURL: String? = nil,
+        overrideTranscriptType: String? = nil
     ) -> EpisodeDetail {
         let cleanedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
         consumeMatchingPendingSharedItem(url: cleanedURL)
@@ -1047,6 +1103,8 @@ final class AppState {
             || cleanedURL.lowercased().hasSuffix(".m4a")
             || cleanedURL.lowercased().hasSuffix(".wav")
         let resolvedAudio = overrideAudioURL ?? (isDirectAudio ? cleanedURL : nil)
+        let durSec = (overrideDurationSeconds ?? 0) > 0 ? overrideDurationSeconds : nil
+        let durFmt = durSec.map { TimeFormatting.formatSeconds($0) }
 
         let detail = EpisodeDetail(
             episodeID: epID,
@@ -1059,11 +1117,20 @@ final class AppState {
                 episodeID: epID,
                 canonicalURL: cleanedURL,
                 podcast: PodcastMeta(title: hostName, description: cleanNotes.isEmpty ? nil : cleanNotes, coverURL: overrideCoverURL),
-                episode: EpisodeMeta(title: fallbackTitle, coverURL: overrideCoverURL, shownotes: cleanNotes.isEmpty ? nil : cleanNotes)
+                episode: EpisodeMeta(
+                    title: fallbackTitle,
+                    durationSeconds: durSec,
+                    durationFormatted: durFmt,
+                    coverURL: overrideCoverURL,
+                    shownotes: cleanNotes.isEmpty ? nil : cleanNotes,
+                    transcriptURL: overrideTranscriptURL,
+                    transcriptType: overrideTranscriptType
+                ),
+                audio: resolvedAudio != nil ? AudioMeta(url: resolvedAudio, measuredDurationSeconds: durSec) : nil
             ),
             notes: EpisodeNotes(
                 targetLanguage: SharedConfigStore.shared.targetLanguage,
-                summary: cleanNotes.isEmpty ? nil : BilingualText(text: cleanNotes)
+                summary: cleanNotes.isEmpty ? nil : BilingualText(text: String(cleanNotes.prefix(360)))
             ),
             availableExports: ["obsidian", "notion", "readwise", "anki", "srt"]
         )
@@ -1151,10 +1218,129 @@ final class AppState {
                 activeEpisodeDetail = merged
             }
             rebuildEpisodeList()
-            showBanner("AI notes ready for \"\(merged.displayTitle)\"")
+            let autoSynced = await ExportIntegrationsService.autoExportIfEnabled(merged)
+            if autoSynced.isEmpty {
+                showBanner("AI notes ready for \"\(merged.displayTitle)\"")
+            } else {
+                showBanner("AI notes ready · Synced to \(autoSynced.joined(separator: " & "))")
+            }
         } catch {
             showBanner(error.localizedDescription)
         }
+    }
+
+    /// Standalone zero-API-key audio transcription (RSS transcript → On-device Apple Speech iOS 26+ → single-key cloud fallback).
+    func transcribeOnlyOnDevice(for episodeID: String) async {
+        guard !generatingEpisodeIDs.contains(episodeID) else { return }
+        if episodeDetails[episodeID] == nil, activeEpisodeDetail?.episodeID == episodeID {
+            _ = persistActiveStreamingEpisodeIfNeeded()
+        }
+        guard let current = await loadDetail(for: episodeID) else {
+            showBanner("Episode not found.")
+            return
+        }
+
+        generatingEpisodeIDs.insert(episodeID)
+        generationStatusByEpisode[episodeID] = "Preparing transcription…"
+        defer {
+            generatingEpisodeIDs.remove(episodeID)
+            generationStatusByEpisode.removeValue(forKey: episodeID)
+        }
+
+        let localAudio = downloads.localFileURL(for: episodeID)
+        guard let result = await AudioTranscriptionService.transcribe(
+            episode: current,
+            localAudioFileURL: localAudio,
+            progressHandler: { [weak self] step in
+                Task { @MainActor [weak self] in
+                    self?.generationStatusByEpisode[episodeID] = step
+                }
+            }
+        ), !result.turns.isEmpty else {
+            if AudioTranscriptionService.isOnDeviceSpeechSupported {
+                showBanner("Could not transcribe this audio. Try downloading the episode first or check your connection.")
+            } else {
+                showBanner("On-device transcription requires iOS 26+, or add a Gemini / Groq / OpenAI key in Settings.")
+            }
+            return
+        }
+
+        let uniqueSpeakers = Array(Set(result.turns.map(\.speaker))).sorted()
+        let chapters: [EpisodeChapter]
+        if current.notes.chapters.isEmpty {
+            chapters = [
+                EpisodeChapter(
+                    title: "Full Transcript",
+                    time: "00:00",
+                    start: 0,
+                    turns: result.turns
+                )
+            ]
+        } else {
+            let sortedChapters = current.notes.chapters.sorted { ($0.start ?? 0) < ($1.start ?? 0) }
+            var buckets: [[TranscriptTurn]] = Array(repeating: [], count: sortedChapters.count)
+            for turn in result.turns {
+                var targetIdx = 0
+                for (i, ch) in sortedChapters.enumerated() {
+                    if (ch.start ?? 0) <= turn.start + 1 {
+                        targetIdx = i
+                    }
+                }
+                buckets[targetIdx].append(turn)
+            }
+            chapters = sortedChapters.enumerated().map { idx, ch in
+                EpisodeChapter(
+                    title: ch.title,
+                    titleZh: ch.titleZh,
+                    time: ch.time ?? TimeFormatting.formatSeconds(ch.start ?? 0),
+                    start: ch.start ?? 0,
+                    summary: ch.summary,
+                    summaryZh: ch.summaryZh,
+                    turns: buckets[idx]
+                )
+            }
+        }
+
+        let updatedNotes = EpisodeNotes(
+            isBilingual: current.notes.isBilingual,
+            targetLanguage: current.notes.targetLanguage ?? SharedConfigStore.shared.targetLanguage,
+            speakers: current.notes.speakers.isEmpty ? (uniqueSpeakers.isEmpty ? ["Speaker"] : uniqueSpeakers) : current.notes.speakers,
+            summary: current.notes.summary,
+            takeaways: current.notes.takeaways,
+            qas: current.notes.qas,
+            keywords: current.notes.keywords,
+            highlights: current.notes.highlights,
+            mindmap: current.notes.mindmap,
+            chapters: chapters,
+            sponsorSegments: current.notes.sponsorSegments,
+            resources: current.notes.resources,
+            synthesisSource: result.source
+        )
+
+        let updated = current.withUpdatedNotes(updatedNotes, status: current.status == "saved" ? "transcribed" : current.status)
+        let merged = mergeUserClips(into: updated)
+
+        if !merged.isDemo {
+            LocalLibraryStore.shared.saveEpisode(updated)
+            if !localSavedEpisodeIDs.contains(episodeID) {
+                savedEpisodeOrder.insert(episodeID, at: 0)
+            }
+            localSavedEpisodeIDs.insert(episodeID)
+        }
+        episodeDetails[episodeID] = merged
+        if player.currentTrack?.id == episodeID {
+            activeEpisodeDetail = merged
+        }
+        rebuildEpisodeList()
+
+        let sourceLabel: String
+        switch result.source {
+        case "rss_transcript": sourceLabel = "Official RSS transcript loaded"
+        case "on_device_speech": sourceLabel = "On-device transcript ready (\(result.turns.count) lines)"
+        case "gemini_audio": sourceLabel = "Gemini audio transcript ready (\(result.turns.count) lines)"
+        default: sourceLabel = "Transcript ready (\(result.turns.count) lines)"
+        }
+        showBanner(sourceLabel)
     }
 
     func deleteLocalEpisode(id: String) {
@@ -1620,7 +1806,9 @@ final class AppState {
                     durationSeconds: ep.durationSeconds,
                     durationFormatted: ep.durationFormatted,
                     coverURL: ep.artworkURL,
-                    shownotes: richNotes.isEmpty ? nil : richNotes
+                    shownotes: richNotes.isEmpty ? nil : richNotes,
+                    transcriptURL: ep.transcriptURL,
+                    transcriptType: ep.transcriptType
                 )
             ),
             notes: EpisodeNotes(summary: ep.summary.isEmpty ? nil : BilingualText(text: ep.summary))
@@ -1732,9 +1920,11 @@ final class AppState {
         switch host {
         case "add":
             if let target = queryItems.first(where: { $0.name == "url" })?.value, !target.isEmpty {
-                selectedTab = 0
-                incomingAddURL = target
+                let sharedTitle = queryItems.first(where: { $0.name == "title" })?.value
                 reloadPendingSharedItems()
+                Task { [weak self] in
+                    await self?.importAndAutoAnalyzeSharedURL(url: target, title: sharedTitle)
+                }
             }
         case "connect":
             if let serverURL = queryItems.first(where: { $0.name == "url" })?.value, !serverURL.isEmpty {

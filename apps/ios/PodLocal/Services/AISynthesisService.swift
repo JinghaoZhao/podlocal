@@ -1,7 +1,7 @@
 import Foundation
 
 /// Live AI connection tester + standalone on-iPhone Podwise 7-section note synthesis
-/// (plus optional Groq Free / OpenAI Whisper audio transcription).
+/// (backed by `AudioTranscriptionService`: RSS transcripts → On-device Apple Speech → single-key Gemini/Groq/OpenAI audio).
 enum AISynthesisService {
     struct ConnectionTestResult: Sendable {
         let ok: Bool
@@ -200,23 +200,19 @@ enum AISynthesisService {
             throw SynthesisError.missingConfiguration("Add a free Gemini or Groq API key in Settings → AI Providers to generate notes on iPhone.")
         }
 
-        // Gather existing transcript OR optionally transcribe via Groq/OpenAI ASR if audio <= 24 MB
+        // Gather existing transcript OR run multi-layer transcription waterfall:
+        // 1) RSS <podcast:transcript> → 2) On-device Apple Speech (iOS 26+, 0 keys) → 3) User's single audio-capable key (Gemini/Groq/OpenAI)
         var transcriptSegments: [TranscriptTurn] = episode.allTurns
-        var synthesisSource: String = transcriptSegments.isEmpty ? "shownotes_only" : "existing_transcript"
+        var synthesisSource: String = transcriptSegments.isEmpty ? "shownotes_only" : (episode.notes.synthesisSource ?? "existing_transcript")
 
-        if transcriptSegments.isEmpty,
-           let whisperCreds = resolveWhisperCredentials(cfg: cfg) {
-            let audioSourceURL: URL? = localAudioFileURL ?? episode.audioURL.flatMap { URL(string: $0) }
-            if let audioURL = audioSourceURL {
-                progressHandler("Transcribing audio via \(whisperCreds.preset.name)…")
-                if let transcribed = try? await transcribeViaWhisper(
-                    audioURL: audioURL,
-                    preset: whisperCreds.preset,
-                    apiKey: whisperCreds.apiKey
-                ), !transcribed.isEmpty {
-                    transcriptSegments = transcribed
-                    synthesisSource = "whisper_transcript"
-                }
+        if transcriptSegments.isEmpty {
+            if let result = await AudioTranscriptionService.transcribe(
+                episode: episode,
+                localAudioFileURL: localAudioFileURL,
+                progressHandler: progressHandler
+            ), !result.turns.isEmpty {
+                transcriptSegments = result.turns
+                synthesisSource = result.source
             }
         }
 
@@ -228,9 +224,10 @@ enum AISynthesisService {
 
         let sourceMaterial: String
         if !transcriptSegments.isEmpty {
-            sourceMaterial = transcriptSegments.prefix(120).map { t in
+            let formattedTurns = transcriptSegments.map { t in
                 "[\(t.time)] \(t.speaker): \(t.text)"
             }.joined(separator: "\n")
+            sourceMaterial = String(formattedTurns.prefix(48_000))
         } else {
             let fallbackNotes = [
                 shownotesText,
@@ -476,125 +473,6 @@ enum AISynthesisService {
             crossShowThemes: themes,
             skipOrSkim: Array(skimPicks)
         )
-    }
-
-    // MARK: - 3. Optional Whisper Transcription via Groq Free / OpenAI
-
-    private static func resolveWhisperCredentials(cfg: SharedConfigStore) -> (preset: AIProviderPreset, apiKey: String)? {
-        // Prefer active provider if it supports Whisper; otherwise check Groq (free!) then OpenAI
-        let orderedIDs = [cfg.aiProviderID, "groq", "openai"]
-        for id in orderedIDs {
-            let preset = AIProviderPreset.preset(for: id)
-            if preset.supportsWhisper {
-                let key = cfg.aiAPIKey(for: id)
-                if !key.isEmpty {
-                    return (preset, key)
-                }
-            }
-        }
-        return nil
-    }
-
-    private static func transcribeViaWhisper(
-        audioURL: URL,
-        preset: AIProviderPreset,
-        apiKey: String
-    ) async throws -> [TranscriptTurn] {
-        let maxBytes = 24 * 1024 * 1024
-        let audioData: Data
-
-        if audioURL.isFileURL {
-            guard let attrs = try? FileManager.default.attributesOfItem(atPath: audioURL.path),
-                  let fileSize = attrs[.size] as? Int,
-                  fileSize <= maxBytes,
-                  let localData = try? Data(contentsOf: audioURL) else {
-                return []
-            }
-            audioData = localData
-        } else {
-            // Check Content-Length first when available
-            var headReq = URLRequest(url: audioURL, timeoutInterval: 10)
-            headReq.httpMethod = "HEAD"
-            if let (_, headResp) = try? await URLSession.shared.data(for: headReq),
-               let http = headResp as? HTTPURLResponse,
-               let lenStr = http.value(forHTTPHeaderField: "Content-Length"),
-               let bytes = Int64(lenStr),
-               bytes > Int64(maxBytes) {
-                return []
-            }
-
-            // Stream with strict 24 MB hard cap so huge MP3s without Content-Length never blow RAM
-            var getReq = URLRequest(url: audioURL, timeoutInterval: 45)
-            getReq.setValue("PodLocal-iOS/1.2", forHTTPHeaderField: "User-Agent")
-            let (asyncBytes, audioResp) = try await URLSession.shared.bytes(for: getReq)
-            guard let httpAudio = audioResp as? HTTPURLResponse,
-                  (200..<300).contains(httpAudio.statusCode) else {
-                return []
-            }
-            if audioResp.expectedContentLength > Int64(maxBytes) {
-                return []
-            }
-            var collected = Data()
-            collected.reserveCapacity(min(Int(max(audioResp.expectedContentLength, 0)), 4 * 1024 * 1024))
-            for try await byte in asyncBytes {
-                collected.append(byte)
-                if collected.count > maxBytes {
-                    return []
-                }
-            }
-            audioData = collected
-        }
-
-        let cleanBase = preset.defaultBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard let url = URL(string: "\(cleanBase)/audio/transcriptions") else { return [] }
-
-        let boundary = "PodLocalBoundary-\(UUID().uuidString)"
-        var body = Data()
-        func appendField(_ name: String, _ value: String) {
-            body.append(Data("--\(boundary)\r\n".utf8))
-            body.append(Data("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".utf8))
-            body.append(Data("\(value)\r\n".utf8))
-        }
-
-        appendField("model", preset.whisperModel ?? "whisper-large-v3-turbo")
-        appendField("response_format", "verbose_json")
-        body.append(Data("--\(boundary)\r\n".utf8))
-        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"episode.mp3\"\r\n".utf8))
-        body.append(Data("Content-Type: audio/mpeg\r\n\r\n".utf8))
-        body.append(audioData)
-        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
-
-        var req = URLRequest(url: url, timeoutInterval: 90)
-        req.httpMethod = "POST"
-        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        req.httpBody = body
-
-        let (respData, resp) = try await URLSession.shared.data(for: req)
-        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-              let obj = try? JSONSerialization.jsonObject(with: respData) as? [String: Any],
-              let segments = obj["segments"] as? [[String: Any]] else {
-            return []
-        }
-
-        var turns: [TranscriptTurn] = []
-        for (idx, seg) in segments.enumerated() {
-            let start = (seg["start"] as? Double) ?? 0
-            let end = (seg["end"] as? Double) ?? start
-            let text = ((seg["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { continue }
-            turns.append(
-                TranscriptTurn(
-                    index: idx,
-                    speaker: "Speaker",
-                    time: TimeFormatting.formatSeconds(start),
-                    start: start,
-                    end: end,
-                    text: text
-                )
-            )
-        }
-        return turns
     }
 
     // MARK: - Low-Level Provider Client

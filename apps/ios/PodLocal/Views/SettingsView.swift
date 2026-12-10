@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var editingPreset: AIProviderPreset?
 
     @State private var targetLanguage: String = SharedConfigStore.shared.targetLanguage
+    @State private var transcriptionMode: String = SharedConfigStore.shared.transcriptionMode
     @State private var defaultSpeed: Float = SharedConfigStore.shared.defaultPlaybackRate
     @State private var skipBackSec: Double = SharedConfigStore.shared.skipBackwardSeconds
     @State private var skipForwardSec: Double = SharedConfigStore.shared.skipForwardSeconds
@@ -118,7 +119,7 @@ struct SettingsView: View {
                     }
                 }
 
-                // 4. Reading & Bilingual Translation
+                // 4. Reading, Transcription & Bilingual Translation
                 Section {
                     Picker("Target Translation Language", selection: $targetLanguage) {
                         ForEach(TargetLanguageOption.all) { opt in
@@ -129,10 +130,20 @@ struct SettingsView: View {
                         SharedConfigStore.shared.targetLanguage = val
                         appState.notifySettingsChanged()
                     }
+
+                    Picker("Audio Transcription", selection: $transcriptionMode) {
+                        Text("Auto (On-Device First)").tag("auto")
+                        Text("Cloud API Key First").tag("cloud_key")
+                        Text("On-Device Only (Offline)").tag("on_device")
+                    }
+                    .onChange(of: transcriptionMode) { _, val in
+                        SharedConfigStore.shared.transcriptionMode = val
+                        appState.notifySettingsChanged()
+                    }
                 } header: {
-                    Text("Reading & Bilingual Notes")
+                    Text("Transcription & Bilingual Notes")
                 } footer: {
-                    Text("Used when generating AI podcast notes on iPhone. Choose \"Original Only\" to skip bilingual translation.")
+                    Text("Official RSS transcripts are always used first when available. On iOS 26+, Apple Speech transcribes audio locally for free (no extra API key needed); Gemini, Groq, and OpenAI keys also support full long-audio transcription.")
                 }
 
                 // 5. Downloads, Storage & OPML Import
@@ -178,8 +189,37 @@ struct SettingsView: View {
                     }
                 }
 
-                // 6. Optional Integrations (Companion Server + Audiobookshelf)
+                // 6. Export & External Integrations (Obsidian, Notion, Readwise, Companion Server, Audiobookshelf)
                 Section {
+                    NavigationLink {
+                        ExportIntegrationsSettingsView()
+                    } label: {
+                        let _ = appState.settingsVersion
+                        let connectedCount = SharedConfigStore.shared.connectedIntegrationsCount
+                        HStack(spacing: 10) {
+                            Image(systemName: "arrow.up.forward.app.fill")
+                                .foregroundStyle(PodLocalTheme.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Export & App Integrations")
+                                    .font(.subheadline.weight(.medium))
+                                Text("Obsidian Vault, Notion API, Readwise & Auto-Sync")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(connectedCount > 0 ? "\(connectedCount) Ready" : "Setup")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    (connectedCount > 0 ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary).opacity(0.14),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(connectedCount > 0 ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+
                     NavigationLink {
                         CompanionServerView()
                     } label: {
@@ -1160,8 +1200,12 @@ private struct ProviderSetupSheet: View {
                     } header: {
                         Text("API Key")
                     } footer: {
-                        if preset.supportsWhisper {
-                            Text("Bonus: \(preset.name) also supports automatic audio transcription when generating AI notes on iPhone.")
+                        if preset.supportsNativeAudio {
+                            Text("All-in-one: \(preset.name) supports both full audio transcription and structured AI notes with this single key.")
+                        } else if preset.supportsWhisper {
+                            Text("All-in-one: \(preset.name) supports both long-audio Whisper transcription and AI notes with this single key.")
+                        } else {
+                            Text("No second API key needed: on iOS 26+, PodLocal automatically transcribes podcast audio on-device for free before sending text to \(preset.name).")
                         }
                     }
                 } else {
@@ -1506,6 +1550,388 @@ private struct ProviderSetupSheet: View {
                 errorShakeTrigger += 1
                 PodLocalHaptics.warning()
             }
+        }
+    }
+}
+
+// MARK: - Direct Export & App Integrations Settings (Obsidian Vault, Notion API, Readwise API)
+
+struct ExportIntegrationsSettingsView: View {
+    @Environment(AppState.self) private var appState
+
+    // Auto-export & content options
+    @State private var autoExport: Bool = SharedConfigStore.shared.autoExportAfterSynthesis
+    @State private var includeBilingual: Bool = SharedConfigStore.shared.exportIncludeBilingual
+    @State private var includeTranscript: Bool = SharedConfigStore.shared.exportIncludeTranscript
+
+    // Obsidian
+    @State private var obsidianVaultName: String = SharedConfigStore.shared.obsidianVaultName
+    @State private var obsidianSubfolder: String = SharedConfigStore.shared.obsidianSubfolder
+    @State private var hasObsidianFolder: Bool = SharedConfigStore.shared.hasObsidianVaultFolder
+    @State private var showVaultFolderPicker = false
+    @State private var obsidianStatus: String?
+
+    // Notion
+    @State private var notionTokenInput: String = ""
+    @State private var hasSavedNotionToken: Bool = !SharedConfigStore.shared.notionToken.isEmpty
+    @State private var notionParentID: String = SharedConfigStore.shared.notionParentID
+    @State private var notionParentTitle: String = SharedConfigStore.shared.notionParentTitle
+    @State private var notionParentType: String = SharedConfigStore.shared.notionParentType
+    @State private var notionTargets: [ExportIntegrationsService.NotionTarget] = []
+    @State private var isLoadingNotion = false
+    @State private var notionStatus: (ok: Bool, text: String)?
+
+    // Readwise
+    @State private var readwiseTokenInput: String = ""
+    @State private var hasSavedReadwiseToken: Bool = SharedConfigStore.shared.hasReadwiseConfigured
+    @State private var isTestingReadwise = false
+    @State private var readwiseStatus: (ok: Bool, text: String)?
+
+    var body: some View {
+        Form {
+            // 1. Auto-Sync & Export Content Preferences
+            Section {
+                Toggle(isOn: $autoExport) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Auto-Sync After AI Notes")
+                        Text("Automatically push to connected Obsidian Vault, Notion & Readwise")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .tint(PodLocalTheme.primary)
+                .onChange(of: autoExport) { _, val in
+                    SharedConfigStore.shared.autoExportAfterSynthesis = val
+                    appState.notifySettingsChanged()
+                }
+
+                Toggle("Include Bilingual Translations", isOn: $includeBilingual)
+                    .tint(PodLocalTheme.primary)
+                    .onChange(of: includeBilingual) { _, val in
+                        SharedConfigStore.shared.exportIncludeBilingual = val
+                        appState.notifySettingsChanged()
+                    }
+
+                Toggle("Include Full Transcript", isOn: $includeTranscript)
+                    .tint(PodLocalTheme.primary)
+                    .onChange(of: includeTranscript) { _, val in
+                        SharedConfigStore.shared.exportIncludeTranscript = val
+                        appState.notifySettingsChanged()
+                    }
+            } header: {
+                Text("Sync Behavior & Template")
+            } footer: {
+                Text("Zero copy/paste: once connected below, you can push notes in 1 tap or let PodLocal sync automatically after generating notes.")
+            }
+
+            // 2. Obsidian Direct Vault Sync
+            Section {
+                HStack {
+                    Label("Obsidian Vault Folder", systemImage: "folder.badge.gearshape")
+                        .foregroundStyle(PodLocalTheme.primary)
+                    Spacer()
+                    Text(hasObsidianFolder ? (obsidianVaultName.isEmpty ? "Connected" : obsidianVaultName) : "Not Selected")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(hasObsidianFolder ? PodLocalTheme.adaptiveSuccess : .secondary)
+                }
+
+                Button {
+                    showVaultFolderPicker = true
+                } label: {
+                    Label(hasObsidianFolder ? "Change Obsidian Vault Folder" : "Select Obsidian Vault Folder (iCloud / Local)", systemImage: "folder.badge.plus")
+                        .foregroundStyle(PodLocalTheme.primary)
+                }
+
+                HStack {
+                    Text("Subfolder")
+                    Spacer()
+                    TextField("Podcasts", text: $obsidianSubfolder)
+                        .multilineTextAlignment(.trailing)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .onChange(of: obsidianSubfolder) { _, val in
+                            SharedConfigStore.shared.obsidianSubfolder = val
+                        }
+                }
+
+                if !hasObsidianFolder {
+                    HStack {
+                        Text("Vault Name (URI fallback)")
+                        Spacer()
+                        TextField("Optional", text: $obsidianVaultName)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .onChange(of: obsidianVaultName) { _, val in
+                                SharedConfigStore.shared.obsidianVaultName = val
+                            }
+                    }
+                } else {
+                    Button("Disconnect Vault Folder", role: .destructive) {
+                        ExportIntegrationsService.clearObsidianVaultFolder()
+                        hasObsidianFolder = false
+                        obsidianStatus = "Disconnected Vault folder (will use obsidian:// URI)."
+                        appState.notifySettingsChanged()
+                    }
+                }
+
+                if let obsidianStatus {
+                    Text(obsidianStatus)
+                        .font(.caption)
+                        .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                }
+            } header: {
+                Text("Obsidian")
+            } footer: {
+                Text("Selecting your iCloud Drive Obsidian Vault lets PodLocal write .md notes silently in the background without switching apps. Without a folder selected, PodLocal uses obsidian://new.")
+            }
+
+            // 3. Notion Direct API Sync
+            Section {
+                if hasSavedNotionToken {
+                    HStack {
+                        Label("Integration Secret saved in Keychain", systemImage: "lock.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                        Spacer()
+                        Button("Remove", role: .destructive) {
+                            SharedConfigStore.shared.notionToken = ""
+                            SharedConfigStore.shared.notionParentID = ""
+                            SharedConfigStore.shared.notionParentTitle = ""
+                            hasSavedNotionToken = false
+                            notionParentID = ""
+                            notionParentTitle = ""
+                            notionTargets = []
+                            notionStatus = nil
+                            appState.notifySettingsChanged()
+                        }
+                        .font(.caption)
+                    }
+                }
+
+                SecureField(hasSavedNotionToken ? "Paste new Notion token to replace…" : "ntn_... or secret_...", text: $notionTokenInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                Button {
+                    loadNotionTargets()
+                } label: {
+                    HStack(spacing: 8) {
+                        if isLoadingNotion {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                        }
+                        Text(isLoadingNotion ? "Fetching Notion Databases & Pages…" : "Connect & Load Databases / Pages")
+                    }
+                    .foregroundStyle(PodLocalTheme.primary)
+                }
+                .disabled(isLoadingNotion)
+
+                if !notionParentID.isEmpty {
+                    HStack {
+                        Label("Target \(notionParentType == "database" ? "Database" : "Page")", systemImage: notionParentType == "database" ? "tablecells" : "doc.text")
+                        Spacer()
+                        Text(notionParentTitle.isEmpty ? String(notionParentID.prefix(8)) : notionParentTitle)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                            .lineLimit(1)
+                    }
+                }
+
+                if !notionTargets.isEmpty {
+                    ForEach(notionTargets) { target in
+                        let selected = target.id == notionParentID
+                        Button {
+                            PodLocalHaptics.selection()
+                            notionParentID = target.id
+                            notionParentTitle = target.title
+                            notionParentType = target.type
+                            SharedConfigStore.shared.notionParentID = target.id
+                            SharedConfigStore.shared.notionParentTitle = target.title
+                            SharedConfigStore.shared.notionParentType = target.type
+                            notionStatus = (true, "Selected \(target.type == "database" ? "Database" : "Page"): \(target.title)")
+                            appState.notifySettingsChanged()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(target.icon ?? (target.type == "database" ? "🗂️" : "📄"))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(target.title)
+                                        .font(.subheadline.weight(selected ? .bold : .regular))
+                                        .foregroundStyle(.primary)
+                                    Text(target.type == "database" ? "Database (auto-maps properties)" : "Page (creates sub-page)")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if let notionStatus {
+                    Label(notionStatus.text, systemImage: notionStatus.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(notionStatus.ok ? PodLocalTheme.adaptiveSuccess : .orange)
+                }
+
+                if let url = URL(string: "https://www.notion.so/profile/integrations") {
+                    Link(destination: url) {
+                        Label("Create Free Notion Integration Token →", systemImage: "arrow.up.right.square")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(PodLocalTheme.primary)
+                    }
+                }
+            } header: {
+                Text("Notion (Direct API)")
+            } footer: {
+                Text("In Notion, create an Internal Integration, then open your Podcast Database → ··· → Connections and connect it so it appears in the list above.")
+            }
+
+            // 4. Readwise Direct API Sync
+            Section {
+                if hasSavedReadwiseToken {
+                    HStack {
+                        Label("Readwise Token saved in Keychain", systemImage: "lock.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                        Spacer()
+                        Button("Remove", role: .destructive) {
+                            SharedConfigStore.shared.readwiseToken = ""
+                            hasSavedReadwiseToken = false
+                            readwiseStatus = nil
+                            appState.notifySettingsChanged()
+                        }
+                        .font(.caption)
+                    }
+                }
+
+                SecureField(hasSavedReadwiseToken ? "Paste new Readwise token to replace…" : "Readwise Access Token", text: $readwiseTokenInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                Button {
+                    verifyAndSaveReadwise()
+                } label: {
+                    HStack(spacing: 8) {
+                        if isTestingReadwise {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "checkmark.seal")
+                        }
+                        Text(isTestingReadwise ? "Verifying Readwise Token…" : "Verify & Save Readwise Token")
+                    }
+                    .foregroundStyle(PodLocalTheme.primary)
+                }
+                .disabled(isTestingReadwise)
+
+                if let readwiseStatus {
+                    Label(readwiseStatus.text, systemImage: readwiseStatus.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(readwiseStatus.ok ? PodLocalTheme.adaptiveSuccess : .orange)
+                }
+
+                if let url = URL(string: "https://readwise.io/access_token") {
+                    Link(destination: url) {
+                        Label("Get Your Readwise Access Token →", systemImage: "arrow.up.right.square")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(PodLocalTheme.primary)
+                    }
+                }
+            } header: {
+                Text("Readwise (Direct API)")
+            } footer: {
+                Text("Pushes clipped highlights and takeaways directly to your Readwise library with episode timestamps — and automatically flows to Notion, Obsidian, or Logseq via Readwise.")
+            }
+        }
+        .navigationTitle("Export Integrations")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(
+            isPresented: $showVaultFolderPicker,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let folderURL = urls.first else { return }
+                do {
+                    let name = try ExportIntegrationsService.saveObsidianVaultFolder(url: folderURL)
+                    obsidianVaultName = name
+                    hasObsidianFolder = true
+                    obsidianStatus = "Connected to Vault \"\(name)\"!"
+                    PodLocalHaptics.success()
+                    appState.notifySettingsChanged()
+                } catch {
+                    obsidianStatus = "Could not save folder permission: \(error.localizedDescription)"
+                }
+            case .failure(let err):
+                obsidianStatus = err.localizedDescription
+            }
+        }
+    }
+
+    private func loadNotionTargets() {
+        let candidate = notionTokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokenToUse = candidate.isEmpty ? SharedConfigStore.shared.notionToken : candidate
+        guard !tokenToUse.isEmpty else {
+            notionStatus = (false, "Paste your Notion Integration Token first.")
+            return
+        }
+
+        isLoadingNotion = true
+        notionStatus = nil
+        Task {
+            do {
+                let found = try await ExportIntegrationsService.fetchNotionTargets(token: tokenToUse)
+                SharedConfigStore.shared.notionToken = tokenToUse
+                hasSavedNotionToken = true
+                notionTokenInput = ""
+                notionTargets = found
+                if found.isEmpty {
+                    notionStatus = (false, "Token is valid, but no shared Databases or Pages found. Share a Database with your integration in Notion first.")
+                } else {
+                    notionStatus = (true, "Found \(found.count) destination\(found.count == 1 ? "" : "s"). Tap one below to select.")
+                    if notionParentID.isEmpty, let first = found.first {
+                        notionParentID = first.id
+                        notionParentTitle = first.title
+                        notionParentType = first.type
+                        SharedConfigStore.shared.notionParentID = first.id
+                        SharedConfigStore.shared.notionParentTitle = first.title
+                        SharedConfigStore.shared.notionParentType = first.type
+                    }
+                    PodLocalHaptics.success()
+                }
+                appState.notifySettingsChanged()
+            } catch {
+                notionStatus = (false, error.localizedDescription)
+                PodLocalHaptics.warning()
+            }
+            isLoadingNotion = false
+        }
+    }
+
+    private func verifyAndSaveReadwise() {
+        let candidate = readwiseTokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokenToUse = candidate.isEmpty ? SharedConfigStore.shared.readwiseToken : candidate
+        isTestingReadwise = true
+        readwiseStatus = nil
+        Task {
+            let res = await ExportIntegrationsService.testReadwiseToken(tokenToUse)
+            if res.ok {
+                SharedConfigStore.shared.readwiseToken = tokenToUse
+                hasSavedReadwiseToken = true
+                readwiseTokenInput = ""
+                PodLocalHaptics.success()
+                appState.notifySettingsChanged()
+            } else {
+                PodLocalHaptics.warning()
+            }
+            readwiseStatus = (res.ok, res.message)
+            isTestingReadwise = false
         }
     }
 }

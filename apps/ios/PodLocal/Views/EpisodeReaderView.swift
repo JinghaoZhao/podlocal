@@ -37,7 +37,8 @@ struct EpisodeReaderView: View {
     @State private var expandedMindmapPartIDs: Set<String> = []
     @State private var initializedMindmap = false
 
-    // Multi-format export sheet + Permanent Archive sheet
+    // Multi-format export hub + preview sheet + Permanent Archive sheet
+    @State private var showExportHub = false
     @State private var exportSheetPayload: ExportPayload?
     @State private var archiveResult: PermanentArchiveService.ArchiveResult?
 
@@ -216,19 +217,11 @@ struct EpisodeReaderView: View {
                                 Label(played ? "Mark as Unplayed" : "Mark as Played", systemImage: played ? "circle" : "checkmark.circle")
                             }
                         }
-                        Section("Export Episode") {
-                            let readyFormats = EpisodeExporter.Format.allCases.filter { EpisodeExporter.hasContent(for: ep, format: $0) }
-                            ForEach(readyFormats) { format in
-                                Button {
-                                    let content = EpisodeExporter.export(ep, format: format)
-                                    let fileURL = EpisodeExporter.exportToTemporaryFile(ep, format: format)
-                                    exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: true)
-                                } label: {
-                                    Label(format.rawValue, systemImage: format.iconName)
-                                }
-                            }
-                            if !readyFormats.isEmpty {
-                                Divider()
+                        Section("Export & Sync") {
+                            Button {
+                                showExportHub = true
+                            } label: {
+                                Label("Send to Obsidian, Notion, Readwise…", systemImage: "arrow.up.forward.app")
                             }
                             Button {
                                 do {
@@ -260,6 +253,32 @@ struct EpisodeReaderView: View {
         .sheet(isPresented: $showAskSheet) {
             if let ep = currentDetail {
                 AskAIView(fixedEpisode: ep)
+            }
+        }
+        .sheet(isPresented: $showExportHub) {
+            if let ep = currentDetail {
+                EpisodeExportHubSheet(
+                    detail: ep,
+                    onSelectRawFormat: { format in
+                        showExportHub = false
+                        let content = EpisodeExporter.export(ep, format: format)
+                        let fileURL = EpisodeExporter.exportToTemporaryFile(ep, format: format)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: true)
+                        }
+                    },
+                    onSelectArchive: {
+                        showExportHub = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            do {
+                                archiveResult = try appState.buildPermanentArchive(for: ep)
+                            } catch {
+                                appState.showBanner("Archive failed: \(error.localizedDescription)")
+                            }
+                        }
+                    }
+                )
+                .environment(appState)
             }
         }
         .sheet(item: $exportSheetPayload) { payload in
@@ -414,36 +433,16 @@ struct EpisodeReaderView: View {
                     )
                 }
 
-                Menu {
-                    let readyFormats = EpisodeExporter.Format.allCases.filter { EpisodeExporter.hasContent(for: detail, format: $0) }
-                    ForEach(readyFormats) { format in
-                        Button {
-                            let content = EpisodeExporter.export(detail, format: format)
-                            let fileURL = EpisodeExporter.exportToTemporaryFile(detail, format: format)
-                            exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: true)
-                        } label: {
-                            Label(format.rawValue, systemImage: format.iconName)
-                        }
-                    }
-                    if !readyFormats.isEmpty {
-                        Divider()
-                    }
-                    Button {
-                        do {
-                            archiveResult = try appState.buildPermanentArchive(for: detail)
-                        } catch {
-                            appState.showBanner("Archive failed: \(error.localizedDescription)")
-                        }
-                    } label: {
-                        Label("Export Permanent Archive", systemImage: "archivebox")
-                    }
+                Button {
+                    PodLocalHaptics.impact(.light)
+                    showExportHub = true
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.subheadline.weight(.semibold))
                         .frame(width: 36, height: 36)
                 }
                 .buttonStyle(.bordered)
-                .accessibilityLabel("Export Episode Notes")
+                .accessibilityLabel("Export & Sync to Apps")
             }
         }
         .padding(14)
@@ -499,16 +498,32 @@ struct EpisodeReaderView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(PodLocalTheme.primarySolid)
             } else {
-                Button {
-                    appState.selectedTab = 3
-                } label: {
-                    Label("Configure Free Gemini / Groq Key in Settings", systemImage: "key.fill")
-                        .font(.caption.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                VStack(spacing: 8) {
+                    if detail.allTurns.isEmpty && (detail.audioURL != nil || detail.metadata.episode?.transcriptURL != nil) {
+                        Button {
+                            Task {
+                                await appState.transcribeOnlyOnDevice(for: detail.episodeID)
+                            }
+                        } label: {
+                            Label("Transcribe Free (No API Key)", systemImage: "waveform")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(PodLocalTheme.primarySolid)
+                    }
+                    Button {
+                        appState.selectedTab = 3
+                    } label: {
+                        Label("Configure Free AI Key in Settings", systemImage: "key.fill")
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(PodLocalTheme.primary)
                 }
-                .buttonStyle(.bordered)
-                .tint(PodLocalTheme.primary)
             }
         }
         .padding(14)
@@ -543,7 +558,7 @@ struct EpisodeReaderView: View {
             case .resources: return !detail.notes.resources.isEmpty
             case .highlights: return !detail.notes.highlights.isEmpty
             case .mindmap: return !detail.notes.mindmap.isEmpty
-            case .transcript: return !detail.allTurns.isEmpty
+            case .transcript: return !detail.allTurns.isEmpty || detail.audioURL != nil || detail.metadata.episode?.transcriptURL != nil
             }
         }
     }
@@ -706,19 +721,28 @@ struct EpisodeReaderView: View {
         return VStack(alignment: .leading, spacing: 14) {
             // Honest Synthesis Source Disclosure Pill
             if let source = detail.notes.synthesisSource {
-                let isAudio = source == "whisper_transcript" || source == "existing_transcript"
+                let disclosure: (isAudio: Bool, label: String) = {
+                    switch source {
+                    case "rss_transcript":
+                        return (true, "Synthesized from Official RSS Transcript")
+                    case "on_device_speech":
+                        return (true, "Synthesized from On-Device Apple Speech Transcript")
+                    case "gemini_audio":
+                        return (true, "Synthesized from Full Audio (Gemini)")
+                    case "whisper_transcript", "existing_transcript":
+                        return (true, "Synthesized from Full Audio Transcript")
+                    default:
+                        return (false, "Summarized from episode shownotes · Full audio transcription uses iOS 26+ Apple Speech or your Gemini / Groq / OpenAI key")
+                    }
+                }()
                 HStack(spacing: 6) {
-                    Image(systemName: isAudio ? "waveform.circle.fill" : "doc.text.fill")
+                    Image(systemName: disclosure.isAudio ? "waveform.circle.fill" : "doc.text.fill")
                         .font(.caption)
-                    Text(
-                        isAudio
-                            ? "Synthesized from Full Audio Transcript"
-                            : "Summarized from episode shownotes · Add a free Groq key in Settings for full audio transcription"
-                    )
-                    .font(.caption2.weight(.medium))
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text(disclosure.label)
+                        .font(.caption2.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(isAudio ? PodLocalTheme.adaptiveSuccess : .secondary)
+                .foregroundStyle(disclosure.isAudio ? PodLocalTheme.adaptiveSuccess : .secondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1137,8 +1161,39 @@ struct EpisodeReaderView: View {
         let currentActiveID = activeTurnID(in: detail)
 
         return VStack(alignment: .leading, spacing: 14) {
-            if chapters.isEmpty {
-                emptyNotePlaceholder("No transcript chapters available.")
+            if detail.allTurns.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "waveform")
+                        .font(.title2)
+                        .foregroundStyle(PodLocalTheme.primary)
+                    Text(isGenerating ? (appState.generationStatusByEpisode[detail.episodeID] ?? "Transcribing audio…") : "No Synced Transcript Yet")
+                        .font(.subheadline.weight(.bold))
+                    Text("Uses official RSS transcripts or on-device Apple Speech (iOS 26+) for free — no API key required.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    if isGenerating {
+                        ProgressView()
+                            .tint(PodLocalTheme.primary)
+                    } else if detail.audioURL != nil || detail.metadata.episode?.transcriptURL != nil {
+                        Button {
+                            PodLocalHaptics.impact(.medium)
+                            Task {
+                                await appState.transcribeOnlyOnDevice(for: detail.episodeID)
+                            }
+                        } label: {
+                            Label("Transcribe Audio (Free)", systemImage: "waveform")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 9)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(PodLocalTheme.primarySolid)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(20)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else {
                 // Auto-Follow & Opt-In Shadowing Control Bar (Shadowing OFF by default — zero clutter!)
                 HStack(spacing: 8) {
@@ -1471,6 +1526,283 @@ private struct ExportPreviewSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+}
+
+// MARK: - Podwise-Style Direct Export & Sync Hub Sheet
+
+private struct EpisodeExportHubSheet: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    let detail: EpisodeDetail
+    let onSelectRawFormat: (EpisodeExporter.Format) -> Void
+    let onSelectArchive: () -> Void
+
+    @State private var activeTaskID: String?
+    @State private var feedback: (ok: Bool, message: String, openURL: URL?)?
+    @State private var showIntegrationsSetup = false
+
+    var body: some View {
+        let _ = appState.settingsVersion
+        let cfg = SharedConfigStore.shared
+        let readyFormats = EpisodeExporter.Format.allCases.filter { EpisodeExporter.hasContent(for: detail, format: $0) }
+
+        NavigationStack {
+            List {
+                if let feedback {
+                    Section {
+                        HStack(spacing: 10) {
+                            Image(systemName: feedback.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(feedback.ok ? PodLocalTheme.adaptiveSuccess : .orange)
+                            Text(feedback.message)
+                                .font(.footnote.weight(.medium))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            if let url = feedback.openURL {
+                                Button("Open") {
+                                    openURL(url)
+                                }
+                                .font(.caption.weight(.bold))
+                                .buttonStyle(.bordered)
+                                .tint(PodLocalTheme.primary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
+                // Section 1: 1-Tap Direct App Integrations
+                Section {
+                    // Obsidian
+                    directPushRow(
+                        id: "obsidian",
+                        icon: "doc.richtext.fill",
+                        iconColor: PodLocalTheme.primary,
+                        title: "Obsidian",
+                        subtitle: cfg.hasObsidianVaultFolder
+                            ? "Silent write to \(cfg.obsidianVaultName)/\(cfg.obsidianSubfolder)"
+                            : "Open directly via obsidian://new",
+                        badge: cfg.hasObsidianVaultFolder ? "Vault Direct" : "URI"
+                    ) {
+                        await runDirectAction(id: "obsidian") {
+                            try await ExportIntegrationsService.exportToObsidian(detail)
+                        }
+                    }
+
+                    // Notion
+                    directPushRow(
+                        id: "notion",
+                        icon: "square.stack.3d.up.fill",
+                        iconColor: .primary,
+                        title: "Notion",
+                        subtitle: cfg.hasNotionConfigured
+                            ? "Create rich page in \(cfg.notionParentTitle.isEmpty ? "Notion" : cfg.notionParentTitle)"
+                            : "Tap to connect your Notion database (1-time)",
+                        badge: cfg.hasNotionConfigured ? "Connected" : "Setup"
+                    ) {
+                        if cfg.hasNotionConfigured {
+                            await runDirectAction(id: "notion") {
+                                try await ExportIntegrationsService.exportToNotion(detail)
+                            }
+                        } else {
+                            showIntegrationsSetup = true
+                        }
+                    }
+
+                    // Readwise
+                    directPushRow(
+                        id: "readwise",
+                        icon: "highlighter",
+                        iconColor: .orange,
+                        title: "Readwise",
+                        subtitle: cfg.hasReadwiseConfigured
+                            ? "Push highlights & takeaways with timestamps"
+                            : "Tap to paste Readwise Access Token (1-time)",
+                        badge: cfg.hasReadwiseConfigured ? "Connected" : "Setup"
+                    ) {
+                        if cfg.hasReadwiseConfigured {
+                            await runDirectAction(id: "readwise") {
+                                try await ExportIntegrationsService.exportToReadwise(detail)
+                            }
+                        } else {
+                            showIntegrationsSetup = true
+                        }
+                    }
+
+                    // Apple Notes / Craft Rich Text
+                    directPushRow(
+                        id: "rich_text",
+                        icon: "note.text",
+                        iconColor: .yellow,
+                        title: "Copy Rich Text (Apple Notes / Craft)",
+                        subtitle: "Formatted headings, quotes & bullets — zero raw Markdown",
+                        badge: "Instant"
+                    ) {
+                        let outcome = ExportIntegrationsService.copyRichTextForAppleNotes(detail)
+                        PodLocalHaptics.success()
+                        feedback = (true, outcome.message, nil)
+                    }
+
+                    // Bear
+                    directPushRow(
+                        id: "bear",
+                        icon: "pawprint.fill",
+                        iconColor: .red,
+                        title: "Open in Bear",
+                        subtitle: "Creates a tagged note via bear://x-callback-url",
+                        badge: nil
+                    ) {
+                        await runDirectAction(id: "bear") {
+                            try await ExportIntegrationsService.openInBear(detail)
+                        }
+                    }
+
+                    // AnkiMobile
+                    if !detail.notes.keywords.isEmpty || !detail.notes.qas.isEmpty {
+                        directPushRow(
+                            id: "anki",
+                            icon: "rectangle.on.rectangle.angled",
+                            iconColor: .blue,
+                            title: "Send Card to AnkiMobile",
+                            subtitle: "Quick add via anki:// (or export .tsv below for full deck)",
+                            badge: nil
+                        ) {
+                            await runDirectAction(id: "anki") {
+                                try await ExportIntegrationsService.openInAnkiMobile(detail)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Send Directly to App")
+                } footer: {
+                    Text("Connect Obsidian Vault, Notion, or Readwise once to unlock 1-tap sync and optional Auto-Sync after generating notes.")
+                }
+
+                // Section 2: Raw Files, Subtitles & Permanent Archive
+                Section("Files, Subtitles & Archive") {
+                    ForEach(readyFormats) { format in
+                        Button {
+                            onSelectRawFormat(format)
+                        } label: {
+                            Label(format.rawValue, systemImage: format.iconName)
+                                .foregroundStyle(.primary)
+                        }
+                    }
+
+                    Button {
+                        onSelectArchive()
+                    } label: {
+                        Label("Export Permanent Archive Folder", systemImage: "archivebox")
+                            .foregroundStyle(.primary)
+                    }
+                }
+
+                // Section 3: Configure Integrations
+                Section {
+                    Button {
+                        showIntegrationsSetup = true
+                    } label: {
+                        Label("Configure Integrations & Auto-Sync…", systemImage: "slider.horizontal.3")
+                            .foregroundStyle(PodLocalTheme.primary)
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
+            .navigationTitle("Export & Sync")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+            .sheet(isPresented: $showIntegrationsSetup) {
+                NavigationStack {
+                    ExportIntegrationsSettingsView()
+                        .environment(appState)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Done") { showIntegrationsSetup = false }
+                                    .fontWeight(.semibold)
+                            }
+                        }
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func directPushRow(
+        id: String,
+        icon: String,
+        iconColor: Color,
+        title: String,
+        subtitle: String,
+        badge: String?,
+        action: @escaping () async -> Void
+    ) -> some View {
+        let isBusy = activeTaskID == id
+        return Button {
+            guard activeTaskID == nil else { return }
+            Task { await action() }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 28, height: 28)
+                    .background(iconColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+
+                Spacer()
+
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if let badge {
+                    let isPositive = badge == "Connected" || badge == "Vault Direct" || badge == "Instant"
+                    Text(badge)
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            (isPositive ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary).opacity(0.14),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(isPositive ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
+                }
+            }
+            .padding(.vertical, 3)
+        }
+        .disabled(activeTaskID != nil)
+    }
+
+    private func runDirectAction(
+        id: String,
+        work: () async throws -> ExportIntegrationsService.ExportOutcome
+    ) async {
+        activeTaskID = id
+        feedback = nil
+        defer { activeTaskID = nil }
+        do {
+            let outcome = try await work()
+            PodLocalHaptics.success()
+            feedback = (true, outcome.message, outcome.openURL)
+        } catch {
+            PodLocalHaptics.warning()
+            feedback = (false, error.localizedDescription, nil)
         }
     }
 }

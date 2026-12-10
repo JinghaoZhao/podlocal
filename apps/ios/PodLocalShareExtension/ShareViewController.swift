@@ -17,8 +17,8 @@ final class ShareViewController: UIViewController {
                 guard let self else { return nil }
                 return await self.extractSharedURL()
             },
-            openInMainApp: { [weak self] urlString in
-                self?.openPodLocalDeepLink(for: urlString)
+            openInMainApp: { [weak self] urlString, title in
+                self?.openPodLocalDeepLink(for: urlString, title: title)
             },
             dismissExtension: { [weak self] in
                 self?.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
@@ -96,21 +96,42 @@ final class ShareViewController: UIViewController {
         return nil
     }
 
-    private func openPodLocalDeepLink(for urlString: String) {
+    private func openPodLocalDeepLink(for urlString: String, title: String?) {
         var comps = URLComponents()
         comps.scheme = "podlocal"
         comps.host = "add"
-        comps.queryItems = [URLQueryItem(name: "url", value: urlString)]
+        var items = [URLQueryItem(name: "url", value: urlString)]
+        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            items.append(URLQueryItem(name: "title", value: String(title.prefix(200))))
+        }
+        comps.queryItems = items
         guard let deepLink = comps.url else { return }
 
-        // App-extension-safe handoff to host app via NSExtensionContext
-        extensionContext?.open(deepLink, completionHandler: nil)
+        // Try NSExtensionContext.open first, plus UIResponder chain fallback for reliable iOS Share Sheet handoff
+        extensionContext?.open(deepLink) { [weak self] opened in
+            if !opened {
+                DispatchQueue.main.async {
+                    self?.openViaResponderChain(deepLink)
+                }
+            }
+        }
+    }
+
+    private func openViaResponderChain(_ url: URL) {
+        var responder: UIResponder? = self
+        while let current = responder {
+            if let application = current as? UIApplication {
+                application.open(url, options: [:], completionHandler: nil)
+                return
+            }
+            responder = current.next
+        }
     }
 }
 
 private struct ShareSheetRootView: View {
     let loadSharedPayload: () async -> (url: String, title: String?)?
-    let openInMainApp: (String) -> Void
+    let openInMainApp: (String, String?) -> Void
     let dismissExtension: () -> Void
 
     @State private var extractedURL: String?
@@ -151,10 +172,10 @@ private struct ShareSheetRootView: View {
                 } else if let url = extractedURL {
                     VStack(spacing: 10) {
                         Button {
-                            openInMainApp(url)
+                            openInMainApp(url, extractedTitle)
                             dismissExtension()
                         } label: {
-                            Text("Open in PodLocal")
+                            Text("Import & Analyze in PodLocal")
                                 .fontWeight(.semibold)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)

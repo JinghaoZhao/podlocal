@@ -27,11 +27,23 @@ public final class SharedConfigStore: @unchecked Sendable {
         static let totalTimeSavedByTrimSeconds = "podlocal.totalTimeSavedByTrimSeconds"
         static let absServerURL = "podlocal.absServerURL"
         static let preferredDiscoverCountry = "podlocal.preferredDiscoverCountry"
+        static let transcriptionMode = "podlocal.transcriptionMode"
+        static let obsidianVaultBookmark = "podlocal.obsidianVaultBookmark"
+        static let obsidianVaultName = "podlocal.obsidianVaultName"
+        static let obsidianSubfolder = "podlocal.obsidianSubfolder"
+        static let notionParentID = "podlocal.notionParentID"
+        static let notionParentTitle = "podlocal.notionParentTitle"
+        static let notionParentType = "podlocal.notionParentType"
+        static let autoExportAfterSynthesis = "podlocal.autoExportAfterSynthesis"
+        static let exportIncludeTranscript = "podlocal.exportIncludeTranscript"
+        static let exportIncludeBilingual = "podlocal.exportIncludeBilingual"
     }
 
     private enum SecretAccounts {
         static let serverToken = "server_bearer_token"
         static let absToken = "abs_api_token"
+        static let notionToken = "notion_integration_token"
+        static let readwiseToken = "readwise_access_token"
         static func aiKey(providerID: String) -> String { "ai_api_key_\(providerID)" }
         static func privateFeedAuth(feedKey: String) -> String { "private_feed_auth_\(feedKey)" }
     }
@@ -192,6 +204,21 @@ public final class SharedConfigStore: @unchecked Sendable {
         isProviderReady(aiProviderID)
     }
 
+    /// Preferred audio transcription strategy on iPhone:
+    /// - `"auto"`: RSS transcript → On-device Apple Speech (iOS 26+) → user's single audio-capable key (Gemini/Groq/OpenAI)
+    /// - `"cloud_key"`: RSS transcript → user's configured audio-capable key → On-device Apple Speech fallback
+    /// - `"on_device"`: RSS transcript → On-device Apple Speech only (never uploads audio to cloud)
+    public var transcriptionMode: String {
+        get {
+            let v = defaults.string(forKey: Keys.transcriptionMode) ?? "auto"
+            return ["auto", "cloud_key", "on_device"].contains(v) ? v : "auto"
+        }
+        set {
+            let clean = ["auto", "cloud_key", "on_device"].contains(newValue) ? newValue : "auto"
+            defaults.set(clean, forKey: Keys.transcriptionMode)
+        }
+    }
+
     public var defaultPlaybackRate: Float {
         get {
             let v = defaults.float(forKey: Keys.defaultPlaybackRate)
@@ -276,6 +303,92 @@ public final class SharedConfigStore: @unchecked Sendable {
 
     public var hasABSConfigured: Bool {
         !absServerURL.isEmpty && !absToken.isEmpty
+    }
+
+    // MARK: - Direct Export Integrations (Obsidian Vault, Notion API, Readwise API)
+
+    public var obsidianVaultBookmarkData: Data? {
+        get { defaults.data(forKey: Keys.obsidianVaultBookmark) }
+        set { defaults.set(newValue, forKey: Keys.obsidianVaultBookmark) }
+    }
+
+    public var obsidianVaultName: String {
+        get { defaults.string(forKey: Keys.obsidianVaultName) ?? "" }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.obsidianVaultName) }
+    }
+
+    public var obsidianSubfolder: String {
+        get {
+            let stored = defaults.string(forKey: Keys.obsidianSubfolder)
+            return stored ?? "Podcasts"
+        }
+        set {
+            defaults.set(newValue.trimmingCharacters(in: CharacterSet(charactersIn: "/ \t\n")), forKey: Keys.obsidianSubfolder)
+        }
+    }
+
+    public var hasObsidianVaultFolder: Bool {
+        obsidianVaultBookmarkData != nil
+    }
+
+    public var notionToken: String {
+        get { KeychainStore.read(account: SecretAccounts.notionToken) ?? "" }
+        set { KeychainStore.save(newValue.trimmingCharacters(in: .whitespacesAndNewlines), account: SecretAccounts.notionToken) }
+    }
+
+    public var notionParentID: String {
+        get { defaults.string(forKey: Keys.notionParentID) ?? "" }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.notionParentID) }
+    }
+
+    public var notionParentTitle: String {
+        get { defaults.string(forKey: Keys.notionParentTitle) ?? "" }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.notionParentTitle) }
+    }
+
+    public var notionParentType: String {
+        get {
+            let v = defaults.string(forKey: Keys.notionParentType) ?? "database"
+            return (v == "page" || v == "database") ? v : "database"
+        }
+        set { defaults.set(newValue, forKey: Keys.notionParentType) }
+    }
+
+    public var hasNotionConfigured: Bool {
+        !notionToken.isEmpty && !notionParentID.isEmpty
+    }
+
+    public var readwiseToken: String {
+        get { KeychainStore.read(account: SecretAccounts.readwiseToken) ?? "" }
+        set { KeychainStore.save(newValue.trimmingCharacters(in: .whitespacesAndNewlines), account: SecretAccounts.readwiseToken) }
+    }
+
+    public var hasReadwiseConfigured: Bool {
+        !readwiseToken.isEmpty
+    }
+
+    public var autoExportAfterSynthesis: Bool {
+        get { defaults.bool(forKey: Keys.autoExportAfterSynthesis) }
+        set { defaults.set(newValue, forKey: Keys.autoExportAfterSynthesis) }
+    }
+
+    public var exportIncludeTranscript: Bool {
+        get { defaults.bool(forKey: Keys.exportIncludeTranscript) }
+        set { defaults.set(newValue, forKey: Keys.exportIncludeTranscript) }
+    }
+
+    public var exportIncludeBilingual: Bool {
+        get {
+            if defaults.object(forKey: Keys.exportIncludeBilingual) == nil { return true }
+            return defaults.bool(forKey: Keys.exportIncludeBilingual)
+        }
+        set { defaults.set(newValue, forKey: Keys.exportIncludeBilingual) }
+    }
+
+    public var connectedIntegrationsCount: Int {
+        (hasObsidianVaultFolder ? 1 : 0)
+            + (hasNotionConfigured ? 1 : 0)
+            + (hasReadwiseConfigured ? 1 : 0)
     }
 
     public func privateFeedAuth(for feedURL: String) -> PrivateFeedAuth? {

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct PodLocalApp: App {
     @State private var appState = AppState()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         URLCache.shared = URLCache(
@@ -18,6 +19,11 @@ struct PodLocalApp: App {
                 .tint(PodLocalTheme.primary)
                 .onOpenURL { url in
                     appState.handleIncomingURL(url)
+                }
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        appState.reloadPendingSharedItems()
+                    }
                 }
                 .task {
                     await appState.syncWithServer()

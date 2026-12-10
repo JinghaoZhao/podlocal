@@ -1618,7 +1618,8 @@ struct NowPlayingSheet: View {
                 containerWidth: containerWidth,
                 icon: "text.alignleft",
                 title: "No Synced Transcript Yet",
-                message: "This live stream doesn't have an AI transcript yet. Generate AI Notes to unlock synchronized transcript reading and 1-tap bookmarking."
+                message: "Transcribe directly on your iPhone (free on iOS 26+ or via official RSS transcript), or generate full AI Notes.",
+                allowDirectTranscribe: true
             )
         } else {
             VStack(spacing: 0) {
@@ -2306,10 +2307,12 @@ struct NowPlayingSheet: View {
         containerWidth: CGFloat,
         icon: String,
         title: String,
-        message: String
+        message: String,
+        allowDirectTranscribe: Bool = false
     ) -> some View {
         let isGenerating = appState.generatingEpisodeIDs.contains(track.id)
         let statusText = appState.generationStatusByEpisode[track.id]
+        let aiReady = SharedConfigStore.shared.isActiveAIReady
 
         return VStack(spacing: 0) {
             Spacer()
@@ -2330,34 +2333,83 @@ struct NowPlayingSheet: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
 
-                Button {
-                    PodLocalHaptics.impact(.medium)
-                    Task {
-                        let persisted = appState.persistActiveStreamingEpisodeIfNeeded()
-                        await appState.generateAINotesOnDevice(for: persisted?.episodeID ?? track.id)
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        if isGenerating {
-                            ProgressView()
-                                .tint(.white)
-                                .scaleEffect(0.85)
-                        } else {
-                            Image(systemName: "sparkles")
+                if allowDirectTranscribe && !aiReady {
+                    Button {
+                        PodLocalHaptics.impact(.medium)
+                        Task {
+                            let persisted = appState.persistActiveStreamingEpisodeIfNeeded()
+                            await appState.transcribeOnlyOnDevice(for: persisted?.episodeID ?? track.id)
                         }
-                        Text(isGenerating ? (statusText ?? "Generating AI notes…") : "Generate AI Notes")
-                            .font(.subheadline.weight(.semibold))
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isGenerating {
+                                ProgressView()
+                                    .tint(.white)
+                                    .scaleEffect(0.85)
+                            } else {
+                                Image(systemName: "waveform")
+                            }
+                            Text(isGenerating ? (statusText ?? "Transcribing audio…") : "Transcribe Audio (Free)")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .background(PodLocalTheme.brandGradient, in: Capsule())
+                        .shadow(color: PodLocalTheme.primarySolid.opacity(0.28), radius: 10, y: 4)
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .background(PodLocalTheme.brandGradient, in: Capsule())
-                    .shadow(color: PodLocalTheme.primarySolid.opacity(0.28), radius: 10, y: 4)
+                    .podLocalPressable(scale: 0.96)
+                    .podLocalPulse(isActive: isGenerating)
+                    .disabled(isGenerating)
+                    .padding(.top, 4)
+                } else {
+                    Button {
+                        PodLocalHaptics.impact(.medium)
+                        Task {
+                            let persisted = appState.persistActiveStreamingEpisodeIfNeeded()
+                            await appState.generateAINotesOnDevice(for: persisted?.episodeID ?? track.id)
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isGenerating {
+                                ProgressView()
+                                    .tint(.white)
+                                    .scaleEffect(0.85)
+                            } else {
+                                Image(systemName: "sparkles")
+                            }
+                            Text(isGenerating ? (statusText ?? "Generating AI notes…") : "Generate AI Notes")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .background(PodLocalTheme.brandGradient, in: Capsule())
+                        .shadow(color: PodLocalTheme.primarySolid.opacity(0.28), radius: 10, y: 4)
+                    }
+                    .podLocalPressable(scale: 0.96)
+                    .podLocalPulse(isActive: isGenerating)
+                    .disabled(isGenerating)
+                    .padding(.top, 4)
+
+                    if allowDirectTranscribe && !isGenerating {
+                        Button {
+                            PodLocalHaptics.impact(.light)
+                            Task {
+                                let persisted = appState.persistActiveStreamingEpisodeIfNeeded()
+                                await appState.transcribeOnlyOnDevice(for: persisted?.episodeID ?? track.id)
+                            }
+                        } label: {
+                            Label("Transcribe Only (No LLM Call)", systemImage: "waveform")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(PodLocalTheme.primary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 7)
+                                .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                        }
+                        .podLocalPressable(scale: 0.96)
+                    }
                 }
-                .podLocalPressable(scale: 0.96)
-                .podLocalPulse(isActive: isGenerating)
-                .disabled(isGenerating)
-                .padding(.top, 4)
 
                 Button {
                     PodLocalHaptics.selection()
