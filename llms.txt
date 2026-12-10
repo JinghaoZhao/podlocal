@@ -13,7 +13,7 @@
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
 - Source Code (GitHub, MIT License): https://github.com/JinghaoZhao/podlocal
 - AI Agent Skill Sister Repo: https://github.com/JinghaoZhao/podcast-agent-skill
-- Creator: Jinghao Zhao (https://zhaojinghao.com/)
+- Creator: Mad Vincent (https://podlocal.madvincent.app/)
 
 ## Core Benefits for Everyday Listeners
 
