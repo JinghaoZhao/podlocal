@@ -143,12 +143,12 @@ const CORE_FRAGMENT_SHADER = /* glsl */ `
     float contour = abs(fract(vDisplacement * contourFreq + uTime * 0.25) - 0.5);
     float lineMask = 1.0 - smoothstep(0.0, 0.055, contour);
 
-    // Phase-aware accent shift: Iris + Brass -> Cyan Silicon -> Brass Constellation
-    vec3 phaseAccent = mix(irisGlow, cyanSilicon, uMorphSilicon * 0.75);
-    phaseAccent = mix(phaseAccent, warmBrass, uMorphGraph * 0.55);
+    // Phase-aware accent shift: Listen (Iris + Brass) -> Distill (Luminous Gold-Cyan Clarity) -> Remember (Warm Brass Constellation)
+    vec3 phaseAccent = mix(irisGlow, mix(warmBrass, cyanSilicon, 0.45), uMorphSilicon * 0.78);
+    phaseAccent = mix(phaseAccent, warmBrass, uMorphGraph * 0.65);
 
     // Rim specular + warm brass highlights on highest acoustic peaks
-    float peakBrass = smoothstep(0.16, 0.42, vDisplacement) * (0.55 + uBass * 0.65 + uPulse * 0.8);
+    float peakBrass = smoothstep(0.14, 0.40, vDisplacement) * (0.62 + uBass * 0.65 + uPulse * 0.8);
     vec3 color = baseCol;
     color += phaseAccent * fresnel * (1.28 + uMid * 0.7 + uPulse * 0.9);
     color += warmBrass * peakBrass * (0.45 + fresnel * 0.85);

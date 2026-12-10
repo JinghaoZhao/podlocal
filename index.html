@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PodLocal — Open-Source Local-First AI Podcast Studio (Podwise &amp; Snipd Alternative)</title>
-  <meta name="description" content="PodLocal is an open-source, local-first AI podcast client &amp; knowledge studio. Transcribe 56-min podcasts in ~42s (~75× RT) on Apple Silicon with zero cloud ASR keys, generate 9-language bilingual notes across 14 AI platforms, ask timestamp-cited questions, and export to Obsidian, Notion, Readwise, Logseq &amp; Anki." />
-  <meta name="keywords" content="PodLocal, open-source Podwise alternative, local Snipd alternative, local podcast transcription, Apple Silicon MLX Whisper Qwen3-ASR, offline podcast AI notes, Obsidian podcast export, Notion MCP podcast, bilingual podcast transcript, self-hosted podcast client, iOS AI podcast app" />
+  <title>PodLocal — Free AI Podcast Notes, Bilingual Subtitles &amp; Highlights (Podwise &amp; Snipd Alternative)</title>
+  <meta name="description" content="Listen once, remember forever. PodLocal is the free, private AI podcast app for Mac, iPhone, and Web that turns any 1-hour episode into bilingual notes, visual mindmaps, and timestamped answers in under a minute — zero monthly subscription, export to Notion, Obsidian, Readwise &amp; Anki." />
+  <meta name="keywords" content="PodLocal, free AI podcast notes, free Podwise alternative, free Snipd alternative, bilingual podcast subtitles, podcast summary app Mac iPhone, export podcast to Notion Obsidian Anki Readwise, ask AI about podcasts, private offline podcast transcription" />
   <meta name="author" content="Jinghao Zhao" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="theme-color" content="#06070c" />
@@ -23,30 +23,29 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="PodLocal" />
   <meta property="og:url" content="https://podlocal.madvincent.app/" />
-  <meta property="og:title" content="PodLocal — Open-Source Local-First AI Podcast Studio" />
-  <meta property="og:description" content="Transcribe 56-min podcasts in ~42s (~75× RT) on Apple Silicon with zero cloud ASR keys. 14 AI providers, 9-language bilingual notes, Ask AI citations, 11 PKM exports &amp; native SwiftUI iOS app." />
+  <meta property="og:title" content="PodLocal — Listen Once. Remember Forever." />
+  <meta property="og:description" content="Turn any 1-hour podcast into bilingual notes, visual mindmaps &amp; instant timestamped answers in under a minute — free forever, private on your Mac &amp; iPhone." />
   <meta property="og:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
-  <meta property="og:image:alt" content="PodLocal — Open-Source Local-First AI Podcast Client &amp; Knowledge Base" />
+  <meta property="og:image:alt" content="PodLocal — Free, Private AI Podcast App for Mac, iPhone &amp; Web" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:locale:alternate" content="zh_CN" />
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="PodLocal — Open-Source Local-First AI Podcast Studio" />
-  <meta name="twitter:description" content="Local-first Podwise &amp; Snipd alternative. 75× RT Apple Silicon transcription, 14 AI platforms, 9-language bilingual notes, Ask AI [MM:SS] RAG, and 11 PKM exports." />
+  <meta name="twitter:title" content="PodLocal — Listen Once. Remember Forever." />
+  <meta name="twitter:description" content="Free, private alternative to Podwise &amp; Snipd. Bilingual podcast notes, visual mindmaps, Ask Your Library &amp; 1-click export to Notion, Obsidian, Readwise &amp; Anki." />
   <meta name="twitter:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
 
-  <!-- Non-blocking typography enhancement with zero-CLS system fallback -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/landing.css" />
 
-  <!-- Preserve legacy bookmarklet (?add=...) & episode deep links (?episode=...) seamlessly -->
+  <!-- Seamlessly preserve legacy bookmarklet (?add=...) & episode deep links (?episode=...) -->
   <script>
     (function () {
       var s = window.location.search || '';
@@ -56,7 +55,7 @@
     })();
   </script>
 
-  <!-- Rich GEO / SEO Structured Data Graph -->
+  <!-- Comprehensive Consumer + Technical GEO/SEO Structured Data Graph -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -66,8 +65,8 @@
         "@id": "https://podlocal.madvincent.app/#website",
         "url": "https://podlocal.madvincent.app/",
         "name": "PodLocal",
-        "alternateName": ["PodLocal AI Podcast Studio", "Open-Source Local Podwise"],
-        "description": "Open-source, local-first AI podcast client, transcription engine, and knowledge base for macOS, iOS, Linux, Windows Docker, and AI agents.",
+        "alternateName": ["PodLocal AI Podcast App", "Free Local Podwise Alternative"],
+        "description": "Free, private AI podcast app for Mac, iPhone, and Web that turns long podcasts into bilingual notes, visual mindmaps, timestamped answers, and Notion/Obsidian/Anki exports.",
         "inLanguage": ["en", "zh-CN"]
       },
       {
@@ -86,14 +85,14 @@
         "@id": "https://podlocal.madvincent.app/#software",
         "name": "PodLocal",
         "applicationCategory": "MultimediaApplication",
-        "applicationSubCategory": "AI Podcast Client & Knowledge Management",
-        "operatingSystem": "macOS (Apple Silicon), iOS 17+, Linux, Windows (Docker), Web PWA",
+        "applicationSubCategory": "AI Podcast Player & Note-Taking App",
+        "operatingSystem": "macOS, iOS 17+, Linux, Windows (Docker), Web",
         "softwareVersion": "0.4.0 (iOS 1.4)",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
         "url": "https://podlocal.madvincent.app/",
         "downloadUrl": "https://github.com/JinghaoZhao/podlocal/releases",
-        "installUrl": "https://github.com/JinghaoZhao/podlocal",
+        "installUrl": "https://podlocal.madvincent.app/#get-started",
         "screenshot": [
           "https://podlocal.madvincent.app/assets/web/webui-dark.jpg",
           "https://podlocal.madvincent.app/assets/web/webui-reader.jpg",
@@ -107,45 +106,40 @@
           "availability": "https://schema.org/InStock"
         },
         "featureList": [
-          "75x real-time local Apple Silicon transcription (Senko CoreML 6.13s diarization + Qwen3-ASR-1.7B MLX 35.91s ASR for 56-min audio)",
-          "Zero cloud ASR API keys and zero Hugging Face token (HF_TOKEN) required",
-          "Cross-platform faster-whisper automatic fallback for Linux, Windows, NAS, and NVIDIA CUDA Docker",
-          "14 visual AI platform presets including free local Ollama, LM Studio, Google Gemini, Groq, OpenRouter, OpenAI, Anthropic Claude, DeepSeek, xAI Grok, SiliconFlow, Mistral, Together AI",
-          "9-language bilingual side-by-side notes (English, Chinese, Japanese, Korean, Spanish, French, German, Portuguese, or Monolingual)",
-          "Ask This Episode (Cmd+J) and Ask Your Library (Cmd+Shift+J) RAG with clickable [MM:SS] audio citations",
-          "11 PKM and study export targets: Obsidian, Notion MCP/REST, Readwise API/CSV, Logseq, Anki TSV, Tana Paste, Universal Markdown, SRT, VTT, HTML, JSON",
-          "15+ universal podcast inputs: Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Xiaoyuzhou, YouTube, Snipd, RSS, OPML, and local audio",
-          "Native SwiftUI iOS app (v1.4) with live bilingual subtitles, Keychain key storage, Share Extension, and optional Mac companion sync"
+          "Turn a 1-hour podcast into structured notes, chapters, highlights & visual mindmap in ~45 seconds on Mac (Apple Silicon ~75x real-time local transcription)",
+          "Free forever with zero monthly subscription (saves $180-$360/year vs Podwise & Snipd)",
+          "Live bilingual subtitles and side-by-side translation across 9 languages (English, Chinese, Japanese, Korean, Spanish, French, German, Portuguese, or Monolingual)",
+          "Ask Any Episode or Ask Your Entire Library and get exact [MM:SS] clickable audio jumps",
+          "100% private on your device with zero tracking, no account required, and offline mode via Ollama",
+          "Works with Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts, Substack, RSS, OPML, and voice memos",
+          "1-click export to Notion, Obsidian, Readwise, Anki Flashcards, Logseq, Tana, Apple Notes/Bear Markdown, SRT, VTT, HTML, and JSON",
+          "Native iPhone app (iOS 17+) with Top Charts, live bilingual subtitles, 1-tap highlight clips, and Share Extension"
         ]
       },
       {
         "@type": "HowTo",
         "@id": "https://podlocal.madvincent.app/#howto",
-        "name": "How to Transcribe and Summarize Any Podcast Locally in Under 45 Seconds",
-        "description": "Run PodLocal locally on macOS Apple Silicon or Docker with zero monthly SaaS subscription and zero cloud audio uploads.",
+        "name": "How to Turn Any Podcast Into Bilingual Notes and Highlights for Free",
+        "description": "Use PodLocal on Mac, iPhone, or Web to summarize, translate, and save podcast insights in under a minute without a monthly subscription.",
         "totalTime": "PT1M",
-        "tool": [
-          { "@type": "HowToTool", "name": "PodLocal (macOS App, uvx CLI, or Docker)" },
-          { "@type": "HowToTool", "name": "Optional Ollama or free Gemini/Groq API key" }
-        ],
         "step": [
           {
             "@type": "HowToStep",
             "position": 1,
-            "name": "Launch PodLocal locally",
-            "text": "Double-click PodLocal.app on macOS, or run `uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo` or Docker `ghcr.io/jinghaozhao/podlocal:latest`."
+            "name": "Pick any episode you love",
+            "text": "Search inside PodLocal or paste a link from Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, or drop in a local audio recording."
           },
           {
             "@type": "HowToStep",
             "position": 2,
-            "name": "Search or paste any podcast URL",
-            "text": "Discover shows via built-in Apple iTunes search, import OPML feeds, or paste links from Apple Podcasts, Spotify, Overcast, Xiaoyuzhou, YouTube, or RSS."
+            "name": "Generate private notes in under a minute",
+            "text": "PodLocal transcribes the episode right on your device (~42 seconds for a 56-minute show on Mac) and creates takeaways, chapters, a mindmap, and optional bilingual translation."
           },
           {
             "@type": "HowToStep",
             "position": 3,
-            "name": "Transcribe locally & export to your PKM",
-            "text": "PodLocal runs local speaker diarization and ASR (~42s for 56-min audio on Apple Silicon), generates bilingual notes and mindmaps, and exports to Obsidian, Notion, Readwise, Logseq, or Anki."
+            "name": "Ask questions & send to your favorite notes app",
+            "text": "Ask any follow-up question to jump straight to the exact quote timestamp, or export cleanly to Notion, Obsidian, Readwise, Anki, or Apple Notes in one click."
           }
         ]
       },
@@ -155,66 +149,66 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "What is the best open-source, local-first alternative to Podwise and Snipd?",
+            "name": "Is PodLocal really free? What is the catch?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "PodLocal is an MIT-licensed, open-source alternative to Podwise and Snipd that runs 100% locally on macOS Apple Silicon, Linux/Windows Docker, Web PWA, and native SwiftUI iOS. Unlike $15–$39/month cloud subscriptions, PodLocal costs $0, processes audio locally at ~75× real-time, supports 14 AI providers, and exports to 11 open formats."
+              "text": "Yes — PodLocal is 100% free and open source (MIT License) with zero monthly subscription and no paywalled features. Because transcription runs directly on your own computer instead of our cloud servers, there is no server bill to charge you for. For AI summaries, you can use 100% free local models (like Ollama), free tiers from Google Gemini or Groq, or any AI key you already own."
             }
           },
           {
             "@type": "Question",
-            "name": "How fast is local podcast transcription in PodLocal on Apple Silicon?",
+            "name": "How is PodLocal different from Podwise and Snipd?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "On Apple Silicon, PodLocal transcribes and speaker-diarizes a 55:57 episode in 42.04 seconds (~75× real-time): Senko CoreML completes Pyannote VAD + CAM++ speaker diarization on the Apple Neural Engine in 6.13 seconds (~548× RT) with zero HF_TOKEN, and mlx-community/Qwen3-ASR-1.7B-8bit transcribes 234 turns in 35.91 seconds (~93× RT)."
+              "text": "Podwise and Snipd charge $10–$39 every month and upload audio to cloud queues. PodLocal is $0 forever, processes a 1-hour episode in ~45 seconds right on your Mac, keeps your audio and notes privately on your own device, supports 9-language bilingual reading, and exports to 11 apps including Notion, Obsidian, Readwise, Anki, Logseq, and Tana."
             }
           },
           {
             "@type": "Question",
-            "name": "Does PodLocal require an OpenAI Whisper API key or Hugging Face token (HF_TOKEN)?",
+            "name": "Do I need to know how to code or use the terminal?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. PodLocal requires zero cloud transcription API keys and zero gated Hugging Face tokens (HF_TOKEN). Both speaker diarization (Senko CoreML) and speech recognition (Qwen3-ASR MLX on macOS, faster-whisper on Linux/Windows/Docker) execute locally."
+              "text": "Not at all. On Mac, simply download PodLocal.app and double-click it like any normal app. On iPhone, install the native iOS app and browse Apple Podcasts Top Charts immediately. You can also try the full interactive experience right in your browser with zero download."
             }
           },
           {
             "@type": "Question",
-            "name": "Can I run PodLocal 100% offline with free local LLMs?",
+            "name": "Can PodLocal help me understand English, Japanese, or foreign-language podcasts?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. PodLocal includes 1-click presets for Ollama (qwen3:8b, gemma4:12b, deepseek-r1:8b), LM Studio, and vLLM/MLX-LM/llama.cpp, as well as a Docker Compose `--profile ollama` stack so zero audio or text ever leaves your machine."
+              "text": "Yes! PodLocal turns any episode into side-by-side bilingual takeaways, chapters, and synced transcripts across 9 languages (English, Chinese, Japanese, Korean, Spanish, French, German, Portuguese, or clean monolingual). You can also generate Anki flashcards automatically to remember new vocabulary and ideas."
             }
           },
           {
             "@type": "Question",
-            "name": "Which PKM and note-taking apps does PodLocal export to?",
+            "name": "Are my private podcasts, meetings, and voice memos kept private?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "PodLocal exports to 11 targets: Obsidian (YAML frontmatter, callouts, [[wiki-links]]), Notion (exact Podwise Notion-flavored Markdown via MCP or REST API), Readwise (direct API and CSV with time_offset), Logseq, Anki flashcards (.tsv), Tana Paste (#podcast supertag), Universal Markdown (Bear, Apple Notes, Craft, Capacities), SRT, VTT, Standalone HTML, and JSON."
+              "text": "Yes. PodLocal has zero user accounts, zero tracking, and zero analytics. Audio transcription runs locally on your own device (using Apple Silicon MLX/CoreML on Mac or faster-whisper on Linux/Windows), and if you choose a local AI model like Ollama, nothing ever leaves your machine."
             }
           },
           {
             "@type": "Question",
-            "name": "Which podcast platforms and URLs are supported?",
+            "name": "Which podcast apps and websites does PodLocal work with?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "PodLocal includes built-in Apple iTunes search and OPML/RSS subscriptions, plus direct link ingestion from Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Podbean, Castbox, Transistor.fm, Buzzsprout, Snipd, YouTube, Xiaoyuzhou (小宇宙), any webpage with JSON-LD PodcastEpisode metadata, and local audio files."
+              "text": "You can search shows directly inside PodLocal or paste links from Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack, Snipd, RSS/OPML feeds, or drop in any local MP3, M4A, or WAV audio file."
             }
           },
           {
             "@type": "Question",
-            "name": "Does PodLocal have an iPhone / iOS app?",
+            "name": "Which note-taking and study apps can I export my highlights to?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. PodLocal includes a native SwiftUI iOS app (iOS 17+, v1.4) with zero external SPM dependencies, featuring real-time Apple Podcasts Top Charts across 8 countries, synced bilingual subtitles, 1-tap highlight clipping, 10+ BYO AI providers stored in iOS Keychain, an iOS Share Extension, and optional LAN/Tailscale sync with your Mac or Docker server."
+              "text": "PodLocal exports in one click to Notion (with exact formatted blocks), Obsidian, Readwise, Anki Flashcards, Logseq, Tana, clean Markdown for Apple Notes / Bear / Craft, bilingual SRT & VTT subtitles, standalone offline HTML, and JSON."
             }
           },
           {
             "@type": "Question",
-            "name": "How can AI coding agents (Claude Code, Antigravity, Codex, Cursor) use PodLocal?",
+            "name": "Can I use PodLocal on my iPhone as well as my Mac or PC?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Install the skill with `npx skills add JinghaoZhao/podlocal -g` or use the lightweight sister repository `JinghaoZhao/podcast-agent-skill` so your coding agent can transcribe podcasts locally and synthesize structured notes or sync to Notion MCP with zero extra LLM keys."
+              "text": "Yes! PodLocal offers a native SwiftUI iPhone app (iOS 17+) with live bilingual subtitles, 1-tap highlight clipping, 8-country Apple Top Charts, offline downloads, and Share Sheet support — plus a double-click Mac app, Web PWA, and optional Docker setup for Linux/Windows/NAS."
             }
           }
         ]
@@ -260,32 +254,32 @@
             </svg>
           </span>
           <span>PodLocal</span>
-          <span class="brand-tag">MIT · v0.4</span>
+          <span class="brand-tag" data-i18n="brand_tag">Free Forever</span>
         </a>
 
         <div class="nav-links">
-          <a href="#engine" data-i18n="nav_engine">75× Engine</a>
-          <a href="#studio" data-i18n="nav_studio">Interactive Studio</a>
-          <a href="#ecosystem" data-i18n="nav_eco">Ecosystem</a>
+          <a href="#why" data-i18n="nav_why">Why PodLocal</a>
+          <a href="#experience" data-i18n="nav_try">Try Live</a>
+          <a href="#how" data-i18n="nav_how">How It Works</a>
           <a href="#compare" data-i18n="nav_compare">Compare</a>
-          <a href="#install" data-i18n="nav_install">Install</a>
+          <a href="#get-started" data-i18n="nav_get">Get Started</a>
           <a href="#faq" data-i18n="nav_faq">FAQ</a>
         </div>
 
         <div class="nav-actions">
-          <button type="button" class="nav-pill-btn" data-audio-toggle aria-pressed="false" title="Toggle live Web Audio FFT 3D sculpture">
+          <button type="button" class="nav-pill-btn" data-audio-toggle aria-pressed="false" title="Turn on ambient soundwave response">
             <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span data-audio-label>Audio Core</span>
+            <span data-audio-label>Sound On</span>
           </button>
           <button type="button" class="nav-pill-btn" id="site-lang-toggle" title="Switch English / 中文">中文</button>
-          <a class="nav-cta" href="./demo/" data-i18n="nav_demo">Live Demo →</a>
+          <a class="nav-cta" href="./demo/" data-i18n="nav_demo">Try Demo →</a>
         </div>
       </nav>
     </header>
 
     <main id="top">
       <!-- ================================================================
-           ACT 1: CINEMATIC THREE.JS HERO
+           ACT 1: EMOTIONAL CONSUMER HERO + THREE.JS SOUNDWAVE SCULPTURE
            ================================================================ -->
       <section class="hero" aria-labelledby="hero-heading">
         <div class="container">
@@ -293,194 +287,157 @@
             <div>
               <div class="hero-eyebrow">
                 <span class="live-pulse-dot" aria-hidden="true"></span>
-                <span data-i18n="eyebrow">OPEN SOURCE · MIT · APPLE SILICON 75× RT · iOS v1.4</span>
+                <span data-i18n="eyebrow">FREE FOREVER · PRIVATE ON YOUR DEVICE · MAC, IPHONE &amp; WEB</span>
               </div>
 
               <h1 class="hero-title" id="hero-heading">
-                <span data-i18n="hero_h1_1">Turn Any Podcast Into a</span><br />
-                <span class="gradient-accent" data-i18n="hero_h1_2">Local Knowledge Universe.</span>
+                <span data-i18n="hero_h1_1">Listen once.</span><br />
+                <span class="gradient-accent" data-i18n="hero_h1_2">Remember forever.</span>
               </h1>
 
               <p class="hero-lead" data-i18n="hero_lead">
-                <strong>PodLocal</strong> is the open-source, local-first AI podcast client &amp; knowledge studio (a zero-subscription Podwise &amp; Snipd alternative). Transcribe a <strong>56-minute episode in ~42 seconds (~75× RT)</strong> on Apple Silicon with zero cloud ASR keys, synthesize <strong>9-language bilingual notes</strong> across <strong>14 AI platforms</strong>, ask timestamp-cited questions, and export cleanly to <strong>Obsidian, Notion, Readwise, Logseq &amp; Anki</strong>.
+                Love 2-hour podcasts but forget 95% of them by tomorrow? <strong>PodLocal</strong> turns any episode into clear <strong>bilingual notes, a visual mindmap, and instant timestamped answers</strong> in under a minute — right on your Mac or iPhone. <strong>No $20/month subscription. No cloud upload.</strong>
               </p>
 
               <div class="hero-ctas">
                 <a class="btn btn-primary" href="./demo/">
-                  <span>🚀</span>
-                  <span data-i18n="cta_demo">Launch Live Interactive Demo</span>
+                  <span>✨</span>
+                  <span data-i18n="cta_demo">Try Live Demo (No Sign-Up)</span>
+                </a>
+                <a class="btn btn-ghost" href="#get-started">
+                  <span data-i18n="cta_download">Download Free</span>
                 </a>
                 <button type="button" class="btn btn-brass" data-audio-toggle aria-pressed="false">
                   <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-                  <span data-audio-label data-i18n="cta_audio">Audio Core</span>
+                  <span data-audio-label data-i18n="cta_audio">Feel the Sound</span>
                 </button>
-                <a class="btn btn-ghost" href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">
-                  <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
-                    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.08 11.08 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
-                  </svg>
-                  <span data-i18n="cta_github">Star on GitHub</span>
-                </a>
               </div>
             </div>
 
-            <!-- Interactive 3D Core HUD -->
+            <!-- Poetic 3D Stage Controls -->
             <div class="hero-stage-hud">
-              <div class="hud-card" role="region" aria-label="3D Acoustic Sculpture Controls">
+              <div class="hud-card" role="region" aria-label="Interactive 3D Story Controls">
                 <div class="hud-label">
-                  <span data-i18n="hud_title">3D Acoustic Knowledge Core</span>
-                  <span>WebGL · 60fps</span>
+                  <span data-i18n="hud_title">From Sound to Memory</span>
+                  <span>Interactive 3D</span>
                 </div>
                 <div class="hud-mode-pills">
-                  <button type="button" class="hud-mode-btn is-active" data-3d-mode="wave">01 Wave</button>
-                  <button type="button" class="hud-mode-btn" data-3d-mode="silicon">02 Silicon</button>
-                  <button type="button" class="hud-mode-btn" data-3d-mode="graph">03 Graph</button>
+                  <button type="button" class="hud-mode-btn is-active" data-3d-mode="wave" data-i18n="hud_m1">01 Listen</button>
+                  <button type="button" class="hud-mode-btn" data-3d-mode="silicon" data-i18n="hud_m2">02 Distill</button>
+                  <button type="button" class="hud-mode-btn" data-3d-mode="graph" data-i18n="hud_m3">03 Remember</button>
                 </div>
-                <p class="hud-hint" data-i18n="hud_hint">Click anywhere for acoustic ripple · Morphs as you scroll</p>
+                <p class="hud-hint" data-i18n="hud_hint">Click anywhere to send a soundwave · Scroll to watch ideas crystallize</p>
               </div>
             </div>
           </div>
 
-          <!-- High-Signal GEO Telemetry Strip -->
+          <!-- 4 Everyday Outcome Cards (Zero Jargon!) -->
           <div class="telemetry-strip">
             <div class="telemetry-card">
-              <div class="telemetry-val val-cyan">~42s · 75× RT</div>
-              <div class="telemetry-label" data-i18n="m1_l">56-min episode transcribed locally on Apple Silicon</div>
+              <div class="telemetry-val val-cyan" data-i18n="m1_v">&lt; 1 min</div>
+              <div class="telemetry-label" data-i18n="m1_l">Turn a 1-hour episode into crisp takeaways &amp; a mindmap</div>
             </div>
             <div class="telemetry-card">
-              <div class="telemetry-val val-emerald">$0 Forever</div>
-              <div class="telemetry-label" data-i18n="m2_l">MIT open source vs $15–$20/mo cloud SaaS</div>
+              <div class="telemetry-val val-emerald" data-i18n="m2_v">$0 / month</div>
+              <div class="telemetry-label" data-i18n="m2_l">Save $240+/year compared to Podwise &amp; Snipd</div>
             </div>
             <div class="telemetry-card">
-              <div class="telemetry-val val-iris">14 AI Platforms</div>
-              <div class="telemetry-label" data-i18n="m3_l">Free Ollama, Gemini, Groq, Claude, GPT &amp; DeepSeek</div>
+              <div class="telemetry-val val-iris" data-i18n="m3_v">9 Languages</div>
+              <div class="telemetry-label" data-i18n="m3_l">Follow English, Japanese &amp; global shows side-by-side</div>
             </div>
             <div class="telemetry-card">
-              <div class="telemetry-val val-brass">11 PKM Exports</div>
-              <div class="telemetry-label" data-i18n="m4_l">Obsidian, Notion MCP, Readwise, Logseq, Anki &amp; Tana</div>
+              <div class="telemetry-val val-brass" data-i18n="m4_v">100% Yours</div>
+              <div class="telemetry-label" data-i18n="m4_l">Private on your device · 1-click export to Notion, Obsidian &amp; Anki</div>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           ACT 2: 75x REAL-TIME APPLE SILICON & CROSS-PLATFORM ENGINE
+           ACT 2: REAL LISTENER PAIN POINTS -> INSTANT RELIEF
            ================================================================ -->
-      <section class="section" id="engine" aria-labelledby="engine-heading">
+      <section class="section" id="why" aria-labelledby="why-heading">
         <div class="container">
           <div class="section-header reveal">
-            <div class="section-kicker" data-i18n="eng_kicker">01 · APPLE SILICON &amp; CROSS-PLATFORM ENGINE</div>
-            <h2 class="section-title" id="engine-heading" data-i18n="eng_title">
-              56 minutes of podcast audio. Transcribed locally in 42 seconds.
+            <div class="section-kicker" data-i18n="why_kicker">01 · SOUND FAMILIAR?</div>
+            <h2 class="section-title" id="why-heading" data-i18n="why_title">
+              Podcasts are full of gold. Listening apps just weren't built to help you keep it.
             </h2>
-            <p class="section-desc" data-i18n="eng_desc">
-              No cloud upload queues, no paid Whisper transcription APIs, and no gated Hugging Face tokens (<code>HF_TOKEN</code>). PodLocal automatically selects Apple Neural Engine + MLX on macOS arm64 and switches cleanly to <code>faster-whisper</code> (CPU int8 / NVIDIA CUDA float16) on Linux, Windows, and Docker.
+            <p class="section-desc" data-i18n="why_desc">
+              Every detail in PodLocal was designed around the four moments that frustrate podcast listeners most.
             </p>
           </div>
 
-          <div class="engine-grid reveal">
-            <div class="glass-panel benchmark-panel">
-              <div class="bench-head">
-                <div>
-                  <h3>Verified Local Benchmark (55:57 Real Podcast Audio)</h3>
-                  <p>234 diarized speaker turns · 20,940 characters · 100% on-device Apple Silicon</p>
-                </div>
-                <span class="bench-badge">~75× Real-Time</span>
+          <div class="pain-grid reveal">
+            <article class="pain-card">
+              <div class="pain-before" data-i18n="p1_before">“I listened to an incredible 2-hour interview on my commute… and couldn't recall a single quote the next morning.”</div>
+              <div>
+                <div class="pain-after-label" data-i18n="p1_tag">✦ INSTANT CLARITY</div>
+                <h3 data-i18n="p1_h">Key takeaways, chapters &amp; a visual mindmap — automatically.</h3>
+                <p data-i18n="p1_p">Review an entire 2-hour conversation in 3 minutes. Every episode is distilled into structured takeaways, an interactive mindmap, and speaker-labeled quotes synced to the audio.</p>
               </div>
+            </article>
 
-              <div class="bench-bars">
-                <div>
-                  <div class="bench-row-head">
-                    <strong>1. Senko CoreML Speaker Diarization (Pyannote VAD + CAM++)</strong>
-                    <span>6.13s (~548× RT)</span>
-                  </div>
-                  <div class="bench-track"><div class="bench-fill fill-senko" style="--target-w: 11%;"></div></div>
-                </div>
-
-                <div>
-                  <div class="bench-row-head">
-                    <strong>2. Qwen3-ASR-1.7B-8bit via MLX (Multilingual Code-Switching)</strong>
-                    <span>35.91s (~93× RT)</span>
-                  </div>
-                  <div class="bench-track"><div class="bench-fill fill-qwen" style="--target-w: 44%;"></div></div>
-                </div>
-
-                <div>
-                  <div class="bench-row-head">
-                    <strong>Total PodLocal Local Pipeline (Zero Cloud ASR · Zero HF_TOKEN)</strong>
-                    <span>42.04s (~75× RT)</span>
-                  </div>
-                  <div class="bench-track"><div class="bench-fill fill-total" style="--target-w: 52%;"></div></div>
-                </div>
-
-                <div>
-                  <div class="bench-row-head">
-                    <strong>Typical Cloud Podcast SaaS (Upload + Queue + Subscription)</strong>
-                    <span>3–8 min wait · $15–$39/mo</span>
-                  </div>
-                  <div class="bench-track"><div class="bench-fill fill-cloud" style="--target-w: 96%;"></div></div>
-                </div>
+            <article class="pain-card">
+              <div class="pain-before" data-i18n="p2_before">“Why am I paying $20 every single month just to read podcast summaries — and losing my notes if I cancel?”</div>
+              <div>
+                <div class="pain-after-label" data-i18n="p2_tag">✦ ZERO SUBSCRIPTION</div>
+                <h3 data-i18n="p2_h">Free forever, with notes saved directly to your favorite apps.</h3>
+                <p data-i18n="p2_p">Stop renting your own highlights. PodLocal runs right on your device for $0/month and exports cleanly to Notion, Obsidian, Readwise, Anki, Logseq, Tana, and Apple Notes.</p>
               </div>
+            </article>
 
-              <div class="bench-footnote">
-                <span>• Zero ASR API keys</span>
-                <span>• Zero HF_TOKEN</span>
-                <span>• Automatic Sortformer v2.1 / faster-whisper fallback</span>
+            <article class="pain-card">
+              <div class="pain-before" data-i18n="p3_before">“I want to listen to the best English and Japanese podcasts, but hosts speak so fast I miss the sharpest ideas.”</div>
+              <div>
+                <div class="pain-after-label" data-i18n="p3_tag">✦ EFFORTLESS BILINGUAL</div>
+                <h3 data-i18n="p3_h">Read along in 9 languages — and turn insights into flashcards.</h3>
+                <p data-i18n="p3_p">Follow foreign podcasts effortlessly with side-by-side bilingual subtitles, translated takeaways, and 1-click Anki flashcards so every episode grows both your knowledge and vocabulary.</p>
               </div>
-            </div>
+            </article>
 
-            <div class="engine-specs">
-              <article class="spec-card">
-                <div class="spec-tag">Apple Neural Engine · CoreML</div>
-                <h3>Senko Zero-Token Diarization</h3>
-                <p>Runs Pyannote VAD and CAM++ speaker embeddings directly on Apple Neural Engine at ~548× real-time — eliminating fragile gated Hugging Face tokens forever.</p>
-              </article>
-
-              <article class="spec-card">
-                <div class="spec-tag">Apple MLX · Native Code-Switching</div>
-                <h3>Qwen3-ASR-1.7B-8bit On-Device</h3>
-                <p>Handles English, Mandarin Chinese, Japanese, Korean, and rapid mid-sentence bilingual code-switching with remarkable technical term fidelity.</p>
-              </article>
-
-              <article class="spec-card">
-                <div class="spec-tag">Zero Telemetry · Local Vault</div>
-                <h3>Hardware-Grade Privacy by Default</h3>
-                <p>Zero analytics, zero tracking servers. API keys live strictly in <code>chmod 0600 ~/.podlocal/config.json</code> or system <strong>iOS Keychain</strong> — or run 100% air-gapped with Ollama.</p>
-              </article>
-            </div>
+            <article class="pain-card">
+              <div class="pain-before" data-i18n="p4_before">“A guest gave amazing advice on hiring a few weeks ago… which episode was it in, and at what minute?!”</div>
+              <div>
+                <div class="pain-after-label" data-i18n="p4_tag">✦ ASK YOUR LIBRARY</div>
+                <h3 data-i18n="p4_h">Ask any question. Jump straight to the exact second they said it.</h3>
+                <p data-i18n="p4_p">Ask across one episode or your entire library in plain language. Every answer includes clickable <code>[14:32]</code> timestamps that play the exact moment immediately.</p>
+              </div>
+            </article>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           ACT 3: INTERACTIVE LIVE STUDIO WORKBENCH
+           ACT 3: TRY IT RIGHT HERE IN 10 SECONDS (RELATABLE INTERACTIVE STUDIO)
            ================================================================ -->
-      <section class="section" id="studio" aria-labelledby="studio-heading">
+      <section class="section" id="experience" aria-labelledby="exp-heading">
         <div class="container">
           <div class="section-header reveal">
-            <div class="section-kicker" data-i18n="stu_kicker">02 · INTERACTIVE AI PODCAST STUDIO</div>
-            <h2 class="section-title" id="studio-heading" data-i18n="stu_title">
-              Bilingual notes, cited Ask AI, native iOS &amp; zero lock-in exports.
+            <div class="section-kicker" data-i18n="exp_kicker">02 · TRY IT RIGHT HERE</div>
+            <h2 class="section-title" id="exp-heading" data-i18n="exp_title">
+              See what a 2-hour podcast feels like inside PodLocal.
             </h2>
-            <p class="section-desc" data-i18n="stu_desc">
-              Test the 9-language bilingual switcher, try timestamp-cited Ask AI RAG, inspect real desktop &amp; SwiftUI iOS v1.4 screens, and preview live Obsidian/Notion/Anki outputs — or jump straight into the full interactive reader demo.
+            <p class="section-desc" data-i18n="exp_desc">
+              Switch translation languages live, ask a real question, browse the Mac &amp; iPhone apps, or preview how cleanly your highlights land in Notion and Obsidian.
             </p>
           </div>
 
           <div class="glass-panel studio-shell reveal">
             <div class="studio-topbar">
-              <div class="studio-tabs" role="tablist" aria-label="Interactive Studio Views">
-                <button type="button" class="studio-tab is-active" role="tab" aria-selected="true" data-studio-tab="bilingual">🌐 9-Language Bilingual</button>
-                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="ask">✦ Ask Episode (⌘J)</button>
-                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="screens">📱 Web &amp; iOS v1.4 Showcase</button>
-                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="exports">📦 Live Export Preview</button>
+              <div class="studio-tabs" role="tablist" aria-label="Interactive Product Preview">
+                <button type="button" class="studio-tab is-active" role="tab" aria-selected="true" data-studio-tab="bilingual" data-i18n="tab_bi">🌐 Bilingual Reading</button>
+                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="ask" data-i18n="tab_ask">✦ Ask Your Library</button>
+                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="screens" data-i18n="tab_screens">📱 Mac &amp; iPhone Views</button>
+                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-studio-tab="exports" data-i18n="tab_notes">📝 Your Notes Apps</button>
               </div>
-              <a class="nav-pill-btn" href="./demo/">Open Full Demo ↗</a>
+              <a class="nav-pill-btn" href="./demo/" data-i18n="open_full_demo">Open Full Demo ↗</a>
             </div>
 
             <div class="studio-body">
-              <!-- Pane 1: Live 9-Language Bilingual Notes -->
+              <!-- Pane 1: Relatable Bilingual Reading -->
               <div class="studio-pane is-active" data-studio-pane="bilingual">
-                <div class="lang-bar" aria-label="Choose target bilingual language">
+                <div class="lang-bar" aria-label="Choose your reading language">
                   <button type="button" class="lang-chip is-active" data-target-lang="zh">中文</button>
                   <button type="button" class="lang-chip" data-target-lang="ja">日本語</button>
                   <button type="button" class="lang-chip" data-target-lang="ko">한국어</button>
@@ -488,254 +445,207 @@
                   <button type="button" class="lang-chip" data-target-lang="fr">Français</button>
                   <button type="button" class="lang-chip" data-target-lang="de">Deutsch</button>
                   <button type="button" class="lang-chip" data-target-lang="pt">Português</button>
-                  <button type="button" class="lang-chip" data-target-lang="none">Monolingual (None)</button>
+                  <button type="button" class="lang-chip" data-target-lang="none">English Only</button>
                 </div>
 
                 <div class="bilingual-card">
                   <div class="note-col">
                     <div class="note-col-head">
-                      <span>Synced Speaker Highlights</span>
-                      <span id="live-trans-badge">中文 · Bilingual</span>
+                      <span>Highlighted Moments</span>
+                      <span id="live-trans-badge">中文 · Side-by-Side</span>
                     </div>
 
                     <div class="quote-item">
                       <div class="quote-meta">
-                        <span><strong>Speaker A · ML Systems Architect</strong></span>
-                        <button type="button" class="ts-pill" title="Click to trigger acoustic jump">[08:14]</button>
+                        <span><strong>Guest · Author &amp; Founder</strong></span>
+                        <button type="button" class="ts-pill" title="Click to jump to this exact second">[12:40]</button>
                       </div>
-                      <p class="quote-text">Combining CoreML diarization (6.13s) with Qwen3-ASR MLX (35.91s) on Apple Silicon transcribes a 56-minute podcast locally in ~42 seconds — zero cloud uploads, zero HF_TOKEN.</p>
-                      <p class="quote-trans" id="live-trans-1">在 Apple Silicon 上结合 CoreML 说话人分离（6.13秒）与 Qwen3-ASR MLX 语音识别（35.91秒），56 分钟长播客仅需约 42 秒即可完成本地转写——全程零云端上传、零 HF_TOKEN。</p>
+                      <p class="quote-text">Most people consume 10 hours of great podcasts a week and retain almost none of it. The shift happens the moment you capture just three takeaways right after listening.</p>
+                      <p class="quote-trans" id="live-trans-1">大多数人每周听 10 小时优质播客，却几乎什么都没留下。真正的改变发生在你听完后立刻留住那 3 个核心洞见的瞬间。</p>
                     </div>
 
                     <div class="quote-item is-brass">
                       <div class="quote-meta">
-                        <span><strong>Speaker B · Host</strong></span>
-                        <button type="button" class="ts-pill" title="Click to trigger acoustic jump">[38:11]</button>
+                        <span><strong>Host</strong></span>
+                        <button type="button" class="ts-pill" title="Click to jump to this exact second">[27:15]</button>
                       </div>
-                      <p class="quote-text">Your knowledge base should never be locked behind a $20/month SaaS wall. PodLocal exports directly to Obsidian, Notion MCP, Logseq, Anki flashcards, and Tana Paste on your own disk.</p>
-                      <p class="quote-trans" id="live-trans-2">知识库不该被锁在每月 20 美元的 SaaS 订阅里。PodLocal 直接输出 Obsidian、Notion MCP、Logseq、Anki 记忆卡和 Tana Paste，永久留在你自己的硬盘。</p>
+                      <p class="quote-text">Great creative work rarely comes from working longer hours — it comes from protecting two uninterrupted hours every morning before checking messages.</p>
+                      <p class="quote-trans" id="live-trans-2">出色的创造性工作很少靠加班堆出来，而是靠每天早晨在打开消息之前，守住两小时不被打断的深度专注时间。</p>
                     </div>
                   </div>
 
                   <div class="note-col">
                     <div class="note-col-head">
-                      <span>Structured Episode Blueprint</span>
-                      <span>7 Podwise Sections</span>
+                      <span>What You Get Automatically</span>
+                      <span>Ready in &lt; 1 min</span>
                     </div>
                     <div class="quote-item">
-                      <div class="quote-meta"><span>Executive Summary &amp; Mindmap</span><span>Auto-Generated</span></div>
-                      <p class="quote-text">Every episode generates 7 structured editorial modules: <strong>Key Takeaways</strong>, <strong>Interactive 2-Level Mindmap</strong>, <strong>Chapter Timeline</strong>, <strong>Q&amp;A Highlights</strong>, <strong>[[Glossary]] Terms</strong>, <strong>Bilingual Transcript</strong>, and <strong>Cross-Episode Citations</strong>.</p>
+                      <div class="quote-meta"><span>3-Minute Executive Summary &amp; Mindmap</span><span>Auto-Crafted</span></div>
+                      <p class="quote-text">Skim the whole episode at a glance: <strong>Core Takeaways</strong>, an expandable <strong>Visual Mindmap</strong>, <strong>Smart Chapters</strong>, <strong>Key Q&amp;As</strong>, and a clean <strong>Glossary</strong> of unfamiliar concepts.</p>
                     </div>
                     <div class="quote-item is-brass">
-                      <div class="quote-meta"><span>Interactive Audio &amp; Bookmarklet</span><span>PWA + Lock Screen</span></div>
-                      <p class="quote-text">Click any <code>[MM:SS]</code> pill to scrub the synced player instantly, drag the <strong>Send to PodLocal</strong> bookmarklet to capture episodes from any browser tab, and control playback from iOS/macOS Lock Screen MediaSession.</p>
+                      <div class="quote-meta"><span>Tap Any Timestamp to Hear It Live</span><span>Synced Audio</span></div>
+                      <p class="quote-text">Never scrub back and forth blindly again. Tap any <code>[MM:SS]</code> badge to hear the speaker's exact tone and emphasis, or tap <strong>Clip Highlight</strong> on iPhone while walking.</p>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Pane 2: Ask Episode Cited RAG -->
+              <!-- Pane 2: Relatable Ask Your Library -->
               <div class="studio-pane" data-studio-pane="ask">
                 <div class="ask-sandbox">
-                  <div class="ask-prompts" aria-label="Sample Ask AI Questions">
-                    <button type="button" class="ask-prompt-btn is-active" data-ask-key="speed">
-                      <strong>⚡ How fast is local transcription?</strong><br />
-                      <span>Compare Apple Silicon MLX/CoreML speed vs cloud queues</span>
+                  <div class="ask-prompts" aria-label="Try asking a question">
+                    <button type="button" class="ask-prompt-btn is-active" data-ask-key="habits">
+                      <strong>💡 What were the 3 daily habits the guest recommended?</strong><br />
+                      <span>Get a crisp checklist with exact timestamps</span>
                     </button>
-                    <button type="button" class="ask-prompt-btn" data-ask-key="privacy">
-                      <strong>🔒 Does any audio or API key leave my device?</strong><br />
-                      <span>Inspect Keychain, chmod 0600 vault &amp; offline Ollama mode</span>
+                    <button type="button" class="ask-prompt-btn" data-ask-key="burnout">
+                      <strong>🌿 Where did they talk about avoiding burnout?</strong><br />
+                      <span>Find the exact minute across a 2-hour episode</span>
                     </button>
-                    <button type="button" class="ask-prompt-btn" data-ask-key="pkm">
-                      <strong>📦 How does export to Obsidian, Notion &amp; Anki work?</strong><br />
-                      <span>See all 11 open plain-text &amp; API export targets</span>
+                    <button type="button" class="ask-prompt-btn" data-ask-key="summary">
+                      <strong>⏱️ Summarize the core message in 30 seconds</strong><br />
+                      <span>Decide if an episode is worth a full listen</span>
                     </button>
                   </div>
 
                   <div class="ask-answer-box">
-                    <div class="ask-answer-badge" id="ask-demo-badge">✦ Grounded in 3 transcript spans · Local RAG</div>
+                    <div class="ask-answer-badge" id="ask-demo-badge">✦ Answered from exact quotes · Tap any timestamp to jump</div>
                     <div class="ask-answer-body" id="ask-demo-body">
-                      On Apple Silicon (M-series), PodLocal processes a 55:57 episode in <strong>42.04 seconds total (~75× real-time)</strong>: Senko CoreML runs Pyannote VAD + CAM++ speaker diarization on the Apple Neural Engine in <strong>6.13s (~548× RT)</strong> with zero <code>HF_TOKEN</code>, followed by <code>mlx-community/Qwen3-ASR-1.7B-8bit</code> transcription in <strong>35.91s (~93× RT)</strong> across 234 speaker turns.
+                      The guest shared three simple daily anchors that compound over years: <strong>(1) Protect the first 2 hours</strong> of the morning before opening email or chat, <strong>(2) Capture 3 takeaways</strong> from everything you listen to or read so ideas actually stick, and <strong>(3) Take a 20-minute phone-free walk</strong> each afternoon to let your subconscious connect dots.
                     </div>
                     <div class="ask-citations" id="ask-demo-cites">
-                      <button type="button" class="ts-pill">[08:14] CoreML ANE Diarization</button>
-                      <button type="button" class="ts-pill">[14:32] Qwen3-ASR-1.7B MLX</button>
-                      <button type="button" class="ts-pill">[19:05] Linux faster-whisper Fallback</button>
+                      <button type="button" class="ts-pill">[12:40] Capture 3 Takeaways</button>
+                      <button type="button" class="ts-pill">[27:15] Morning Deep Focus</button>
+                      <button type="button" class="ts-pill">[41:08] Phone-Free Walks</button>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Pane 3: Real Web & iOS v1.4 Screenshots -->
+              <!-- Pane 3: Real Mac & iPhone Product Screens -->
               <div class="studio-pane" data-studio-pane="screens">
                 <div class="gallery-grid">
                   <figure class="shot-card">
-                    <img src="./assets/web/webui-dark.jpg" alt="PodLocal Dark Mode Interactive Web Reader with 2-level Mindmap and Cross-Episode Search" loading="lazy" width="1440" height="900" />
+                    <img src="./assets/web/webui-dark.jpg" alt="PodLocal Dark Mode reading view with visual mindmap and search" loading="lazy" width="1440" height="900" />
                     <figcaption class="shot-cap">
-                      <strong>Web Reader · Dark Studio Mode</strong>
-                      Interactive 2-level Mindmap, synced chapters &amp; ⌘K full-library search
+                      <strong>Calm Dark Reading Studio</strong>
+                      Visual mindmap, clean chapters &amp; instant search across every episode
                     </figcaption>
                   </figure>
                   <figure class="shot-card">
-                    <img src="./assets/web/webui-ask.jpg" alt="PodLocal Ask This Episode (Cmd+J) grounded Q&A drawer with clickable timestamp citations" loading="lazy" width="1440" height="900" />
+                    <img src="./assets/web/webui-ask.jpg" alt="PodLocal Ask AI panel answering podcast questions with clickable timestamps" loading="lazy" width="1440" height="900" />
                     <figcaption class="shot-cap">
-                      <strong>Ask This Episode (⌘J) &amp; Library (⌘⇧J)</strong>
-                      Timestamp-cited RAG answers that jump audio straight to the quote
+                      <strong>Ask Any Episode or Your Whole Library</strong>
+                      Get grounded answers with clickable timestamps straight to the quote
                     </figcaption>
                   </figure>
                   <figure class="shot-card">
-                    <img src="./assets/web/webui-reader.jpg" alt="PodLocal Light Mode Web Reader with synced audio player and bilingual notes" loading="lazy" width="1440" height="900" />
+                    <img src="./assets/web/webui-reader.jpg" alt="PodLocal Light Mode bilingual reader with synced audio player" loading="lazy" width="1440" height="900" />
                     <figcaption class="shot-cap">
                       <strong>Editorial Bilingual Reader</strong>
-                      Clean light typography, 9-language translation toggle &amp; 1-click exports
+                      Warm paper-like reading mode with 9-language translation &amp; 1-click export
                     </figcaption>
                   </figure>
                 </div>
 
                 <div class="ios-showcase-strip">
                   <figure class="shot-card is-ios">
-                    <img src="./assets/web/ios-player.jpg" alt="PodLocal native SwiftUI iOS Now Playing screen with live bilingual subtitles and Clip Highlight" loading="lazy" width="540" height="900" />
-                    <figcaption class="shot-cap"><strong>iOS Now Playing</strong>Live bilingual subtitles &amp; 1-tap Clip</figcaption>
+                    <img src="./assets/web/ios-player.jpg" alt="PodLocal iPhone Now Playing with live bilingual subtitles and 1-tap highlight clip" loading="lazy" width="540" height="900" />
+                    <figcaption class="shot-cap"><strong>Live Bilingual Subtitles</strong>Follow along &amp; save highlights in 1 tap</figcaption>
                   </figure>
                   <figure class="shot-card is-ios">
-                    <img src="./assets/web/ios-library.jpg" alt="PodLocal iOS Library view with offline downloads and synced notes" loading="lazy" width="540" height="900" />
-                    <figcaption class="shot-cap"><strong>iOS Library</strong>Offline downloads &amp; Mac companion sync</figcaption>
+                    <img src="./assets/web/ios-library.jpg" alt="PodLocal iPhone Library with offline episodes and notes" loading="lazy" width="540" height="900" />
+                    <figcaption class="shot-cap"><strong>Your Offline Library</strong>Listen on flights &amp; subways seamlessly</figcaption>
                   </figure>
                   <figure class="shot-card is-ios">
-                    <img src="./assets/web/ios-discover.jpg" alt="PodLocal iOS Discover view showing real-time Apple Podcasts Top Charts across 8 countries" loading="lazy" width="540" height="900" />
-                    <figcaption class="shot-cap"><strong>iOS Discover</strong>Real-time 8-country Apple Top Charts</figcaption>
+                    <img src="./assets/web/ios-discover.jpg" alt="PodLocal iPhone Discover screen with global Apple Podcasts Top Charts" loading="lazy" width="540" height="900" />
+                    <figcaption class="shot-cap"><strong>Discover Great Shows</strong>Browse live Top Charts across 8 countries</figcaption>
                   </figure>
                   <figure class="shot-card is-ios">
-                    <img src="./assets/web/ios-settings.jpg" alt="PodLocal iOS visual AI provider settings with Keychain API key storage" loading="lazy" width="540" height="900" />
-                    <figcaption class="shot-cap"><strong>iOS BYO AI Keys</strong>10+ providers stored in iOS Keychain</figcaption>
+                    <img src="./assets/web/ios-settings.jpg" alt="PodLocal iPhone AI settings supporting free tiers and local models" loading="lazy" width="540" height="900" />
+                    <figcaption class="shot-cap"><strong>Pick Your AI in 1 Tap</strong>Free local models or your own favorite AI</figcaption>
                   </figure>
                 </div>
               </div>
 
-              <!-- Pane 4: Live Export Code Preview -->
+              <!-- Pane 4: Friendly Notes App Preview -->
               <div class="studio-pane" data-studio-pane="exports">
-                <div class="export-tabs" role="tablist" aria-label="Export Format Previews">
-                  <button type="button" class="lang-chip is-active" data-export-fmt="obsidian">Obsidian Vault (.md)</button>
-                  <button type="button" class="lang-chip" data-export-fmt="notion">Notion MCP / REST</button>
-                  <button type="button" class="lang-chip" data-export-fmt="anki">Anki Flashcards (.tsv)</button>
-                  <button type="button" class="lang-chip" data-export-fmt="tana">Tana Paste</button>
-                  <button type="button" class="lang-chip" data-export-fmt="readwise">Readwise CSV / API</button>
+                <div class="export-tabs" role="tablist" aria-label="Choose your notes app">
+                  <button type="button" class="lang-chip is-active" data-export-fmt="notion">Notion</button>
+                  <button type="button" class="lang-chip" data-export-fmt="obsidian">Obsidian</button>
+                  <button type="button" class="lang-chip" data-export-fmt="anki">Anki Flashcards</button>
+                  <button type="button" class="lang-chip" data-export-fmt="readwise">Readwise</button>
+                  <button type="button" class="lang-chip" data-export-fmt="apple">Apple Notes / Bear</button>
                 </div>
-                <pre class="code-block" id="export-code-view">---
-title: "Inside Apple Silicon &amp; Local AI Audio"
-podcast: "Local-First Engineering"
-speakers: [Host, ML Systems Architect]
-target_language: zh
-tags: [podcast, apple-silicon, mlx, local-ai]
----
+                <pre class="code-block" id="export-code-view">🎙️ Episode Note · Ready for Notion (Formatted Callouts + Toggles)
 
-&gt; [!summary] Executive Takeaway
-&gt; Senko CoreML (6.13s) + Qwen3-ASR MLX (35.91s) achieves ~75× real-time local transcription on Apple Silicon with zero cloud ASR keys.
+💡 Key Takeaways
+• [12:40] Capture 3 takeaways right after listening so great ideas actually compound.
+• [27:15] Protect two uninterrupted morning hours before checking messages.
+• [41:08] A 20-minute phone-free walk unlocks your best creative thinking.
 
-- [08:14] **[[Apple Neural Engine]]** — Pyannote VAD + CAM++ runs completely locally without gated HF_TOKEN.
-- [14:32] **[[Qwen3-ASR-1.7B-8bit]]** — Native EN/ZH/JA/KO mid-sentence code-switching.</pre>
+▸ Toggle: Full Bilingual Transcript &amp; Chapter Timeline (Synced Timestamps)</pre>
               </div>
             </div>
 
             <div class="studio-footer-cta">
-              <p><strong>Want the full zero-install Web Reader?</strong> Browse 2 complete bilingual episodes, live Settings presets, collapsible Mindmaps, synced audio &amp; downloads.</p>
-              <a class="btn btn-primary" href="./demo/">Launch Full Interactive Demo →</a>
+              <p data-i18n="demo_bar_text"><strong>Want to click around the real app?</strong> Try 2 full sample episodes, live audio sync, mindmaps, Ask AI &amp; exports right in your browser — zero sign-up.</p>
+              <a class="btn btn-primary" href="./demo/" data-i18n="demo_bar_btn">Try Full Interactive Demo →</a>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           ACT 4: 14 AI PLATFORMS × 15+ INPUTS × 11 PKM EXPORTS
+           ACT 4: HOW IT WORKS IN 3 SIMPLE STEPS
            ================================================================ -->
-      <section class="section" id="ecosystem" aria-labelledby="eco-heading">
+      <section class="section" id="how" aria-labelledby="how-heading">
         <div class="container">
           <div class="section-header reveal">
-            <div class="section-kicker" data-i18n="eco_kicker">03 · OPEN ECOSYSTEM MATRIX</div>
-            <h2 class="section-title" id="eco-heading" data-i18n="eco_title">
-              14 AI platforms. 15+ podcast sources. 11 PKM &amp; study exports.
+            <div class="section-kicker" data-i18n="how_kicker">03 · EFFORTLESS BY DESIGN</div>
+            <h2 class="section-title" id="how-heading" data-i18n="how_title">
+              From any podcast link to lasting notes in 3 simple steps.
             </h2>
-            <p class="section-desc" data-i18n="eco_desc">
-              Configure any model visually in <code>⚙️ Settings (⌘,)</code> with live connection tests — from 100% offline Ollama to generous free tiers and frontier cloud models — and ingest episodes from anywhere on the web.
+            <p class="section-desc" data-i18n="how_desc">
+              No complicated setup, no migrating away from the shows you already follow, and no uploading private audio to someone else's cloud.
             </p>
           </div>
 
-          <div class="eco-grid reveal">
-            <article class="eco-card">
-              <h3>14 AI Platforms (BYO &amp; Local)</h3>
-              <p>1-click presets with latest Dec 2026 model rosters, direct key links, and local <code>0600</code> / Keychain storage.</p>
-              <div class="pill-cloud">
-                <span class="pill-chip is-free">Ollama (Free Local)</span>
-                <span class="pill-chip is-free">LM Studio</span>
-                <span class="pill-chip is-free">vLLM / MLX-LM</span>
-                <span class="pill-chip is-free">Google Gemini (Free Tier)</span>
-                <span class="pill-chip is-free">Groq (Ultra-Fast Free)</span>
-                <span class="pill-chip is-free">OpenRouter (450+ Models)</span>
-                <span class="pill-chip is-free">SiliconFlow (CN Free)</span>
-                <span class="pill-chip">Anthropic Claude</span>
-                <span class="pill-chip">OpenAI GPT</span>
-                <span class="pill-chip">DeepSeek V4</span>
-                <span class="pill-chip">xAI Grok</span>
-                <span class="pill-chip">Together AI</span>
-                <span class="pill-chip">Mistral AI</span>
-                <span class="pill-chip">Custom OpenAI API</span>
-              </div>
+          <div class="steps-grid reveal">
+            <article class="step-card">
+              <div class="step-num">01</div>
+              <h3 data-i18n="s1_h">Pick any show you already love</h3>
+              <p data-i18n="s1_p">Search inside PodLocal, import your subscriptions, or paste a link from <strong>Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Substack</strong> — or even drop in your own voice memo or meeting recording.</p>
             </article>
 
-            <article class="eco-card">
-              <h3>15+ Universal Podcast Inputs</h3>
-              <p>Built-in Apple iTunes discovery, RSS/OPML auto-watch (<code>podlocal watch</code>), browser bookmarklet, and direct URLs.</p>
-              <div class="pill-cloud">
-                <span class="pill-chip is-brass">Apple Podcasts</span>
-                <span class="pill-chip is-brass">Spotify (oEmbed→RSS)</span>
-                <span class="pill-chip is-brass">Xiaoyuzhou (小宇宙)</span>
-                <span class="pill-chip">Overcast</span>
-                <span class="pill-chip">Pocket Casts</span>
-                <span class="pill-chip">Castro</span>
-                <span class="pill-chip">Substack Podcasts</span>
-                <span class="pill-chip">Snipd Links</span>
-                <span class="pill-chip">YouTube (yt-dlp)</span>
-                <span class="pill-chip">Podbean / Castbox</span>
-                <span class="pill-chip">Transistor / Buzzsprout</span>
-                <span class="pill-chip">RSS / Atom / OPML</span>
-                <span class="pill-chip">JSON-LD Web Pages</span>
-                <span class="pill-chip">Local MP3/M4A/WAV/FLAC</span>
-              </div>
+            <article class="step-card">
+              <div class="step-num">02</div>
+              <h3 data-i18n="s2_h">Distilled privately in under a minute</h3>
+              <p data-i18n="s2_p">PodLocal transcribes a full 1-hour episode in ~45 seconds directly on your Mac (no waiting in cloud queues, no account needed), then crafts structured takeaways, chapters, a mindmap, and optional bilingual translation.</p>
             </article>
 
-            <article class="eco-card">
-              <h3>11 Zero-Lock-In Exports</h3>
-              <p>Export a single episode or batch-export your entire library with <code>--export all-pkm</code> in plain-text open formats.</p>
-              <div class="pill-cloud">
-                <span class="pill-chip is-brass">Obsidian Vault</span>
-                <span class="pill-chip is-brass">Notion (MCP + REST)</span>
-                <span class="pill-chip is-brass">Readwise (API + CSV)</span>
-                <span class="pill-chip">Logseq Outliner</span>
-                <span class="pill-chip">Anki Flashcards (.tsv)</span>
-                <span class="pill-chip">Tana Paste (#podcast)</span>
-                <span class="pill-chip">Markdown (Bear / Craft)</span>
-                <span class="pill-chip">Bilingual SRT</span>
-                <span class="pill-chip">Bilingual WebVTT</span>
-                <span class="pill-chip">Standalone Offline HTML</span>
-                <span class="pill-chip">Structured JSON</span>
-              </div>
+            <article class="step-card">
+              <div class="step-num">03</div>
+              <h3 data-i18n="s3_h">Read, ask &amp; keep in your own apps</h3>
+              <p data-i18n="s3_p">Ask follow-up questions to jump straight to the exact quote, or send everything in one click to <strong>Notion, Obsidian, Readwise, Anki, Logseq, Tana, or Apple Notes</strong> — yours forever, even offline.</p>
             </article>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           ACT 5: SEMANTIC COMPARISON TABLE (GEO / SEO FEATURED SNIPPET)
+           ACT 5: SIMPLE HUMAN COMPARISON TABLE
            ================================================================ -->
       <section class="section" id="compare" aria-labelledby="compare-heading">
         <div class="container">
           <div class="section-header reveal">
-            <div class="section-kicker" data-i18n="cmp_kicker">04 · FACTUAL COMPARISON</div>
+            <div class="section-kicker" data-i18n="cmp_kicker">04 · WHY LISTENERS SWITCH</div>
             <h2 class="section-title" id="compare-heading" data-i18n="cmp_title">
-              PodLocal vs. Podwise, Snipd &amp; DIY Whisper Scripts
+              Everything you love about paid AI podcast apps — without the monthly bill.
             </h2>
             <p class="section-desc" data-i18n="cmp_desc">
-              Why pay $15–$39/month to upload audio to closed servers when Apple Silicon &amp; open-weight models run faster on your own hardware?
+              A straightforward comparison of what matters in everyday listening.
             </p>
           </div>
 
@@ -743,76 +653,60 @@ tags: [podcast, apple-silicon, mlx, local-ai]
             <table class="compare-table">
               <thead>
                 <tr>
-                  <th scope="col">Capability</th>
-                  <th scope="col" class="col-podlocal">PodLocal (Open Source)</th>
-                  <th scope="col">Podwise (SaaS)</th>
+                  <th scope="col">What Matters to Listeners</th>
+                  <th scope="col" class="col-podlocal">PodLocal</th>
+                  <th scope="col">Podwise</th>
                   <th scope="col">Snipd / Castmagic</th>
-                  <th scope="col">DIY Whisper Scripts</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>Cost &amp; License</td>
-                  <td class="col-podlocal">$0 Forever (MIT License)</td>
+                  <td>Monthly Cost</td>
+                  <td class="col-podlocal">$0 Forever (No Subscription)</td>
                   <td>$15–$20 / month</td>
                   <td>$10–$39 / month</td>
-                  <td>Paid ASR + LLM API bills</td>
                 </tr>
                 <tr>
-                  <td>Speed (56-min episode)</td>
-                  <td class="col-podlocal">~42–45s (~75× RT) on Apple Silicon</td>
+                  <td>Wait Time (1-Hour Episode)</td>
+                  <td class="col-podlocal">~45 seconds on your Mac</td>
                   <td>Cloud upload + queue wait</td>
                   <td>Cloud processing wait</td>
-                  <td>Upload + API polling</td>
                 </tr>
                 <tr>
-                  <td>Platforms &amp; Clients</td>
-                  <td class="col-podlocal">macOS App · Docker · PWA · Native iOS v1.4 · CLI</td>
-                  <td>Cloud web / app only</td>
-                  <td>Mobile / Cloud only</td>
-                  <td>Single-OS terminal scripts</td>
+                  <td>Privacy &amp; Offline Ownership</td>
+                  <td class="col-podlocal">100% on your device · Zero tracking</td>
+                  <td>Stored on cloud servers</td>
+                  <td>Stored on cloud servers</td>
                 </tr>
                 <tr>
-                  <td>Audio Privacy</td>
-                  <td class="col-podlocal">100% on-device / self-hosted</td>
-                  <td>3rd-party cloud servers</td>
-                  <td>3rd-party cloud servers</td>
-                  <td>3rd-party API servers</td>
+                  <td>Bilingual Reading &amp; Subtitles</td>
+                  <td class="col-podlocal">9 languages included free</td>
+                  <td>Paid tier only</td>
+                  <td>Limited languages</td>
                 </tr>
                 <tr>
-                  <td>ASR Keys / HF_TOKEN</td>
-                  <td class="col-podlocal">Zero ASR keys · Zero HF_TOKEN</td>
-                  <td>Paid SaaS account</td>
-                  <td>Paid SaaS account</td>
-                  <td>OpenAI key + gated HF_TOKEN</td>
+                  <td>Ask Across All Your Episodes</td>
+                  <td class="col-podlocal">Included free w/ [MM:SS] audio jumps</td>
+                  <td>Paid tier only</td>
+                  <td>Paid tier only</td>
                 </tr>
                 <tr>
-                  <td>AI Model Freedom</td>
-                  <td class="col-podlocal">14 platforms (Free Ollama/Gemini/Groq + Claude/GPT/DeepSeek)</td>
-                  <td>Closed cloud LLM</td>
-                  <td>Closed cloud LLM</td>
-                  <td>Hardcoded 1 provider</td>
+                  <td>Choose Your Favorite AI</td>
+                  <td class="col-podlocal">Free offline AI, free Gemini/Groq, Claude, GPT &amp; DeepSeek</td>
+                  <td>Locked to 1 closed AI</td>
+                  <td>Locked to 1 closed AI</td>
                 </tr>
                 <tr>
-                  <td>Ask Episode &amp; Library RAG</td>
-                  <td class="col-podlocal">Single (⌘J) + Cross-Episode (⌘⇧J) w/ [MM:SS] audio jumps</td>
-                  <td>Paid tier</td>
-                  <td>Paid tier</td>
-                  <td>None</td>
-                </tr>
-                <tr>
-                  <td>Multilingual Bilingual</td>
-                  <td class="col-podlocal">9 target languages (EN/ZH/JA/KO/ES/FR/DE/PT) or monolingual</td>
-                  <td>Paid tier</td>
-                  <td>Limited</td>
-                  <td>Manual prompt engineering</td>
-                </tr>
-                <tr>
-                  <td>PKM &amp; Study Exports</td>
-                  <td class="col-podlocal">11 open formats (Obsidian, Notion, Readwise, Logseq, Anki, Tana, SRT/VTT, HTML)</td>
+                  <td>Keep Your Notes Anywhere</td>
+                  <td class="col-podlocal">Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes</td>
                   <td>Notion / Readwise</td>
                   <td>Readwise / Notion</td>
-                  <td>Plain text only</td>
+                </tr>
+                <tr>
+                  <td>Mac, iPhone &amp; Web</td>
+                  <td class="col-podlocal">Mac App · Native iPhone App · Web · PC/Linux</td>
+                  <td>Web / Mobile</td>
+                  <td>Mobile / Web</td>
                 </tr>
               </tbody>
             </table>
@@ -821,172 +715,191 @@ tags: [podcast, apple-silicon, mlx, local-ai]
       </section>
 
       <!-- ================================================================
-           ACT 6: DOWNLOAD & RUN EVERYWHERE
+           ACT 6: CONSUMER-FIRST GET STARTED (+ OPTIONAL DEVELOPER DRAWER)
            ================================================================ -->
-      <section class="section" id="install" aria-labelledby="install-heading">
+      <section class="section" id="get-started" aria-labelledby="start-heading">
         <div class="container">
           <div class="section-header reveal">
-            <div class="section-kicker" data-i18n="ins_kicker">05 · DOWNLOAD &amp; RUN EVERYWHERE</div>
-            <h2 class="section-title" id="install-heading" data-i18n="ins_title">
-              macOS App, zero-clone uvx, Docker + Ollama, native iOS, or Agent Skill.
+            <div class="section-kicker" data-i18n="ins_kicker">05 · START IN 30 SECONDS</div>
+            <h2 class="section-title" id="start-heading" data-i18n="ins_title">
+              Free to try. Easy to love. Zero account required.
             </h2>
             <p class="section-desc" data-i18n="ins_desc">
-              Pick the workflow that fits your machine — go from zero to local AI podcast studio in under 30 seconds.
+              Try it right now in your browser, double-click the Mac app, or listen on iPhone.
             </p>
           </div>
 
-          <div class="glass-panel install-box reveal">
-            <div class="install-tabs" role="tablist" aria-label="Installation Methods">
-              <button type="button" class="studio-tab is-active" role="tab" aria-selected="true" data-install-tab="uvx">⚡ Zero-Clone uvx</button>
-              <button type="button" class="studio-tab" role="tab" aria-selected="false" data-install-tab="macos">🍎 macOS App</button>
-              <button type="button" class="studio-tab" role="tab" aria-selected="false" data-install-tab="docker">🐳 Docker + Ollama</button>
-              <button type="button" class="studio-tab" role="tab" aria-selected="false" data-install-tab="ios">📱 Native SwiftUI iOS</button>
-              <button type="button" class="studio-tab" role="tab" aria-selected="false" data-install-tab="agent">🤖 AI Agent Skill</button>
-            </div>
+          <div class="download-hero-grid reveal">
+            <article class="dl-card is-featured">
+              <div>
+                <div class="dl-icon" aria-hidden="true">🌐</div>
+                <h3 data-i18n="dl1_h">Try Live in Browser</h3>
+                <p data-i18n="dl1_p">Zero download and zero sign-up. Click through real bilingual podcast notes, mindmaps, Ask AI, and exports right now.</p>
+              </div>
+              <a class="btn btn-primary" href="./demo/" data-i18n="dl1_btn">Open Live Demo →</a>
+            </article>
 
-            <div class="install-pane is-active" data-install-pane="uvx">
-              <p class="section-desc">Try the full local Web Reader on macOS or Linux in seconds with zero <code>git clone</code> and zero virtual environment setup:</p>
-              <div class="cmd-card">
-                <pre id="cmd-uvx">uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo</pre>
-                <button type="button" class="copy-btn" data-copy-target="cmd-uvx">Copy</button>
+            <article class="dl-card">
+              <div>
+                <div class="dl-icon" aria-hidden="true">🍎</div>
+                <h3 data-i18n="dl2_h">Download for Mac</h3>
+                <p data-i18n="dl2_p">Unzip and double-click <strong>PodLocal.app</strong> — no coding, no terminal. Transcribes a 1-hour episode privately on Apple Silicon in ~45 seconds.</p>
               </div>
-              <p class="section-desc">Or install permanently (auto-selects MLX on Apple Silicon or <code>faster-whisper</code> on Linux/Intel):</p>
-              <div class="cmd-card">
-                <pre id="cmd-install">git clone https://github.com/JinghaoZhao/podlocal.git &amp;&amp; cd podlocal &amp;&amp; bash install.sh</pre>
-                <button type="button" class="copy-btn" data-copy-target="cmd-install">Copy</button>
-              </div>
-            </div>
+              <a class="btn btn-ghost" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer" data-i18n="dl2_btn">Download Mac App ↗</a>
+            </article>
 
-            <div class="install-pane" data-install-pane="macos">
-              <p class="section-desc"><strong>Double-click, zero terminal required.</strong> Download <code>PodLocal-macOS-AppleSilicon.zip</code> from GitHub Releases, unzip, and open <strong>PodLocal.app</strong> — it automatically bootstraps <code>uv</code>, starts the Apple Silicon MLX studio, and opens <code>http://127.0.0.1:8765</code>.</p>
-              <div class="hero-ctas" style="margin-top:20px;margin-bottom:0;">
-                <a class="btn btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Download PodLocal.app (GitHub Releases) ↗</a>
+            <article class="dl-card">
+              <div>
+                <div class="dl-icon" aria-hidden="true">📱</div>
+                <h3 data-i18n="dl3_h">iPhone App (iOS)</h3>
+                <p data-i18n="dl3_p">Listen on the go with live bilingual subtitles, 1-tap highlight clips, 8-country Top Charts, offline downloads, and Share Sheet capture.</p>
               </div>
-            </div>
-
-            <div class="install-pane" data-install-pane="docker">
-              <p class="section-desc">Multi-arch (<code>linux/amd64</code> + <code>linux/arm64</code>) prebuilt image for Linux, Windows, NAS, and NVIDIA GPU servers:</p>
-              <div class="cmd-card">
-                <pre id="cmd-docker">docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest</pre>
-                <button type="button" class="copy-btn" data-copy-target="cmd-docker">Copy</button>
-              </div>
-              <p class="section-desc">Or spin up a 100% air-gapped offline stack with an Ollama sidecar:</p>
-              <div class="cmd-card">
-                <pre id="cmd-compose">docker compose --profile ollama up -d &amp;&amp; docker compose exec ollama ollama pull qwen3:8b</pre>
-                <button type="button" class="copy-btn" data-copy-target="cmd-compose">Copy</button>
-              </div>
-            </div>
-
-            <div class="install-pane" data-install-pane="ios">
-              <p class="section-desc"><strong>Native SwiftUI iOS App (v1.4, iOS 17+, zero external SPM dependencies):</strong> Standalone podcast player &amp; AI note studio with real-time 8-country Apple Top Charts, synced bilingual subtitles, 1-tap highlight clips, iOS Keychain BYO AI keys, Share Extension, and optional LAN/Tailscale sync with your Mac or Docker server.</p>
-              <div class="hero-ctas" style="margin-top:20px;margin-bottom:0;">
-                <a class="btn btn-primary" href="https://github.com/JinghaoZhao/podlocal/tree/main/apps/ios" target="_blank" rel="noopener noreferrer">Explore apps/ios/ in Xcode ↗</a>
-                <a class="btn btn-ghost" href="./support/">iOS Setup &amp; Support</a>
-              </div>
-            </div>
-
-            <div class="install-pane" data-install-pane="agent">
-              <p class="section-desc">Give <strong>Claude Code, Antigravity, Codex, or Cursor</strong> native local podcast transcription, bilingual synthesis (zero extra LLM keys!), and direct Notion MCP sync:</p>
-              <div class="cmd-card">
-                <pre id="cmd-skill">npx skills add JinghaoZhao/podlocal -g</pre>
-                <button type="button" class="copy-btn" data-copy-target="cmd-skill">Copy</button>
-              </div>
-              <p class="section-desc">Need a pure lightweight Agent Skill without the Web UI, Docker, or iOS app? Check out sister project <a href="https://github.com/JinghaoZhao/podcast-agent-skill" target="_blank" rel="noopener noreferrer" style="color:var(--iris-bright);text-decoration:underline;">podcast-agent-skill</a>.</p>
-            </div>
+              <a class="btn btn-ghost" href="./support/" data-i18n="dl3_btn">iPhone Setup Guide →</a>
+            </article>
           </div>
+
+          <!-- Clean Collapsible Drawer for Developers, Docker Self-Hosters & AI Agents -->
+          <details class="dev-drawer reveal">
+            <summary>
+              <span data-i18n="dev_summary">⚙️ For Developers, Self-Hosters &amp; AI Agents (CLI · Docker · Ollama · Technical Specs)</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </summary>
+            <div class="dev-drawer-body">
+              <div class="install-tabs" role="tablist" aria-label="Developer Installation Options">
+                <button type="button" class="studio-tab is-active" role="tab" aria-selected="true" data-install-tab="uvx">One-Line uvx</button>
+                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-install-tab="docker">Docker + Ollama</button>
+                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-install-tab="agent">AI Agent Skill</button>
+                <button type="button" class="studio-tab" role="tab" aria-selected="false" data-install-tab="specs">Under the Hood</button>
+              </div>
+
+              <div class="install-pane is-active" data-install-pane="uvx">
+                <p class="section-desc" style="font-size:0.92rem;">Launch the local Web Reader on macOS or Linux with zero <code>git clone</code>:</p>
+                <div class="cmd-card">
+                  <pre id="cmd-uvx">uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo</pre>
+                  <button type="button" class="copy-btn" data-copy-target="cmd-uvx">Copy</button>
+                </div>
+              </div>
+
+              <div class="install-pane" data-install-pane="docker">
+                <p class="section-desc" style="font-size:0.92rem;">Multi-arch (<code>linux/amd64</code> + <code>linux/arm64</code>) self-hosted container with optional 100% offline Ollama sidecar:</p>
+                <div class="cmd-card">
+                  <pre id="cmd-docker">docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest</pre>
+                  <button type="button" class="copy-btn" data-copy-target="cmd-docker">Copy</button>
+                </div>
+                <div class="cmd-card">
+                  <pre id="cmd-compose">docker compose --profile ollama up -d &amp;&amp; docker compose exec ollama ollama pull qwen3:8b</pre>
+                  <button type="button" class="copy-btn" data-copy-target="cmd-compose">Copy</button>
+                </div>
+              </div>
+
+              <div class="install-pane" data-install-pane="agent">
+                <p class="section-desc" style="font-size:0.92rem;">Add PodLocal as a local podcast skill for Claude Code, Antigravity, Codex, or Cursor (or use lightweight sister repo <a href="https://github.com/JinghaoZhao/podcast-agent-skill" target="_blank" rel="noopener noreferrer" style="color:var(--iris-bright);text-decoration:underline;">podcast-agent-skill</a>):</p>
+                <div class="cmd-card">
+                  <pre id="cmd-skill">npx skills add JinghaoZhao/podlocal -g</pre>
+                  <button type="button" class="copy-btn" data-copy-target="cmd-skill">Copy</button>
+                </div>
+              </div>
+
+              <div class="install-pane" data-install-pane="specs">
+                <p class="section-desc" style="font-size:0.92rem;">
+                  <strong>Verified Local Speed (55:57 audio):</strong> 42.04s total (~75× real-time on Apple Silicon) via Senko CoreML speaker diarization (6.13s, zero <code>HF_TOKEN</code>) + <code>Qwen3-ASR-1.7B-8bit</code> MLX (35.91s), with automatic <code>faster-whisper</code> fallback on Linux/Windows/CUDA. Supports 14 AI platforms (Ollama, LM Studio, Gemini, Groq, OpenRouter, Claude, OpenAI, DeepSeek, SiliconFlow, Grok, Together, Mistral, vLLM, Custom) &amp; 11 open export formats. MIT Open Source on <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer" style="color:var(--iris-bright);text-decoration:underline;">GitHub ↗</a>.
+                </p>
+              </div>
+            </div>
+          </details>
         </div>
       </section>
 
       <!-- ================================================================
-           ACT 7: AUTHORITATIVE FAQ (1:1 PARITY WITH FAQPage JSON-LD)
+           ACT 7: EVERYDAY FAQ (1:1 PARITY WITH FAQPage JSON-LD)
            ================================================================ -->
       <section class="section" id="faq" aria-labelledby="faq-heading">
         <div class="container">
           <div class="section-header reveal">
-            <div class="section-kicker" data-i18n="faq_kicker">06 · FREQUENTLY ASKED QUESTIONS</div>
+            <div class="section-kicker" data-i18n="faq_kicker">06 · QUESTIONS &amp; ANSWERS</div>
             <h2 class="section-title" id="faq-heading" data-i18n="faq_title">
-              Straight answers on local privacy, speed &amp; AI workflows.
+              Clear answers before you start.
             </h2>
           </div>
 
           <div class="faq-grid reveal">
             <details class="faq-item" open>
               <summary>
-                <span>What is the best open-source, local-first alternative to Podwise and Snipd?</span>
+                <span>Is PodLocal really free? What is the catch?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                <strong>PodLocal</strong> is an MIT-licensed, open-source alternative to Podwise and Snipd that runs locally on macOS Apple Silicon, Linux/Windows Docker, Web PWA, and native SwiftUI iOS. Unlike $15–$39/month cloud subscriptions, PodLocal costs <strong>$0</strong>, transcribes locally at <strong>~75× real-time</strong>, supports 14 AI providers, and exports to 11 open formats.
+                <strong>Yes — 100% free and open source (MIT License)</strong> with zero monthly subscription and no paywalled features. Because transcription runs directly on your own computer instead of our servers, there's no cloud bill to pass on to you. For AI summaries, use free offline models (like Ollama), generous free tiers (Google Gemini or Groq), or any AI key you already own.
               </div>
             </details>
 
             <details class="faq-item" open>
               <summary>
-                <span>How fast is local podcast transcription on Apple Silicon?</span>
+                <span>How is PodLocal different from Podwise and Snipd?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                On Apple Silicon, PodLocal processes a <strong>55:57 episode in 42.04 seconds (~75× real-time)</strong>: Senko CoreML completes Pyannote VAD + CAM++ speaker diarization on the Apple Neural Engine in <strong>6.13s (~548× RT)</strong>, and <code>mlx-community/Qwen3-ASR-1.7B-8bit</code> transcribes 234 speaker turns in <strong>35.91s (~93× RT)</strong>.
+                Podwise and Snipd charge <strong>$10–$39/month</strong> and process your audio in cloud queues. PodLocal is <strong>$0 forever</strong>, turns a 1-hour show into notes in ~45 seconds right on your Mac, keeps everything privately on your device, includes 9-language bilingual reading, and exports to 11 apps with zero lock-in.
               </div>
             </details>
 
             <details class="faq-item">
               <summary>
-                <span>Does PodLocal require an OpenAI Whisper key or Hugging Face token?</span>
+                <span>Do I need to know how to code or use the terminal?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                <strong>No.</strong> PodLocal needs zero cloud transcription API keys and zero gated <code>HF_TOKEN</code>. Both speaker diarization (Senko CoreML) and ASR (Qwen3-ASR MLX on macOS, <code>faster-whisper</code> on Linux/Windows/Docker) run completely locally.
+                <strong>Not at all.</strong> On Mac, download <strong>PodLocal.app</strong> and double-click it like any normal app. On iPhone, open the native iOS app and start listening right away. You can also test everything in your browser at <a href="./demo/" style="color:var(--iris-bright);text-decoration:underline;">podlocal.madvincent.app/demo/</a> with zero download.
               </div>
             </details>
 
             <details class="faq-item">
               <summary>
-                <span>Can I run PodLocal 100% offline with free local LLMs?</span>
+                <span>Can PodLocal help me follow English, Japanese, or foreign podcasts?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                <strong>Yes.</strong> PodLocal includes 1-click presets for <strong>Ollama</strong> (<code>qwen3:8b</code>, <code>gemma4:12b</code>, <code>deepseek-r1:8b</code>), <strong>LM Studio</strong>, and <strong>vLLM / MLX-LM / llama.cpp</strong>, plus a Docker Compose <code>--profile ollama</code> stack so zero audio or notes ever leave your machine.
+                <strong>Yes!</strong> PodLocal generates side-by-side bilingual takeaways, chapters, and synced transcripts across <strong>9 languages</strong> (English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português, or monolingual) — and can automatically create Anki flashcards so new phrases stick.
               </div>
             </details>
 
             <details class="faq-item">
               <summary>
-                <span>Which PKM and study tools does PodLocal export to?</span>
+                <span>Are my private podcasts, meetings, and voice memos kept private?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                PodLocal exports to <strong>11 open formats</strong>: Obsidian (YAML frontmatter, callouts, <code>[[wiki-links]]</code>), Notion (MCP &amp; REST API), Readwise (API &amp; CSV with <code>time_offset</code>), Logseq, Anki flashcards (<code>.tsv</code>), Tana Paste (<code>#podcast</code>), Universal Markdown (Bear / Apple Notes / Craft / Capacities), SRT, VTT, Standalone HTML, and JSON.
+                <strong>Yes.</strong> PodLocal has zero user accounts, zero tracking, and zero analytics. Audio transcription runs locally on your own device, and if you pick an offline AI like Ollama, zero audio or text ever leaves your machine.
               </div>
             </details>
 
             <details class="faq-item">
               <summary>
-                <span>Which podcast platforms and URLs are supported?</span>
+                <span>Which podcast apps and websites does PodLocal work with?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                Built-in Apple iTunes search and RSS/OPML auto-watch, plus direct links from <strong>Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Xiaoyuzhou (小宇宙), YouTube, Snipd, Podbean, Castbox, Transistor, Buzzsprout</strong>, JSON-LD web pages, and local audio files.
+                Search any show inside PodLocal or paste links from <strong>Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack, Snipd</strong>, RSS/OPML feeds, or drop in your own MP3, M4A, or WAV files.
               </div>
             </details>
 
             <details class="faq-item">
               <summary>
-                <span>Does PodLocal have an iPhone / iOS app?</span>
+                <span>Which note-taking and study apps can I export my highlights to?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                <strong>Yes.</strong> PodLocal includes a native SwiftUI iOS app (iOS 17+, v1.4) with real-time 8-country Apple Top Charts, synced bilingual subtitles, 1-tap highlight clipping, 10+ BYO AI providers stored in iOS Keychain, a Share Extension, and optional Mac/Docker companion sync.
+                Export in one click to <strong>Notion, Obsidian, Readwise, Anki Flashcards, Logseq, Tana, clean Markdown for Apple Notes / Bear / Craft</strong>, bilingual SRT &amp; VTT subtitles, standalone offline HTML, and JSON.
               </div>
             </details>
 
             <details class="faq-item">
               <summary>
-                <span>How can AI coding agents use PodLocal?</span>
+                <span>Can I use PodLocal on my iPhone as well as my Mac or PC?</span>
                 <span class="faq-plus" aria-hidden="true">+</span>
               </summary>
               <div class="faq-body">
-                Install with <code>npx skills add JinghaoZhao/podlocal -g</code> (or sister repo <code>JinghaoZhao/podcast-agent-skill</code>) to give Claude Code, Antigravity, Codex, and Cursor local podcast transcription and zero-extra-key bilingual synthesis.
+                <strong>Yes!</strong> PodLocal includes a native SwiftUI iPhone app (iOS 17+) with live bilingual subtitles, 1-tap highlight clips, 8-country Apple Top Charts, offline downloads, and Share Sheet capture — alongside the Mac app, Web app, and Linux/Windows Docker option.
               </div>
             </details>
           </div>
@@ -997,32 +910,30 @@ tags: [podcast, apple-silicon, mlx, local-ai]
       <section class="section" style="padding-top:20px;">
         <div class="container">
           <div class="glass-panel final-cta reveal">
-            <h2 data-i18n="final_h2">Own every insight you hear. Forever.</h2>
-            <p data-i18n="final_p">Explore the full interactive Web Reader in your browser with zero installation — or run locally on your Mac, Linux, Docker, or iPhone in 30 seconds.</p>
+            <h2 data-i18n="final_h2">Your next favorite podcast shouldn't fade by tomorrow.</h2>
+            <p data-i18n="final_p">Try the interactive Web Reader in seconds with zero sign-up — or download PodLocal free for Mac &amp; iPhone.</p>
             <div class="hero-ctas">
-              <a class="btn btn-primary" href="./demo/">🚀 Launch Live Interactive Demo</a>
-              <a class="btn btn-ghost" href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">View Source on GitHub ↗</a>
+              <a class="btn btn-primary" href="./demo/" data-i18n="final_cta1">✨ Try Live Demo (No Sign-Up)</a>
+              <a class="btn btn-ghost" href="#get-started" data-i18n="final_cta2">Download Free</a>
             </div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Footer with Full GEO/SEO Machine-Readable Links -->
+    <!-- Footer with Clean Navigation + GEO/SEO Discovery Links -->
     <footer class="site-footer">
       <div class="container footer-grid">
         <div class="footer-meta">
-          <strong>PodLocal</strong> · MIT Open Source · Created by <a href="https://zhaojinghao.com/" target="_blank" rel="noopener noreferrer">Jinghao Zhao</a>
+          <strong>PodLocal</strong> · Free &amp; Open Source (MIT) · Made by <a href="https://zhaojinghao.com/" target="_blank" rel="noopener noreferrer">Jinghao Zhao</a>
         </div>
         <nav class="footer-links" aria-label="Footer Links">
-          <a href="./demo/">Interactive Demo</a>
-          <a href="./privacy/">Privacy Policy</a>
+          <a href="./demo/">Live Demo</a>
+          <a href="./privacy/">Privacy</a>
           <a href="./support/">Support</a>
-          <a href="./llms.txt">llms.txt</a>
-          <a href="./llms-full.txt">llms-full.txt</a>
-          <a href="./sitemap.xml">Sitemap</a>
           <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://github.com/JinghaoZhao/podcast-agent-skill" target="_blank" rel="noopener noreferrer">Agent Skill</a>
+          <a href="./llms.txt">llms.txt</a>
+          <a href="./sitemap.xml">Sitemap</a>
         </nav>
       </div>
     </footer>

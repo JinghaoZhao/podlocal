@@ -6,26 +6,22 @@ import { AcousticCoreScene } from './scene.js';
 let scene = null;
 const canvas = document.getElementById('acoustic-canvas');
 
-function initThreeScene() {
-  if (!canvas) return;
-  try {
-    scene = new AcousticCoreScene(canvas);
-  } catch (err) {
-    console.warn('[PodLocal 3D] WebGL fallback active:', err);
-  }
+try {
+  if (canvas) scene = new AcousticCoreScene(canvas);
+} catch (err) {
+  console.warn('[PodLocal 3D] WebGL fallback active:', err);
 }
 
-initThreeScene();
-
-// Subtle acoustic pulse when clicking non-interactive space
+// Gentle soundwave ripple on non-interactive canvas taps
 document.addEventListener('pointerdown', (e) => {
   if (!scene) return;
-  const tag = e.target.closest('a, button, input, summary, pre, code');
-  if (!tag) scene.triggerPulse(0.85);
+  if (!e.target.closest('a, button, input, summary, pre, code')) {
+    scene.triggerPulse(0.85);
+  }
 });
 
 /* ==========================================================================
-   2. 3D Core Mode Switcher & Real-Time Web Audio FFT Toggle
+   2. 3D Story Mode Switcher & Ambient Audio Toggle
    ========================================================================== */
 const modeBtns = document.querySelectorAll('[data-3d-mode]');
 modeBtns.forEach((btn) => {
@@ -42,34 +38,37 @@ modeBtns.forEach((btn) => {
   });
 });
 
-// Resume scroll-choreographed 3D morphing seamlessly once the visitor scrolls into the story
-window.addEventListener('scroll', () => {
-  if (scene && scene.modeOverride && window.scrollY > window.innerHeight * 0.55) {
-    scene.modeOverride = null;
-  }
-}, { passive: true });
+window.addEventListener(
+  'scroll',
+  () => {
+    if (scene && scene.modeOverride && window.scrollY > window.innerHeight * 0.55) {
+      scene.modeOverride = null;
+    }
+  },
+  { passive: true }
+);
 
 const audioButtons = document.querySelectorAll('[data-audio-toggle]');
 audioButtons.forEach((btn) => {
   btn.addEventListener('click', async () => {
     if (!scene) return;
     const active = await scene.toggleAudio();
+    const isZh = document.documentElement.lang === 'zh-CN';
     audioButtons.forEach((b) => {
       b.classList.toggle('is-active', active);
       b.setAttribute('aria-pressed', String(active));
       const labelEl = b.querySelector('[data-audio-label]');
       if (labelEl) {
-        const isZh = document.documentElement.lang === 'zh-CN';
         labelEl.textContent = active
-          ? (isZh ? '声波响应中' : 'Audio Live')
-          : (isZh ? '开启 3D 声波' : 'Audio Core');
+          ? isZh ? '声波律动中' : 'Listening'
+          : isZh ? '感受声波' : 'Sound On';
       }
     });
   });
 });
 
 /* ==========================================================================
-   3. Interactive Studio Workbench Tabs
+   3. Interactive Tabs
    ========================================================================== */
 function bindTabGroup(tabSelector, paneSelector, attrName) {
   const tabs = document.querySelectorAll(tabSelector);
@@ -94,46 +93,46 @@ bindTabGroup('[data-studio-tab]', '[data-studio-pane]', 'data-studio-tab');
 bindTabGroup('[data-install-tab]', '[data-install-pane]', 'data-install-tab');
 
 /* ==========================================================================
-   4. Live 9-Language Bilingual Translation Preview
+   4. Relatable Live 9-Language Bilingual Reader Preview
    ========================================================================== */
 const BILINGUAL_DATA = {
   zh: {
-    label: '中文 · Bilingual',
-    q1: '在 Apple Silicon 上结合 CoreML 说话人分离（6.13秒）与 Qwen3-ASR MLX 语音识别（35.91秒），56 分钟长播客仅需约 42 秒即可完成本地转写——全程零云端上传、零 HF_TOKEN。',
-    q2: '知识库不该被锁在每月 20 美元的 SaaS 订阅里。PodLocal 直接输出 Obsidian、Notion MCP、Logseq、Anki 记忆卡和 Tana Paste，永久留在你自己的硬盘。',
+    label: '中文 · Side-by-Side',
+    q1: '大多数人每周听 10 小时优质播客，却几乎什么都没留下。真正的改变发生在你听完后立刻留住那 3 个核心洞见的瞬间。',
+    q2: '出色的创造性工作很少靠加班堆出来，而是靠每天早晨在打开消息之前，守住两小时不被打断的深度专注时间。',
   },
   ja: {
-    label: '日本語 · Bilingual',
-    q1: 'Apple Silicon 上で CoreML 話者分離（6.13秒）と Qwen3-ASR MLX（35.91秒）を組み合わせることで、56分のポッドキャストを約42秒で完全ローカル文字起こしできます。',
-    q2: '知識ベースを月額20ドルのクラウドに閉じ込める必要はありません。Obsidian、Notion MCP、Logseq、Anki、Tana へ直接エクスポートできます。',
+    label: '日本語 · Side-by-Side',
+    q1: '多くの人は毎週10時間もの素晴らしいポッドキャストを聴いても、ほとんど忘れてしまいます。聴き終えた直後に3つの気づきを残すだけで世界が変わります。',
+    q2: '優れた創造的な仕事は長時間労働からではなく、毎朝メッセージを開く前の邪魔されない2時間を守ることから生まれます。',
   },
   ko: {
-    label: '한국어 · Bilingual',
-    q1: 'Apple Silicon에서 CoreML 화자 분리(6.13초)와 Qwen3-ASR MLX(35.91초)를 결합하면 56분 분량의 팟캐스트를 클라우드 키 없이 약 42초 만에 로컬에서 전사할 수 있습니다.',
-    q2: '지식 베이스가 월 20달러 SaaS에 갇혀서는 안 됩니다. Obsidian, Notion MCP, Logseq, Anki, Tana로 바로 내보낼 수 있습니다.',
+    label: '한국어 · Side-by-Side',
+    q1: '대부분의 사람들은 매주 10시간씩 훌륭한 팟캐스트를 듣지만 거의 기억하지 못합니다. 들은 직후 핵심 인사이트 3가지만 남겨도 완전히 달라집니다.',
+    q2: '뛰어난 창의적 성과는 오래 일하는 데서 나오지 않습니다. 매일 아침 메시지를 확인하기 전 방해받지 않는 2시간을 지키는 데서 나옵니다.',
   },
   es: {
-    label: 'Español · Bilingual',
-    q1: 'Al combinar diarización CoreML (6.13s) con Qwen3-ASR MLX (35.91s) en Apple Silicon, un episodio de 56 minutos se transcribe localmente en ~42 segundos sin claves en la nube.',
-    q2: 'Tu base de conocimiento nunca debería quedar atrapada en un SaaS de $20/mes. Exporta directamente a Obsidian, Notion MCP, Logseq, Anki y Tana.',
+    label: 'Español · Side-by-Side',
+    q1: 'La mayoría escucha 10 horas de grandes podcasts a la semana y no retiene casi nada. Todo cambia en cuanto guardas solo tres ideas clave al terminar.',
+    q2: 'El gran trabajo creativo rara vez nace de jornadas más largas, sino de proteger dos horas sin interrupciones cada mañana antes de abrir mensajes.',
   },
   fr: {
-    label: 'Français · Bilingual',
-    q1: 'En combinant la diarisation CoreML (6,13 s) et Qwen3-ASR MLX (35,91 s) sur Apple Silicon, un podcast de 56 minutes est transcrit localement en ~42 secondes sans clé cloud.',
-    q2: 'Votre base de connaissances ne devrait jamais dépendre d’un abonnement à 20 $/mois. Exportez vers Obsidian, Notion MCP, Logseq, Anki et Tana.',
+    label: 'Français · Side-by-Side',
+    q1: 'La plupart des gens écoutent 10 heures d’excellents podcasts par semaine sans presque rien retenir. Tout change dès que l’on garde trois idées clés juste après.',
+    q2: 'Un grand travail créatif vient rarement d’horaires rallongés, mais de deux heures préservées chaque matin avant même d’ouvrir ses messages.',
   },
   de: {
-    label: 'Deutsch · Bilingual',
-    q1: 'Durch CoreML-Sprecherdiarisierung (6,13 s) und Qwen3-ASR MLX (35,91 s) auf Apple Silicon wird ein 56-Minuten-Podcast in ~42 Sekunden komplett lokal transkribiert.',
-    q2: 'Dein Wissensarchiv gehört auf deine Festplatte — nicht in ein 20-$/Monat-Abo. Direkter Export nach Obsidian, Notion MCP, Logseq, Anki und Tana.',
+    label: 'Deutsch · Side-by-Side',
+    q1: 'Die meisten hören jede Woche 10 Stunden großartige Podcasts und behalten fast nichts davon. Der Wandel beginnt, sobald man direkt danach drei Kernideen festhält.',
+    q2: 'Herausragende kreative Arbeit entsteht selten durch längere Tage, sondern durch zwei geschützte, ungestörte Morgenstunden vor den ersten Nachrichten.',
   },
   pt: {
-    label: 'Português · Bilingual',
-    q1: 'Combinando diarização CoreML (6,13s) e Qwen3-ASR MLX (35,91s) no Apple Silicon, um episódio de 56 minutos é transcrito localmente em ~42 segundos sem chaves na nuvem.',
-    q2: 'Sua base de conhecimento não deve ficar presa em um SaaS de US$ 20/mês. Exporte direto para Obsidian, Notion MCP, Logseq, Anki e Tana.',
+    label: 'Português · Side-by-Side',
+    q1: 'A maioria das pessoas ouve 10 horas de ótimos podcasts por semana e quase não retém nada. A virada acontece ao salvar apenas três aprendizados logo após ouvir.',
+    q2: 'Um grande trabalho criativo raramente vem de trabalhar mais horas — vem de proteger duas horas sem interrupções toda manhã antes de abrir mensagens.',
   },
   none: {
-    label: 'Monolingual (Clean EN)',
+    label: 'English Only',
     q1: '',
     q2: '',
   },
@@ -163,7 +162,6 @@ langChips.forEach((chip) => {
   });
 });
 
-// Timestamp pills trigger acoustic pulse + toast feedback
 document.querySelectorAll('.ts-pill').forEach((pill) => {
   pill.addEventListener('click', () => {
     if (scene) scene.triggerPulse(0.65);
@@ -178,26 +176,26 @@ document.querySelectorAll('.ts-pill').forEach((pill) => {
 });
 
 /* ==========================================================================
-   5. Ask Episode (⌘J) Interactive Cited RAG Sandbox
+   5. Relatable Ask Your Library Demo
    ========================================================================== */
 const ASK_QA = {
-  speed: {
-    badge: '✦ Grounded in 3 transcript spans · Local RAG',
+  habits: {
+    badge: '✦ Answered from exact quotes · Tap any timestamp to jump',
     answer:
-      'On Apple Silicon (M-series), PodLocal processes a 55:57 episode in <strong>42.04 seconds total (~75× real-time)</strong>: Senko CoreML runs Pyannote VAD + CAM++ speaker diarization on the Apple Neural Engine in <strong>6.13s (~548× RT)</strong> with zero <code>HF_TOKEN</code>, followed by <code>mlx-community/Qwen3-ASR-1.7B-8bit</code> transcription in <strong>35.91s (~93× RT)</strong> across 234 speaker turns.',
-    citations: ['[08:14] CoreML ANE Diarization', '[14:32] Qwen3-ASR-1.7B MLX', '[19:05] Linux faster-whisper Fallback'],
+      'The guest shared three simple daily anchors that compound over years: <strong>(1) Protect the first 2 hours</strong> of the morning before opening email or chat, <strong>(2) Capture 3 takeaways</strong> from everything you listen to or read so ideas actually stick, and <strong>(3) Take a 20-minute phone-free walk</strong> each afternoon to let your subconscious connect dots.',
+    citations: ['[12:40] Capture 3 Takeaways', '[27:15] Morning Deep Focus', '[41:08] Phone-Free Walks'],
   },
-  privacy: {
-    badge: '✦ Grounded in 2 architecture spans · Zero Cloud ASR',
+  burnout: {
+    badge: '✦ Found across 2 chapters · Instant audio jump ready',
     answer:
-      'PodLocal is <strong>100% local-first with zero telemetry</strong>. Audio never leaves your machine for transcription, API keys are stored strictly with <code>chmod 0600</code> in <code>~/.podlocal/config.json</code> (or <strong>iOS Keychain</strong> on iPhone), and pairing with <strong>Ollama</strong> (<code>qwen3:8b</code> / <code>gemma4:12b</code>) or <strong>LM Studio</strong> achieves 100% air-gapped offline synthesis.',
-    citations: ['[24:18] Local Keychain & 0600 Vault', '[31:40] Air-Gapped Ollama Sidecar'],
+      'Around minute 34, the guest explains that burnout rarely comes from hard work — it comes from <strong>fragmented attention with no visible finish line</strong>. Their rule: define one meaningful outcome before noon, close open tabs, and treat rest as part of the creative cycle rather than a guilt-ridden reward.',
+    citations: ['[34:12] Why Burnout Happens', '[38:50] Setting a Clear Finish Line'],
   },
-  pkm: {
-    badge: '✦ Grounded in 3 export spans · 11 Open Formats',
+  summary: {
+    badge: '✦ 30-second episode overview · Decide before you commit 2 hours',
     answer:
-      'Every episode exports to <strong>11 open formats</strong> in one click or CLI flag (<code>--export all-pkm</code>): Obsidian YAML + callouts + <code>[[wiki-links]]</code>, exact Podwise-grade Notion MCP/REST Markdown, Readwise Highlights API/CSV with <code>time_offset</code>, Logseq outliner, Anki 2.1.54+ `.tsv` flashcards, Tana Paste `#podcast` supertags, SRT/VTT bilingual subtitles, Standalone HTML, and structured JSON.',
-    citations: ['[38:11] Zero Lock-In Plain-Text PKM', '[44:27] Anki & Readwise Time Offsets'],
+      '<strong>Core Thesis:</strong> Modern knowledge workers don’t suffer from a shortage of information — they suffer from forgetting what they already heard. By pairing deliberate morning focus with a lightweight habit of capturing and revisiting highlights, you get 10× more value from half the input.',
+    citations: ['[04:15] Opening Thesis', '[12:40] Why Ideas Fade', '[52:30] Closing Action Plan'],
   },
 };
 
@@ -229,48 +227,44 @@ askBtns.forEach((btn) => {
 });
 
 /* ==========================================================================
-   6. Export Code Preview Switcher
+   6. Friendly Notes App Export Preview
    ========================================================================== */
 const EXPORT_SAMPLES = {
+  notion: `🎙️ Episode Note · Ready for Notion (Formatted Callouts + Toggles)
+
+💡 Key Takeaways
+• [12:40] Capture 3 takeaways right after listening so great ideas actually compound.
+• [27:15] Protect two uninterrupted morning hours before checking messages.
+• [41:08] A 20-minute phone-free walk unlocks your best creative thinking.
+
+▸ Toggle: Full Bilingual Transcript & Chapter Timeline (Synced Timestamps)`,
   obsidian: `---
-title: "Inside Apple Silicon & Local AI Audio"
-podcast: "Local-First Engineering"
-speakers: [Host, ML Systems Architect]
-target_language: zh
-tags: [podcast, apple-silicon, mlx, local-ai]
+title: "Deep Focus & Making Ideas Stick"
+podcast: "Creative Habits Show"
+tags: [podcast, habits, deep-work, creativity]
 ---
 
-> [!summary] Executive Takeaway
-> Senko CoreML (6.13s) + Qwen3-ASR MLX (35.91s) achieves ~75× real-time local transcription on Apple Silicon with zero cloud ASR keys.
+> [!summary] 3-Minute Recap
+> True creative momentum comes from protecting morning focus and capturing 3 takeaways from every episode you love.
 
-- [08:14] **[[Apple Neural Engine]]** — Pyannote VAD + CAM++ runs completely locally without gated HF_TOKEN.
-- [14:32] **[[Qwen3-ASR-1.7B-8bit]]** — Native EN/ZH/JA/KO mid-sentence code-switching.`,
-  notion: `<callout icon="🎙️" color="purple_bg">
-**PodLocal Structured Note** · 55:57 · 75× RT Local MLX · 9-Language Bilingual
-</callout>
+- [12:40] **[[Active Recall]]** — Capturing 3 takeaways turns passive listening into lasting knowledge.
+- [27:15] **[[Deep Focus]]** — Two quiet morning hours beat ten distracted hours.`,
+  anki: `Front (Question / Concept)                     | Back (Memorable Answer)
+-----------------------------------------------|----------------------------------------------------
+What is the "3-Takeaway Rule" for podcasts?    | Write down or save 3 core ideas right after listening so insights compound instead of fading.
+Why does a 20-min phone-free walk boost ideas? | It gives your mind quiet space to connect concepts without new notifications interrupting.`,
+  readwise: `Highlight                                                                 | Timestamp | Note
+--------------------------------------------------------------------------|-----------|--------------------
+"Protect two uninterrupted hours every morning before checking messages." | 27:15     | Morning anchor rule
+"Capture just three takeaways right after listening."                     | 12:40     | Turning audio to memory`,
+  apple: `# Deep Focus & Making Ideas Stick
 
-### Key Insights
-- **Zero-Key Speaker Diarization** \`[08:14]\` — Senko CoreML runs on Apple Neural Engine (~548× RT).
-- **14 AI Platforms** \`[24:18]\` — Switch seamlessly between Free Ollama, Gemini, Groq, Claude & DeepSeek.
+Key Highlights
+1. Capture 3 takeaways right after listening (12:40)
+2. Protect two uninterrupted morning hours before checking messages (27:15)
+3. Take a 20-minute phone-free walk every afternoon (41:08)
 
-<toggle>
-  Full Synced Bilingual Transcript (234 turns)
-</toggle>`,
-  anki: `#separator:tab
-#html:true
-#deck:PodLocal::Local-First Engineering
-#tags column:3
-What makes Senko CoreML ideal for local podcast diarization?	Runs Pyannote VAD + CAM++ on Apple Neural Engine in 6.13s (~548× RT) with zero HF_TOKEN.	podlocal apple-silicon
-How do you run PodLocal zero-clone in one command?	uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo	podlocal cli`,
-  tana: `%%tana%%
-- Inside Apple Silicon & Local AI Audio #podcast
-  - Show:: Local-First Engineering
-  - Speed:: 75× Real-Time (42.04s / 55:57)
-  - Highlights::
-    - [08:14] Senko CoreML eliminates gated HF_TOKEN for local speaker diarization
-    - [38:11] Export once to Obsidian, Notion, Readwise, Logseq, Anki & Tana`,
-  readwise: `Highlight,Title,Author,URL,Note,Location,Location Type
-"Senko CoreML + Qwen3-ASR MLX processes a 56-min episode in ~42s with zero cloud keys.","Inside Apple Silicon & Local AI Audio","Local-First Engineering","https://podlocal.madvincent.app/demo/","Key benchmark [08:14]",494,time_offset`,
+Clean Markdown ready to paste straight into Apple Notes, Bear, or Craft.`,
 };
 
 const expBtns = document.querySelectorAll('[data-export-fmt]');
@@ -287,7 +281,7 @@ expBtns.forEach((btn) => {
 });
 
 /* ==========================================================================
-   7. One-Click Copy Buttons
+   7. One-Click Copy Buttons (inside Developer Drawer)
    ========================================================================== */
 document.querySelectorAll('[data-copy-target]').forEach((btn) => {
   btn.addEventListener('click', async () => {
@@ -309,7 +303,7 @@ document.querySelectorAll('[data-copy-target]').forEach((btn) => {
 });
 
 /* ==========================================================================
-   8. Scroll Reveal IntersectionObserver
+   8. Scroll Reveal
    ========================================================================== */
 const reveals = document.querySelectorAll('.reveal');
 if ('IntersectionObserver' in window) {
@@ -330,53 +324,99 @@ if ('IntersectionObserver' in window) {
 }
 
 /* ==========================================================================
-   9. Instant Bilingual UI Toggle (EN <-> 中文)
+   9. Natural Human Bilingual UI Toggle (EN <-> 中文)
    ========================================================================== */
 const I18N = {
   zh: {
-    nav_engine: '75× 引擎',
-    nav_studio: '交互工作室',
-    nav_eco: '生态矩阵',
-    nav_compare: '横向对比',
-    nav_install: '下载运行',
+    brand_tag: '永久免费',
+    nav_why: '为什么用它',
+    nav_try: '在线体验',
+    nav_how: '怎么用',
+    nav_compare: '产品对比',
+    nav_get: '免费下载',
     nav_faq: '常见问题',
-    nav_demo: '打开完整 Demo →',
-    eyebrow: '开源 · MIT 协议 · APPLE SILICON 75× 实时 · iOS v1.4',
-    hero_h1_1: '把每一期播客，炼成你的',
-    hero_h1_2: '本地 AI 知识宇宙。',
+    nav_demo: '体验 Demo →',
+    eyebrow: '永久免费 · 隐私留在本地 · 支持 MAC / IPHONE / 网页',
+    hero_h1_1: '听过的好播客，',
+    hero_h1_2: '再也不忘。',
     hero_lead:
-      '<strong>PodLocal</strong> 是开源、本地优先的 AI 播客客户端与知识库（Podwise & Snipd 零订阅平替）。在 Apple Silicon 上 <strong>42 秒转写 56 分钟长播客（约 75× 实时）</strong>，零云端 ASR 密钥、零 HF_TOKEN；内置 <strong>14 大 AI 平台</strong>、<strong>9 语种双语精读</strong>、带时间戳跳转的 <strong>Ask AI 问答</strong>，以及 <strong>11 种 PKM / 学习格式导出</strong>。',
-    cta_demo: '进入完整交互 Demo',
-    cta_audio: '开启 3D 声波',
-    cta_github: 'GitHub 源码',
-    hud_title: '3D 声学知识内核',
-    hud_hint: '点击背景触发声波脉冲 · 随滚动自动演进形态',
-    m1_l: '56 分钟播客本地转写（Apple Silicon ~75× 实时）',
-    m2_l: '永久开源 MIT（告别 $15–$20/月 订阅）',
-    m3_l: '14 大 AI 平台（免费 Ollama / Gemini / Groq / DeepSeek）',
-    m4_l: '11 种无锁导出（Obsidian · Notion · Readwise · Anki）',
-    eng_kicker: '01 · APPLE SILICON 与跨平台引擎',
-    eng_title: '56 分钟音频，42 秒本地出稿。音轨永不离开你的设备。',
-    eng_desc:
-      '无需上传云端排队、无需 OpenAI 语音账单、无需受限 Hugging Face Token。PodLocal 在 macOS 自动启用 Apple Neural Engine + MLX 加速，在 Linux / Windows / Docker 自动无缝切换 faster-whisper。',
-    stu_kicker: '02 · 交互式 AI 播客工作室',
-    stu_title: '双语精读、时间戳 RAG 问答、多端实拍与无锁导出。',
-    stu_desc:
-      '直接在下方切换 9 语种双语翻译、体验带 [MM:SS] 精准引用的 Ask AI、浏览 Web 与原生 SwiftUI iOS v1.4 实景，或一键进入完整 2 期音频交互 Demo。',
-    eco_kicker: '03 · 全栈开放生态',
-    eco_title: '14 个 AI 平台 × 15+ 播客源 × 11 种知识库导出。',
-    eco_desc:
-      '支持完全离线免费（Ollama / LM Studio）、大方免费额度（Gemini / Groq / OpenRouter / 硅基流动），以及前沿大模型（Claude / GPT / DeepSeek / Grok），一键接入 Apple Podcasts、Spotify、小宇宙、YouTube 与本地音频。',
-    cmp_kicker: '04 · 客观横向对比',
-    cmp_title: 'PodLocal vs. Podwise、Snipd 与自建脚本',
-    cmp_desc: '零月费、零云端上传、零厂商锁定，核心能力全面开放源代码。',
-    ins_kicker: '05 · 全平台开箱即用',
-    ins_title: '双击 macOS 应用、一行 uvx、Docker，或原生 iOS 客户端。',
-    ins_desc: '选择你最顺手的运行方式——30 秒内拥有属于自己的本地 AI 播客工作室。',
-    faq_kicker: '06 · 常见问题（FAQ）',
-    faq_title: '关于 PodLocal、本地隐私与 AI 模型的直白回答。',
-    final_h2: '把播客里的真知灼见，真正留在自己手里。',
-    final_p: '零安装在线体验完整双语阅读器、思维导图、Ask AI 与 14 平台设置面板，或 30 秒部署到本地。',
+      '通勤听了 2 小时干货，第二天却忘掉 95%？<strong>PodLocal</strong> 不到 1 分钟就能把任何长播客变成清晰的<strong>双语精读笔记、思维导图和精准定位的 AI 问答</strong>——全部在你自己的 Mac 或 iPhone 上完成。<strong>零月费订阅，不上传隐私。</strong>',
+    cta_demo: '免注册体验完整 Demo',
+    cta_download: '免费下载',
+    cta_audio: '感受声波',
+    hud_title: '从声音到长久记忆',
+    hud_m1: '01 聆听',
+    hud_m2: '02 提炼',
+    hud_m3: '03 铭记',
+    hud_hint: '点击背景触发声波涟漪 · 向下滚动观看灵感凝结',
+    m1_v: '不到 1 分钟',
+    m1_l: '把 1 小时播客变成清晰要点与思维导图',
+    m2_v: '¥0 / 月',
+    m2_l: '告别每月百元订阅，一年轻松省下 ¥1,500+',
+    m3_v: '9 种语言',
+    m3_l: '英文、日文等全球好节目，中英对照轻松听懂',
+    m4_v: '100% 属于你',
+    m4_l: '留在自己设备 · 一键同步 Notion / Obsidian / Anki',
+    why_kicker: '01 · 你是不是也遇到过？',
+    why_title: '好播客全是干货，只是普通播放器帮不了你留住它。',
+    why_desc: 'PodLocal 的每一个细节，都只为解决听播客时最让人头疼的四个瞬间。',
+    p1_before: '“通勤时听了 2 小时神级访谈，频频点头……结果第二天早晨一句金句都想不起来。”',
+    p1_tag: '✦ 一眼抓住重点',
+    p1_h: '自动生成核心要点、章节时间轴与思维导图。',
+    p1_p: '3 分钟复盘 2 小时精华。每一期节目都会自动整理出结构化笔记、交互思维导图和带时间戳的精彩金句。',
+    p2_before: '“只是想看个播客笔记，为什么每个月都要交一两百块会员费，停费还带不走？”',
+    p2_tag: '✦ 告别月费订阅',
+    p2_h: '永久免费，笔记直接存进你最常用的知识库。',
+    p2_p: '别再按月租用你自己的灵感。PodLocal 在你的设备上免费运行，一键导出到 Notion、Obsidian、Readwise、Anki 与苹果备忘录。',
+    p3_before: '“想听顶尖的英文、日文播客，但语速太快，一走神就错过了最精彩的部分。”',
+    p3_tag: '✦ 无痛双语精读',
+    p3_h: '9 语种实时对照，顺手把生词和金句变成记忆卡。',
+    p3_p: '支持双语同步字幕与中英对照精读，还能一键生成 Anki 闪卡——边听全球好节目，边自然提升外语和认知。',
+    p4_before: '“前几周有个嘉宾分享过特别棒的方法……到底是在哪一期、第几分钟说的来着？”',
+    p4_tag: '✦ 随时问你的播客库',
+    p4_h: '像问朋友一样提问，一点直接跳到原声那一秒。',
+    p4_p: '无论问单期还是问整个播客库，AI 都会给出有据可查的回答，并附上可点击的 [14:32] 时间戳，一点立刻播放原话。',
+    exp_kicker: '02 · 10 秒上手体验',
+    exp_title: '看看 2 小时的好播客，在 PodLocal 里长什么样。',
+    exp_desc: '直接在下面切换双语翻译、试着问一个问题、看看 Mac 和 iPhone 界面，或预览导出到 Notion / Obsidian 的效果。',
+    tab_bi: '🌐 双语精读',
+    tab_ask: '✦ AI 问答跳转',
+    tab_screens: '📱 Mac 与 iPhone 界面',
+    tab_notes: '📝 导出到常用笔记',
+    open_full_demo: '进入完整 Demo ↗',
+    demo_bar_text: '<strong>想亲自点一点完整版？</strong>免注册、零安装，在浏览器直接体验 2 期完整双语播客、思维导图、同步音频与导出。',
+    demo_bar_btn: '进入完整交互 Demo →',
+    how_kicker: '03 · 三步搞定，毫无门槛',
+    how_title: '从一条播客链接到永久笔记，只需三步。',
+    how_desc: '不用折腾配置，不用放弃你原本在用的播客软件，也不用把私人录音上传到云端。',
+    s1_h: '选任何你爱听的节目',
+    s1_p: '直接在 PodLocal 里搜索节目，或粘贴来自 <strong>小宇宙、苹果播客、Spotify、YouTube、Overcast、Substack</strong> 的链接——甚至直接拖入你的会议或语音备忘录。',
+    s2_h: '不到 1 分钟，在自己设备上整理完成',
+    s2_p: '在 Mac 上约 45 秒即可本地转写完 1 小时播客（无需云端排队、无需注册账号），自动提炼要点、章节、导图与双语翻译。',
+    s3_h: '精读、提问，永久留在你的笔记里',
+    s3_p: '随时向 AI 追问并一键跳听原声，或一键发送到 <strong>Notion、Obsidian、Readwise、Anki、Logseq 或苹果备忘录</strong>，离线也能随时查阅。',
+    cmp_kicker: '04 · 为什么大家从付费软件换过来',
+    cmp_title: '付费 AI 播客软件的好用体验，这次不再收你月费。',
+    cmp_desc: '只看普通听众日常真正在乎的几件事。',
+    ins_kicker: '05 · 30 秒免费开始',
+    ins_title: '零注册试用，双击即用。',
+    ins_desc: '先在浏览器体验，或者免费下载 Mac 桌面版与 iPhone 客户端。',
+    dl1_h: '浏览器直接体验',
+    dl1_p: '不用下载、不用注册，现在就点开体验完整的双语精读、思维导图、AI 问答与导出。',
+    dl1_btn: '进入在线 Demo →',
+    dl2_h: '下载 Mac 桌面版',
+    dl2_p: '解压双击 <strong>PodLocal.app</strong> 就能用——不用敲任何代码。1 小时播客在 Mac 上约 45 秒本地整理完毕。',
+    dl2_btn: '免费下载 Mac 版 ↗',
+    dl3_h: 'iPhone 手机客户端',
+    dl3_p: '通勤路上看实时双语字幕、一键截取高光金句、逛全球热门榜单，支持离线收听与系统分享导入。',
+    dl3_btn: '查看 iPhone 使用指南 →',
+    dev_summary: '⚙️ 开发者、自托管与 AI Agent 专区（命令行 · Docker · 本地模型 · 技术指标）',
+    faq_kicker: '06 · 常见问题',
+    faq_title: '开始前，你想知道的都在这里。',
+    final_h2: '下一期让你拍案叫绝的播客，别再让它明天就忘掉。',
+    final_p: '免注册在浏览器体验完整功能，或免费下载 Mac 与 iPhone 客户端。',
+    final_cta1: '✨ 免注册体验完整 Demo',
+    final_cta2: '免费下载',
   },
 };
 
