@@ -1,11 +1,11 @@
 {
-  "name": "PodLocal — Open-Source Local Podwise",
+  "name": "PodLocal — Local-First AI Podcast Studio",
   "short_name": "PodLocal",
-  "description": "Local-first AI podcast client with bilingual notes, mindmaps, synced audio, Ask AI citations & multi-PKM export.",
+  "description": "Open-source, local-first AI podcast client with 75× RT Apple Silicon transcription, 9-language bilingual notes, Ask AI citations & 11 PKM exports.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0D0F15",
-  "theme_color": "#7C3AED",
+  "background_color": "#06070c",
+  "theme_color": "#5B3DF5",
   "icons": [
     {
       "src": "./icon.svg",

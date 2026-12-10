@@ -1,0 +1,34 @@
+# PodLocal
+
+> PodLocal is an open-source (MIT License), local-first AI podcast client, transcription engine, and knowledge base — a zero-subscription alternative to Podwise and Snipd. It transcribes a 56-minute podcast locally in ~42 seconds (~75× real-time) on Apple Silicon with zero cloud ASR keys and zero HF_TOKEN, synthesizes 9-language bilingual notes across 14 AI platforms, answers cross-episode questions with clickable [MM:SS] audio citations, and exports to 11 open PKM and study formats.
+
+- Official Website: https://podlocal.madvincent.app/
+- Live Interactive Web Demo (Zero Install): https://podlocal.madvincent.app/demo/
+- GitHub Repository: https://github.com/JinghaoZhao/podlocal
+- Sister Pure AI Agent Skill: https://github.com/JinghaoZhao/podcast-agent-skill
+- Releases (macOS Apple Silicon PodLocal.app): https://github.com/JinghaoZhao/podlocal/releases
+- Privacy Policy: https://podlocal.madvincent.app/privacy/
+- Support & Setup Guide: https://podlocal.madvincent.app/support/
+- Full Technical Reference for AI Engines: https://podlocal.madvincent.app/llms-full.txt
+- Creator: Jinghao Zhao (https://zhaojinghao.com/)
+
+## Core Capabilities & Verified Metrics
+
+- **Cost & License**: $0 forever, MIT open-source license (vs. $15–$20/month for Podwise or $10–$39/month for Snipd/Castmagic).
+- **Apple Silicon Local Speed (~75× Real-Time)**: Verified on a 55:57 episode (234 turns, 20,940 chars) in **42.04 seconds** total:
+  - Speaker Diarization: **Senko CoreML** (Pyannote VAD + CAM++ embeddings on Apple Neural Engine) — `6.13s` (~548× RT), zero `HF_TOKEN`, automatic pure-MLX Sortformer v2.1 fallback.
+  - Speech Recognition (ASR): **`mlx-community/Qwen3-ASR-1.7B-8bit`** via `mlx-audio` — `35.91s` (~93× RT), native English/Mandarin/Japanese/Korean mid-sentence code-switching.
+- **Cross-Platform Fallback**: Automatic `faster-whisper` (`int8` CPU / `float16` NVIDIA CUDA) on Linux, Windows, NAS, and Docker (`ghcr.io/jinghaozhao/podlocal:latest`, multi-arch `linux/amd64` + `linux/arm64`).
+- **Privacy & Security**: 100% local-first, zero telemetry, zero cloud audio uploads. API keys stored strictly with `chmod 0600` in `~/.podlocal/config.json` or system **iOS Keychain**. Supports 100% air-gapped offline usage with Ollama / LM Studio.
+- **14 AI Platforms (Visual Settings `⌘,`)**: Ollama (Free Local), LM Studio, vLLM/MLX-LM/llama.cpp, Google Gemini (Free Tier), Groq (Ultra-Fast Free Tier), OpenRouter (450+ models), SiliconFlow (CN Free Tier), OpenAI, Anthropic Claude, DeepSeek, xAI Grok, Together AI, Mistral AI, and Custom OpenAI-compatible endpoints.
+- **9-Language Bilingual Mode (`--target-lang`)**: English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português, or clean Monolingual (`none`).
+- **Ask This Episode (`⌘J`) & Ask Your Library (`⌘⇧J`)**: Grounded RAG Q&A with clickable `[MM:SS]` timestamp citations that jump the synced audio player straight to the quote.
+- **15+ Universal Inputs**: Built-in Apple iTunes search, OPML/RSS auto-watch (`podlocal watch`), Apple Podcasts, Spotify (oEmbed → RSS), Overcast, Pocket Casts, Castro, Substack, Xiaoyuzhou (小宇宙), YouTube (`yt-dlp`), Snipd, Podbean, Castbox, Transistor.fm, Buzzsprout, JSON-LD pages, and local audio files.
+- **11 Open Export Targets (`--export`)**: Obsidian Vault, Notion (MCP & REST API), Readwise (API & CSV with `time_offset`), Logseq, Anki Flashcards (`.tsv`), Tana Paste (`#podcast`), Universal Markdown (Bear / Apple Notes / Craft / Capacities), SRT, WebVTT, Standalone Offline HTML, and JSON.
+- **Multi-Platform Clients**: Double-clickable macOS `PodLocal.app`, zero-clone `uvx` CLI, multi-arch Docker (`--profile ollama`), Mobile PWA (Lock Screen MediaSession), Native SwiftUI iOS App (`v1.4`, iOS 17+, zero external SPM deps, 8-country Top Charts, live bilingual subtitles, Share Extension), and AI Agent Skill (`npx skills add JinghaoZhao/podlocal -g`).
+
+## Quick Start Commands
+
+- Zero-clone Web Reader demo: `uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo`
+- Self-hosted Docker: `docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest`
+- AI Agent Skill install: `npx skills add JinghaoZhao/podlocal -g`

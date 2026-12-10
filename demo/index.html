@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#5B3DF5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PodLocal" />
+  <title>PodLocal Live Interactive Demo — Local-First AI Podcast Reader</title>
+  <meta name="description" content="Try PodLocal zero-install in your browser: explore bilingual podcast notes, interactive 2-level mindmaps, synced audio, Ask AI [MM:SS] citations, 14 AI provider presets &amp; 11 PKM exports." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/demo/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/demo/" />
+  <meta property="og:title" content="PodLocal Live Interactive Demo — Local-First AI Podcast Reader" />
+  <meta property="og:description" content="Zero-install interactive AI podcast reader with bilingual notes, mindmaps, synced audio, Ask AI citations, and zero lock-in exports." />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Left Sidebar: Brand, Global Search, Add Podcast, Library -->
+    <aside class="sidebar" id="sidebar" aria-label="Podcast Library">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+              <rect x="2" y="2" width="24" height="24" rx="7" fill="url(#brandGrad)" />
+              <rect x="7" y="12" width="2.2" height="5" rx="1.1" fill="#fff" opacity="0.72" />
+              <rect x="10.7" y="8.5" width="2.2" height="11" rx="1.1" fill="#fff" />
+              <rect x="14.4" y="6.5" width="2.2" height="15" rx="1.1" fill="#fff" />
+              <rect x="18.1" y="10" width="2.2" height="8" rx="1.1" fill="#fff" opacity="0.82" />
+              <defs>
+                <linearGradient id="brandGrad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#8B5CF6" />
+                  <stop offset="1" stop-color="#5B21B6" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-name">PodLocal <span class="brand-badge">Local</span></div>
+            <div class="brand-sub">Open-Source Local Podwise</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="theme-toggle" type="button" title="Toggle Light / Dark theme" aria-label="Toggle theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Global Library Full-Text Search -->
+      <div class="sidebar-search">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="global-search-input"
+            placeholder="Search all episodes…"
+            autocomplete="off"
+            aria-label="Search across all podcast episodes"
+          />
+          <kbd class="kbd-hint" id="search-kbd">⌘K</kbd>
+        </div>
+        <div class="search-results-panel hidden" id="global-search-results" role="region" aria-label="Search results"></div>
+      </div>
+
+      <!-- Primary Actions: Add Podcast + Discover -->
+      <div class="sidebar-actions sidebar-actions-grid">
+        <button class="btn-primary" id="add-podcast-btn" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Add</span>
+        </button>
+        <button class="btn-secondary" id="discover-podcast-btn" type="button" title="Search &amp; browse podcasts">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <span>Discover</span>
+        </button>
+      </div>
+
+      <!-- Library Header -->
+      <div class="library-section-label">
+        <span>LIBRARY</span>
+        <span class="library-count" id="library-count">0</span>
+      </div>
+
+      <!-- Episode List -->
+      <div class="episode-list" id="episode-list" role="listbox" aria-label="Episodes">
+        <div class="skeleton-list">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer -->
+      <div class="sidebar-footer">
+        <a class="github-pill" href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.08 11.08 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+          </svg>
+          <span>Star on GitHub</span>
+          <span class="pill-arrow">↗</span>
+        </a>
+        <span class="mode-indicator" id="mode-indicator">100% Local</span>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;padding:0 14px 10px;font-size:11.5px;opacity:0.82;">
+        <a href="../" style="color:inherit;text-decoration:none;font-weight:600;">← Home</a>
+        <span>·</span>
+        <a href="../privacy/" style="color:inherit;text-decoration:none;">Privacy</a>
+        <span>·</span>
+        <a href="../support/" style="color:inherit;text-decoration:none;">Support</a>
+      </div>
+    </aside>
+
+    <!-- Main Interactive Reader Pane -->
+    <main class="main-pane" id="main-pane">
+      <!-- Top Mobile / Compact Header Bar -->
+      <div class="topbar" id="topbar">
+        <button class="icon-btn mobile-menu-btn" id="sidebar-toggle" type="button" aria-label="Toggle library sidebar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div class="topbar-breadcrumb" id="topbar-breadcrumb">PodLocal Reader</div>
+        <div class="topbar-right">
+          <span class="demo-chip hidden" id="demo-banner-chip">Interactive Demo · Zero Install</span>
+          <button class="settings-trigger-btn" id="topbar-settings-btn" type="button" title="AI &amp; Language Settings (⌘,)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Settings</span>
+          </button>
+          <button class="ask-trigger-btn" id="topbar-ask-btn" type="button" title="Ask This Episode (⌘J)">
+            <span class="ask-sparkle" aria-hidden="true">✦</span>
+            <span>Ask Episode</span>
+            <kbd class="kbd-hint">⌘J</kbd>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Editorial Container -->
+      <div class="reader-workspace" id="reader-workspace">
+        <div class="reader-scroll" id="reader-scroll">
+          <article class="reader-container" id="reader-container">
+            <!-- Dynamically populated Episode Header, Sticky Section Nav & 7 Podwise Sections -->
+          </article>
+        </div>
+
+        <!-- Slide-Over Ask This Episode Drawer (v0.2.0) -->
+        <aside class="ask-drawer hidden" id="ask-drawer" aria-label="Ask This Episode">
+          <div class="ask-drawer-header">
+            <div class="ask-drawer-title-wrap">
+              <div class="ask-drawer-title">
+                <span class="ask-badge-icon" aria-hidden="true">✦</span>
+                <span id="ask-drawer-heading">Ask This Episode</span>
+                <span class="ask-mode-pill" id="ask-mode-pill">Cited RAG</span>
+              </div>
+              <div class="ask-drawer-sub" id="ask-drawer-sub">Grounded answers with clickable [MM:SS] timestamps</div>
+            </div>
+            <div class="ask-header-actions">
+              <button class="icon-btn" id="ask-clear-btn" type="button" title="Clear conversation" aria-label="Clear conversation">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6M14 11v6"></path>
+                </svg>
+              </button>
+              <button class="icon-btn" id="ask-close-btn" type="button" title="Close Ask panel" aria-label="Close Ask panel">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="ask-scope-bar" id="ask-scope-bar" role="tablist" aria-label="Ask search scope">
+            <button class="ask-scope-btn is-active" id="ask-scope-episode" data-ask-scope="episode" type="button" role="tab" aria-selected="true">
+              This Episode
+            </button>
+            <button class="ask-scope-btn" id="ask-scope-library" data-ask-scope="library" type="button" role="tab" aria-selected="false" title="Search across all episodes (⌘⇧J)">
+              All Episodes <span class="ask-scope-count" id="ask-scope-count">0</span>
+            </button>
+          </div>
+
+          <div class="ask-messages" id="ask-messages">
+            <!-- Starter chips & conversation turns rendered here -->
+          </div>
+
+          <form class="ask-composer" id="ask-form">
+            <input
+              type="text"
+              id="ask-input"
+              placeholder="Ask a question about this episode…"
+              autocomplete="off"
+              aria-label="Ask a question about this episode"
+            />
+            <button class="ask-send-btn" id="ask-send-btn" type="submit" title="Ask" aria-label="Send question">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </form>
+        </aside>
+      </div>
+
+      <!-- Sticky Frosted-Glass Audio Player Dock -->
+      <footer class="player-dock hidden" id="player-dock" aria-label="Audio Player">
+        <audio id="audio-el" preload="metadata"></audio>
+        <div class="player-inner">
+          <div class="player-track">
+            <img class="player-cover" id="player-cover" alt="" />
+            <div class="player-meta">
+              <div class="player-title" id="player-title">Episode</div>
+              <div class="player-chapter" id="player-chapter">
+                <span class="live-dot" id="player-live-dot"></span>
+                <span id="player-chapter-text">Ready to play</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="player-controls-wrap">
+            <div class="player-controls">
+              <button class="player-btn" id="btn-back-15" type="button" title="Back 15 seconds (←)" aria-label="Back 15 seconds">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                </svg>
+                <span class="skip-label">15</span>
+              </button>
+              <button class="player-play-btn" id="btn-play-pause" type="button" title="Play / Pause (Space)" aria-label="Play or Pause">
+                <svg class="icon-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                  <polygon points="7 4 20 12 7 20 7 4"></polygon>
+                </svg>
+                <svg class="icon-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                  <rect x="6" y="4" width="4.5" height="16" rx="1"></rect>
+                  <rect x="13.5" y="4" width="4.5" height="16" rx="1"></rect>
+                </svg>
+              </button>
+              <button class="player-btn" id="btn-fwd-15" type="button" title="Forward 15 seconds (→)" aria-label="Forward 15 seconds">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path>
+                  <path d="M21 3v5h-5"></path>
+                </svg>
+                <span class="skip-label">15</span>
+              </button>
+            </div>
+
+            <div class="player-scrubber">
+              <span class="time-label" id="player-time-current">00:00</span>
+              <input
+                type="range"
+                id="player-seek"
+                class="seek-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="0"
+                aria-label="Seek audio position"
+              />
+              <span class="time-label" id="player-time-total">00:00</span>
+            </div>
+          </div>
+
+          <div class="player-extras">
+            <button class="speed-pill" id="btn-speed" type="button" title="Change playback speed">1.0×</button>
+            <span class="demo-audio-note hidden" id="demo-audio-note" title="Synthesized ambient preview chime">Preview WAV</span>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Add Podcast Modal -->
+  <div class="modal-backdrop hidden" id="add-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="add-modal-title">Add Podcast Episode</h2>
+          <p class="modal-subtitle">Apple Podcasts · Spotify · Overcast · Pocket Casts · Castro · Substack · YouTube · Xiaoyuzhou · RSS</p>
+        </div>
+        <button class="icon-btn" id="close-modal-btn" type="button" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-tabs" id="modal-tabs" role="tablist">
+        <button class="modal-tab is-active" type="button" data-modal-tab="discover" role="tab" aria-selected="true">Discover Podcasts</button>
+        <button class="modal-tab" type="button" data-modal-tab="single" role="tab" aria-selected="false">Single Episode</button>
+        <button class="modal-tab" type="button" data-modal-tab="feeds" role="tab" aria-selected="false">RSS &amp; OPML Feeds</button>
+      </div>
+
+      <!-- Discover Podcasts Panel (Built-in Search & Episode Browser) -->
+      <div class="modal-body hidden" id="discover-panel">
+        <div class="callout-info hidden" id="discover-static-note">
+          <strong>Live Podcast Discovery runs locally</strong> via Apple's free iTunes Search API with zero API keys. Run <code>podlocal ui</code> or download <strong>PodLocal.app</strong> to search &amp; subscribe to any show!
+        </div>
+        <form class="inline-action-row" id="discover-search-form">
+          <input
+            type="search"
+            id="discover-query-input"
+            placeholder="Search any podcast (e.g. Lex Fridman, Acquired, 硅谷101…)"
+            autocomplete="off"
+          />
+          <select id="discover-country-select" aria-label="Storefront country" class="country-select">
+            <option value="us" selected>US</option>
+            <option value="cn">CN</option>
+            <option value="jp">JP</option>
+            <option value="kr">KR</option>
+            <option value="gb">UK</option>
+            <option value="de">DE</option>
+            <option value="fr">FR</option>
+            <option value="es">ES</option>
+          </select>
+          <button class="btn-primary" id="discover-search-btn" type="submit">Search</button>
+        </form>
+        <div class="discover-chips" id="discover-chips">
+          <button class="filter-pill" type="button" data-discover-q="Lex Fridman" data-discover-country="us">Lex Fridman</button>
+          <button class="filter-pill" type="button" data-discover-q="Acquired" data-discover-country="us">Acquired</button>
+          <button class="filter-pill" type="button" data-discover-q="Hard Fork" data-discover-country="us">Hard Fork</button>
+          <button class="filter-pill" type="button" data-discover-q="硅谷101" data-discover-country="cn">硅谷101</button>
+          <button class="filter-pill" type="button" data-discover-q="Huberman Lab" data-discover-country="us">Huberman Lab</button>
+        </div>
+
+        <div class="discover-results" id="discover-results">
+          <div class="feeds-empty">Search millions of public podcasts — click <strong>Browse Episodes</strong> to transcribe any episode or <strong>+ Subscribe RSS</strong>.</div>
+        </div>
+
+        <div class="discover-episodes-view hidden" id="discover-episodes-view">
+          <div class="discover-ep-header">
+            <button class="btn-secondary" id="discover-back-btn" type="button">← Back</button>
+            <div class="discover-ep-show-meta">
+              <div class="discover-ep-show-title" id="discover-ep-show-title">Show</div>
+              <div class="discover-ep-show-sub" id="discover-ep-show-sub">Recent episodes</div>
+            </div>
+            <button class="btn-secondary" id="discover-sub-feed-btn" type="button">+ Subscribe RSS</button>
+          </div>
+          <div class="discover-episodes-list" id="discover-episodes-list"></div>
+        </div>
+      </div>
+
+      <!-- Live Local Mode: Single Episode Form -->
+      <form class="modal-body" id="add-podcast-form">
+        <div class="form-field">
+          <label for="job-url-input">Episode URL or Local Audio Path</label>
+          <input
+            type="text"
+            id="job-url-input"
+            placeholder="https://www.xiaoyuzhoufm.com/episode/... or Apple Podcasts / RSS / YouTube URL"
+            required
+          />
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="job-backend-select">Diarization Backend</label>
+            <select id="job-backend-select">
+              <option value="senko" selected>Senko CoreML (Default · Zero Token)</option>
+              <option value="sortformer">MLX Sortformer v2.1</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="job-llm-select">Stage 3 Synthesis LLM</label>
+            <select id="job-llm-select">
+              <option value="auto" selected>Saved Setting / Auto-detect</option>
+              <option value="none">Transcript Only (Skip Stage 3)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="job-target-lang-select">Bilingual Target Language</label>
+          <select id="job-target-lang-select">
+            <option value="">Use Default (from Settings)</option>
+            <option value="none">None (Monolingual)</option>
+            <option value="zh">中文 (Chinese)</option>
+            <option value="en">English</option>
+            <option value="ja">日本語 (Japanese)</option>
+            <option value="ko">한국어 (Korean)</option>
+            <option value="es">Español (Spanish)</option>
+            <option value="fr">Français (French)</option>
+            <option value="de">Deutsch (German)</option>
+            <option value="pt">Português (Portuguese)</option>
+          </select>
+        </div>
+
+        <div class="job-progress-box hidden" id="job-progress-box">
+          <div class="job-progress-head">
+            <span class="job-stage-label" id="job-stage-label">Starting…</span>
+            <span class="job-percent" id="job-percent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="job-progress-fill" style="width: 0%"></div>
+          </div>
+          <pre class="job-log" id="job-log"></pre>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn-secondary" id="cancel-modal-btn" type="button">Cancel</button>
+          <button class="btn-primary" id="start-job-btn" type="submit">Start Local Pipeline</button>
+        </div>
+      </form>
+
+      <!-- Live Local Mode: RSS & OPML Feeds Tab -->
+      <div class="modal-body hidden" id="feeds-panel">
+        <div class="form-field">
+          <label for="feed-url-input">Subscribe to RSS Feed URL</label>
+          <div class="inline-action-row">
+            <input type="url" id="feed-url-input" placeholder="https://feeds.example.com/podcast.xml" />
+            <button class="btn-primary" id="add-feed-btn" type="button">Add Feed</button>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="opml-file-input">Import OPML (Apple Podcasts · Overcast · Pocket Casts)</label>
+          <div class="inline-action-row">
+            <input type="file" id="opml-file-input" accept=".opml,.xml" />
+            <button class="btn-secondary" id="import-opml-btn" type="button">Import OPML</button>
+          </div>
+          <textarea id="opml-text-input" rows="3" placeholder="Or paste OPML XML directly here…"></textarea>
+        </div>
+
+        <div class="feeds-list-section">
+          <div class="feeds-list-head">
+            <span>Subscribed Feeds</span>
+            <span class="library-count" id="feeds-count">0</span>
+          </div>
+          <div class="feeds-list" id="feeds-list">
+            <div class="feeds-empty">No RSS feeds subscribed yet. Run <code>podlocal watch</code> to auto-process new episodes.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Static Demo Info View (shown only on GitHub Pages static demo) -->
+      <div class="modal-body hidden" id="static-demo-install-box">
+        <div class="static-add-notice hidden" id="static-add-notice"></div>
+        <div class="callout-info">
+          <strong>You are viewing the live static GitHub Pages demo.</strong><br />
+          Run PodLocal locally on Apple Silicon (75× RT MLX) or Linux/Docker (`faster-whisper`) to transcribe episodes &amp; auto-watch RSS/OPML feeds:
+        </div>
+        <pre class="code-snippet"><code>uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
+# Or clone locally:
+git clone https://github.com/JinghaoZhao/podlocal.git
+cd podlocal &amp;&amp; uv sync
+podlocal run &lt;podcast_url&gt;             # Ingest → ASR → Notes
+podlocal watch --interval 3600         # Auto-watch RSS / OPML feeds</code></pre>
+        <div class="modal-footer">
+          <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
+          <button class="btn-secondary" id="close-static-modal-btn" type="button">Keep Exploring Demo</button>
+        </div>
+      </div>
+
+      <!-- 1-Click Browser Capture Bookmarklet Helper Bar -->
+      <div class="bookmarklet-bar" id="bookmarklet-bar">
+        <div class="bookmarklet-copy">
+          <div class="bookmarklet-label">1-Click Browser Capture</div>
+          <div class="bookmarklet-hint">Drag to your bookmarks bar — click on any Apple Podcasts, Overcast, Pocket Casts, Substack, Spotify, YouTube, or Xiaoyuzhou page!</div>
+        </div>
+        <a
+          class="bookmarklet-pill"
+          id="bookmarklet-link"
+          href="javascript:void(window.open('http://127.0.0.1:8765/?add='+encodeURIComponent(location.href),'_blank'))"
+          draggable="true"
+          title="Drag to your bookmarks bar — click on any Xiaoyuzhou, Apple Podcasts, Spotify, or YouTube page to send straight to PodLocal!"
+        >🎙️ Send to PodLocal</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI & Language Settings Modal (v0.4.0) -->
+  <div class="modal-backdrop hidden" id="settings-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="settings-modal-title">AI &amp; Language Settings</h2>
+          <p class="modal-subtitle">1-click setup for free local Ollama or cloud APIs · Stored locally (0600) in ~/.podlocal/config.json</p>
+        </div>
+        <button class="icon-btn" id="close-settings-btn" type="button" aria-label="Close settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form class="modal-body settings-modal-body" id="settings-form">
+        <div class="callout-info hidden" id="settings-static-banner">
+          <strong>Runs locally when self-hosted</strong> — try <code>uvx</code> or <strong>Download macOS App</strong> to save your AI provider &amp; keys privately on your own disk. Browse all supported presets &amp; free key links below!
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-label">1. Choose AI Synthesis &amp; Q&amp;A Provider</div>
+          <div class="preset-grid" id="settings-preset-grid" role="radiogroup" aria-label="AI Providers">
+            <!-- Dynamically rendered 9 provider preset cards -->
+          </div>
+        </div>
+
+        <div class="provider-config-card" id="settings-provider-detail">
+          <div class="provider-detail-head">
+            <div>
+              <div class="provider-detail-title">
+                <span id="settings-provider-name">Ollama (Local Offline)</span>
+                <span class="mini-pill pill-bilingual" id="settings-provider-badge">100% Free Local</span>
+              </div>
+              <div class="provider-detail-desc" id="settings-provider-desc">Run open-weight models completely offline on your machine.</div>
+            </div>
+            <a class="btn-secondary provider-key-link hidden" id="settings-key-link" href="#" target="_blank" rel="noopener noreferrer">
+              Get Free Key ↗
+            </a>
+          </div>
+
+          <div class="provider-hint hidden" id="settings-setup-hint"></div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="settings-model-input">Model</label>
+              <input type="text" id="settings-model-input" placeholder="e.g. qwen3:8b or gemini-3.8-flash" />
+              <div class="model-chips" id="settings-model-chips"></div>
+            </div>
+            <div class="form-field">
+              <label for="settings-baseurl-input">API Base URL</label>
+              <input type="url" id="settings-baseurl-input" placeholder="http://localhost:11434/v1" />
+            </div>
+          </div>
+
+          <div class="form-field" id="settings-apikey-field">
+            <div class="apikey-label-row">
+              <label for="settings-apikey-input">API Key</label>
+              <span class="saved-key-badge hidden" id="settings-saved-key-badge"></span>
+            </div>
+            <div class="inline-action-row">
+              <input
+                type="password"
+                id="settings-apikey-input"
+                placeholder="Paste API key (leave blank to keep saved key)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button class="btn-secondary hidden" id="settings-clear-key-btn" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="keyless-note hidden" id="settings-keyless-note">
+            ✓ No API key required — connects directly to your local server.
+          </div>
+
+          <div class="test-conn-row">
+            <button class="btn-secondary" id="settings-test-btn" type="button">Test Connection</button>
+            <span class="test-status hidden" id="settings-test-status"></span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="form-field">
+            <label for="settings-target-lang">2. Default Bilingual Target Language</label>
+            <select id="settings-target-lang">
+              <!-- Populated from config_store.SUPPORTED_TARGET_LANGUAGES -->
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn-secondary" id="cancel-settings-btn" type="button">Cancel</button>
+          <button class="btn-primary" id="save-settings-btn" type="submit">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script>window.PODLOCAL_STATIC_MODE = true;</script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
