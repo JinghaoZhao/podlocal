@@ -4,22 +4,75 @@ import UIKit
 #endif
 
 enum PodLocalTheme {
-    /// Adaptive brand accent: rich `#7C3AED` in Light Mode, bright WCAG-AA lavender `#A78BFA` in Dark Mode.
+    enum Radius {
+        static let heroArtwork: CGFloat = 22
+        static let sheetCard: CGFloat = 18
+        static let card: CGFloat = 15
+        static let nested: CGFloat = 10
+    }
+
+    // MARK: - Acoustic Editorial Studio Surfaces
+
+    /// Warm editorial canvas in Light Mode (`#FAF9F6`), deep acoustic studio in Dark Mode (`#0E0F14`).
+    static let canvasBackground: Color = {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.055, green: 0.059, blue: 0.078, alpha: 1.0) // #0E0F14
+            }
+            return UIColor(red: 0.980, green: 0.976, blue: 0.965, alpha: 1.0) // #FAF9F6
+        })
+        #else
+        Color(red: 0.980, green: 0.976, blue: 0.965)
+        #endif
+    }()
+
+    /// Crisp elevated card surface (`#FFFFFF` light / `#181A22` dark).
+    static let cardSurface: Color = {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.094, green: 0.102, blue: 0.133, alpha: 1.0) // #181A22
+            }
+            return UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1.0) // #FFFFFF
+        })
+        #else
+        Color.white
+        #endif
+    }()
+
+    /// Secondary pill/well surface (`#F2F0EB` light / `#232632` dark).
+    static let elevatedSurface: Color = {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.137, green: 0.149, blue: 0.196, alpha: 1.0) // #232632
+            }
+            return UIColor(red: 0.949, green: 0.941, blue: 0.922, alpha: 1.0) // #F2F0EB
+        })
+        #else
+        Color(red: 0.949, green: 0.941, blue: 0.922)
+        #endif
+    }()
+
+    // MARK: - Brand & Semantic Accents
+
+    /// "Acoustic Iris" — AI actions, active playback & synced cursor (`#5B3DF5` light / `#9E8CFF` dark, WCAG AA+).
     static let primary: Color = {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
             if traits.userInterfaceStyle == .dark {
-                return UIColor(red: 0.655, green: 0.545, blue: 0.980, alpha: 1.0) // #A78BFA
+                return UIColor(red: 0.620, green: 0.549, blue: 1.000, alpha: 1.0) // #9E8CFF
             }
-            return UIColor(red: 0.486, green: 0.227, blue: 0.929, alpha: 1.0) // #7C3AED
+            return UIColor(red: 0.357, green: 0.239, blue: 0.961, alpha: 1.0) // #5B3DF5
         })
         #else
-        Color(red: 0.486, green: 0.227, blue: 0.929)
+        Color(red: 0.357, green: 0.239, blue: 0.961)
         #endif
     }()
 
-    /// Rich non-adaptive `#7C3AED` for white-foreground filled buttons, pills, and badges (AA contrast in both modes).
-    static let primarySolid = Color(red: 0.486, green: 0.227, blue: 0.929) // #7C3AED
+    /// Rich non-adaptive `#5B3DF5` for white-foreground filled buttons, active pills, and Play controls.
+    static let primarySolid = Color(red: 0.357, green: 0.239, blue: 0.961) // #5B3DF5
 
     static let secondary: Color = {
         #if canImport(UIKit)
@@ -34,12 +87,12 @@ enum PodLocalTheme {
         #endif
     }()
 
-    /// Adaptive WCAG-AA amber tint for User Clips & demo/notice badges (`#B45309` light / `#FBBF24` dark).
+    /// "Warm Brass" — Human Clips, Bookmarks, #1 Chart Rank, and Sponsor ticks (`#B45309` light / `#F5B731` dark).
     static let clipTint: Color = {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
             if traits.userInterfaceStyle == .dark {
-                return UIColor(red: 0.984, green: 0.749, blue: 0.141, alpha: 1.0) // #FBBF24
+                return UIColor(red: 0.961, green: 0.718, blue: 0.192, alpha: 1.0) // #F5B731
             }
             return UIColor(red: 0.706, green: 0.325, blue: 0.035, alpha: 1.0) // #B45309
         })
@@ -48,7 +101,7 @@ enum PodLocalTheme {
         #endif
     }()
 
-    /// Adaptive WCAG-AA success tint (`#15803D` light / `#4ADE80` dark).
+    /// Adaptive WCAG-AA Emerald tint for Offline Ready & Completed states (`#15803D` light / `#4ADE80` dark).
     static let adaptiveSuccess: Color = {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
@@ -66,12 +119,12 @@ enum PodLocalTheme {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
             if traits.userInterfaceStyle == .dark {
-                return UIColor(red: 0.655, green: 0.545, blue: 0.980, alpha: 0.16)
+                return UIColor(red: 0.620, green: 0.549, blue: 1.000, alpha: 0.13)
             }
-            return UIColor(red: 0.486, green: 0.227, blue: 0.929, alpha: 0.09)
+            return UIColor(red: 0.357, green: 0.239, blue: 0.961, alpha: 0.07)
         })
         #else
-        Color(red: 0.486, green: 0.227, blue: 0.929).opacity(0.09)
+        Color(red: 0.357, green: 0.239, blue: 0.961).opacity(0.07)
         #endif
     }()
 
@@ -79,27 +132,39 @@ enum PodLocalTheme {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
             if traits.userInterfaceStyle == .dark {
-                return UIColor(red: 0.655, green: 0.545, blue: 0.980, alpha: 0.36)
+                return UIColor(red: 0.620, green: 0.549, blue: 1.000, alpha: 0.30)
             }
-            return UIColor(red: 0.486, green: 0.227, blue: 0.929, alpha: 0.28)
+            return UIColor(red: 0.357, green: 0.239, blue: 0.961, alpha: 0.20)
         })
         #else
-        Color(red: 0.486, green: 0.227, blue: 0.929).opacity(0.28)
+        Color(red: 0.357, green: 0.239, blue: 0.961).opacity(0.20)
+        #endif
+    }()
+
+    static let subtleBorder: Color = {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor.white.withAlphaComponent(0.08)
+            }
+            return UIColor.black.withAlphaComponent(0.07)
+        })
+        #else
+        Color.primary.opacity(0.08)
         #endif
     }()
 
     static let timestampTint = primary
-    static let accentGlow = primary.opacity(0.18)
-    static let surfaceHighlight = primary.opacity(0.14)
+    static let accentGlow = primary.opacity(0.16)
+    static let surfaceHighlight = primary.opacity(0.12)
     static let successTint = Color(red: 0.086, green: 0.639, blue: 0.290) // #16A34A (solid white-text fill)
     static let warningTint = Color(red: 0.918, green: 0.565, blue: 0.055) // #EA900E
-    static let subtleBorder = Color.primary.opacity(0.10)
 
+    /// Disciplined 2-stop Acoustic Iris gradient (`#6649F7` → `#4A32D4`).
     static let brandGradient = LinearGradient(
         colors: [
-            Color(red: 0.427, green: 0.157, blue: 0.851),
-            Color(red: 0.486, green: 0.227, blue: 0.929),
-            Color(red: 0.145, green: 0.388, blue: 0.922)
+            Color(red: 0.400, green: 0.286, blue: 0.969), // #6649F7
+            Color(red: 0.290, green: 0.196, blue: 0.831)  // #4A32D4
         ],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
@@ -108,10 +173,10 @@ enum PodLocalTheme {
     static func gradientForSeed(_ seed: String) -> LinearGradient {
         let hash = abs(seed.hashValue)
         let palettes: [[Color]] = [
-            [Color(red: 0.23, green: 0.11, blue: 0.56), Color(red: 0.10, green: 0.07, blue: 0.20)],
-            [Color(red: 0.06, green: 0.30, blue: 0.36), Color(red: 0.07, green: 0.09, blue: 0.15)],
-            [Color(red: 0.36, green: 0.13, blue: 0.65), Color(red: 0.15, green: 0.39, blue: 0.92)],
-            [Color(red: 0.12, green: 0.25, blue: 0.52), Color(red: 0.08, green: 0.12, blue: 0.24)]
+            [Color(red: 0.25, green: 0.15, blue: 0.58), Color(red: 0.10, green: 0.08, blue: 0.22)],
+            [Color(red: 0.08, green: 0.29, blue: 0.36), Color(red: 0.07, green: 0.09, blue: 0.16)],
+            [Color(red: 0.38, green: 0.24, blue: 0.78), Color(red: 0.20, green: 0.15, blue: 0.48)],
+            [Color(red: 0.14, green: 0.24, blue: 0.48), Color(red: 0.08, green: 0.11, blue: 0.22)]
         ]
         let chosen = palettes[hash % palettes.count]
         return LinearGradient(colors: chosen, startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -362,7 +427,7 @@ struct DownloadProgressButton: View {
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .podLocalPressable(scale: 0.92)
             .accessibilityLabel("Download for offline listening")
 
         case .downloading(let progress):
@@ -380,7 +445,7 @@ struct DownloadProgressButton: View {
                         .stroke(PodLocalTheme.primary, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .frame(width: 22, height: 22)
-                        .animation(.linear(duration: 0.2), value: clamped)
+                        .podLocalAnimation(PodLocalMotion.quick, value: clamped)
                     RoundedRectangle(cornerRadius: 1.5)
                         .fill(PodLocalTheme.primary)
                         .frame(width: 7, height: 7)
@@ -388,7 +453,7 @@ struct DownloadProgressButton: View {
                 .frame(width: 34, height: 34)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .podLocalPressable(scale: 0.92)
             .accessibilityLabel("Downloading \(Int(clamped * 100)) percent. Tap to cancel.")
 
         case .downloaded(let fileSizeBytes):
@@ -420,7 +485,7 @@ struct DownloadProgressButton: View {
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .podLocalPressable(scale: 0.92)
             .accessibilityLabel("Download failed: \(message). Tap to retry.")
         }
     }
@@ -428,23 +493,32 @@ struct DownloadProgressButton: View {
 
 struct TimestampBadge: View {
     let label: String
+    var isActive: Bool = false
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            PodLocalHaptics.impact(.light)
+            action()
+        } label: {
             HStack(spacing: 4) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 8, weight: .bold))
+                Image(systemName: isActive ? "waveform" : "play.fill")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace))
                 Text(label)
                     .font(.caption.monospacedDigit().weight(.semibold))
+                    .lineLimit(1)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .foregroundStyle(PodLocalTheme.timestampTint)
-            .background(PodLocalTheme.bilingualBackground)
-            .clipShape(Capsule())
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .foregroundStyle(isActive ? .white : PodLocalTheme.timestampTint)
+            .background(isActive ? PodLocalTheme.primarySolid : PodLocalTheme.bilingualBackground, in: Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(isActive ? Color.clear : PodLocalTheme.bilingualBorder, lineWidth: 0.75)
+            )
         }
-        .buttonStyle(.plain)
+        .podLocalPressable(scale: 0.95)
     }
 }
 
@@ -484,34 +558,45 @@ struct LiveWaveformIndicator: View {
     var barWidth: CGFloat = 2.5
     var maxHeight: CGFloat = 12
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase = false
+
+    private var shouldAnimate: Bool {
+        isAnimating && !reduceMotion
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 2) {
-            bar(minRatio: 0.32, maxRatio: 0.85, duration: 0.42, delay: 0.0)
-            bar(minRatio: 0.45, maxRatio: 1.00, duration: 0.36, delay: 0.14)
-            bar(minRatio: 0.28, maxRatio: 0.78, duration: 0.48, delay: 0.08)
+            bar(staticRatio: 0.45, minRatio: 0.32, maxRatio: 0.85, duration: 0.42, delay: 0.0)
+            bar(staticRatio: 0.85, minRatio: 0.45, maxRatio: 1.00, duration: 0.36, delay: 0.14)
+            bar(staticRatio: 0.60, minRatio: 0.28, maxRatio: 0.78, duration: 0.48, delay: 0.08)
         }
         .frame(height: maxHeight)
         .onAppear {
-            if isAnimating {
-                phase = true
-            }
+            phase = shouldAnimate
         }
-        .onChange(of: isAnimating) { _, active in
-            phase = active
+        .onChange(of: isAnimating) { _, _ in
+            phase = shouldAnimate
+        }
+        .onChange(of: reduceMotion) { _, _ in
+            phase = shouldAnimate
         }
     }
 
-    private func bar(minRatio: CGFloat, maxRatio: CGFloat, duration: Double, delay: Double) -> some View {
-        let heightRatio: CGFloat = isAnimating ? (phase ? maxRatio : minRatio) : minRatio
+    private func bar(staticRatio: CGFloat, minRatio: CGFloat, maxRatio: CGFloat, duration: Double, delay: Double) -> some View {
+        let heightRatio: CGFloat
+        if reduceMotion {
+            heightRatio = isAnimating ? staticRatio : minRatio
+        } else {
+            heightRatio = shouldAnimate ? (phase ? maxRatio : minRatio) : minRatio
+        }
         return Capsule()
             .fill(color)
             .frame(width: barWidth, height: max(3, maxHeight * heightRatio))
             .animation(
-                isAnimating
-                    ? .easeInOut(duration: duration).repeatForever(autoreverses: true).delay(delay)
-                    : .easeOut(duration: 0.2),
+                shouldAnimate
+                    ? PodLocalMotion.waveform(duration: duration, delay: delay)
+                    : PodLocalMotion.reducedFade,
                 value: phase
             )
     }

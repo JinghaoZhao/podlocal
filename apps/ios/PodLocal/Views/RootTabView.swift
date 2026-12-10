@@ -5,6 +5,7 @@ import UIKit
 
 struct RootTabView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isKeyboardVisible = false
     @State private var showIntentVoiceAskSheet = false
     @State private var wasPlayingBeforeIntentVoiceAsk = false
@@ -12,6 +13,12 @@ struct RootTabView: View {
     private var shouldShowMiniPlayer: Bool {
         appState.player.currentTrack != nil && !isKeyboardVisible
     }
+
+    #if DEBUG
+    private var isPreviewDuoUnfolded: Bool {
+        ProcessInfo.processInfo.arguments.contains("--preview-duo-unfolded")
+    }
+    #endif
 
     var body: some View {
         @Bindable var bindableState = appState
@@ -49,11 +56,49 @@ struct RootTabView: View {
             }
             .tag(3)
         }
+        #if DEBUG
+        .sheet(isPresented: Binding(
+            get: { appState.showNowPlayingSheet && !isPreviewDuoUnfolded },
+            set: { appState.showNowPlayingSheet = $0 }
+        )) {
+            NowPlayingSheet()
+                .environment(appState)
+                .presentationDragIndicator(.visible)
+                .presentationBackground(PodLocalTheme.canvasBackground)
+        }
+        .overlay {
+            if isPreviewDuoUnfolded && appState.showNowPlayingSheet {
+                ZStack {
+                    Color.black.opacity(0.28)
+                        .ignoresSafeArea()
+                    NowPlayingSheet()
+                        .environment(appState)
+                        .frame(width: 560, height: 720)
+                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        .shadow(color: .black.opacity(0.24), radius: 24, y: 10)
+                }
+            }
+        }
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("--preview-landscape") {
+                #if canImport(UIKit)
+                for delayMs in [150, 700, 1200] {
+                    try? await Task.sleep(for: .milliseconds(delayMs))
+                    if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeLeft))
+                    }
+                }
+                #endif
+            }
+        }
+        #else
         .sheet(isPresented: $bindableState.showNowPlayingSheet) {
             NowPlayingSheet()
                 .environment(appState)
                 .presentationDragIndicator(.visible)
+                .presentationBackground(PodLocalTheme.canvasBackground)
         }
+        #endif
         .sheet(isPresented: $showIntentVoiceAskSheet, onDismiss: {
             if wasPlayingBeforeIntentVoiceAsk {
                 wasPlayingBeforeIntentVoiceAsk = false
@@ -66,48 +111,11 @@ struct RootTabView: View {
                 .presentationDragIndicator(.visible)
         }
         .overlay(alignment: .top) {
-            VStack(spacing: 8) {
-                if let skipped = appState.lastSkippedSponsor {
-                    SponsorSkippedToast(
-                        segment: skipped.segment,
-                        onUndo: {
-                            PodLocalHaptics.impact(.light)
-                            appState.undoLastSponsorSkip()
-                        }
-                    )
-                    .padding(.horizontal, 16)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                } else if let message = appState.bannerMessage {
-                    HStack(spacing: 8) {
-                        Image(systemName: "waveform.circle.fill")
-                            .foregroundStyle(.white)
-                        Text(message)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                        Spacer(minLength: 4)
-                        Button {
-                            appState.bannerMessage = nil
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.caption.bold())
-                                .foregroundStyle(.white.opacity(0.85))
-                                .frame(width: 24, height: 24)
-                        }
-                        .accessibilityLabel("Dismiss notification")
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(PodLocalTheme.brandGradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-                    .padding(.horizontal, 16)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
+            if !appState.showNowPlayingSheet {
+                PodLocalToastOverlay()
+                    .padding(.top, 8)
             }
-            .padding(.top, 8)
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: appState.bannerMessage)
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: appState.lastSkippedSponsor?.segment.id)
         .onChange(of: appState.settingsVersion) { _, _ in
             appState.player.refreshSkipIntervals()
             if let podcastTitle = appState.player.currentTrack?.podcastTitle {
@@ -121,12 +129,12 @@ struct RootTabView: View {
         }
         #if canImport(UIKit)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            withAnimation(.easeOut(duration: 0.2)) {
+            PodLocalMotion.perform(PodLocalMotion.quick, reduceMotion: reduceMotion) {
                 isKeyboardVisible = true
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            withAnimation(.easeOut(duration: 0.2)) {
+            PodLocalMotion.perform(PodLocalMotion.quick, reduceMotion: reduceMotion) {
                 isKeyboardVisible = false
             }
         }
@@ -141,7 +149,7 @@ struct RootTabView: View {
                 _ = appState.captureCurrentMomentHighlight()
             } else {
                 appState.selectedTab = 0
-                appState.showBanner("Start playing an episode to clip a highlight.")
+                appState.showBanner("Start playing an episode to clip a moment.")
             }
         case .openVoiceAsk:
             wasPlayingBeforeIntentVoiceAsk = appState.player.isPlaying
@@ -161,12 +169,99 @@ struct RootTabView: View {
             .overlay(alignment: .bottom) {
                 if shouldShowMiniPlayer {
                     MiniPlayerBar()
+                        .frame(maxWidth: 560)
                         .padding(.horizontal, 12)
                         .padding(.bottom, 8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(PodLocalMotion.bottomDockTransition(reduceMotion: reduceMotion))
                 }
             }
-            .animation(.spring(response: 0.34, dampingFraction: 0.86), value: shouldShowMiniPlayer)
+            .podLocalAnimation(PodLocalMotion.present, value: shouldShowMiniPlayer)
+    }
+}
+
+// MARK: - Unified Non-Blocking Top Toast Overlay (Root + Modal Sheets)
+
+struct PodLocalToastOverlay: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if let skipped = appState.lastSkippedSponsor {
+                SponsorSkippedToast(
+                    segment: skipped.segment,
+                    onUndo: {
+                        PodLocalHaptics.impact(.light)
+                        appState.undoLastSponsorSkip()
+                    }
+                )
+                .frame(maxWidth: 520)
+                .padding(.horizontal, 16)
+                .transition(PodLocalMotion.topToastTransition(reduceMotion: reduceMotion))
+                .gesture(
+                    DragGesture(minimumDistance: 12)
+                        .onEnded { value in
+                            if value.translation.height < -14 {
+                                appState.lastSkippedSponsor = nil
+                            }
+                        }
+                )
+            } else if let message = appState.bannerMessage {
+                HStack(spacing: 8) {
+                    Image(systemName: "waveform.circle.fill")
+                        .foregroundStyle(.white)
+                    Text(message)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                    Spacer(minLength: 4)
+
+                    if let actionTitle = appState.bannerActionTitle,
+                       appState.bannerAction != nil {
+                        Button {
+                            PodLocalHaptics.impact(.light)
+                            appState.triggerBannerAction()
+                        } label: {
+                            Text(actionTitle)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(PodLocalTheme.primarySolid)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color.white, in: Capsule())
+                        }
+                        .podLocalPressable(scale: 0.94)
+                    }
+
+                    Button {
+                        appState.dismissBanner()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white.opacity(0.85))
+                            .frame(width: 24, height: 24)
+                    }
+                    .podLocalPressable(scale: 0.92)
+                    .accessibilityLabel("Dismiss notification")
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(PodLocalTheme.brandGradient, in: RoundedRectangle(cornerRadius: PodLocalTheme.Radius.card, style: .continuous))
+                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+                .frame(maxWidth: 520)
+                .padding(.horizontal, 16)
+                .transition(PodLocalMotion.topToastTransition(reduceMotion: reduceMotion))
+                .gesture(
+                    DragGesture(minimumDistance: 12)
+                        .onEnded { value in
+                            if value.translation.height < -14 {
+                                appState.dismissBanner()
+                            }
+                        }
+                )
+            }
+        }
+        .podLocalAnimation(PodLocalMotion.toast, value: appState.bannerMessage)
+        .podLocalAnimation(PodLocalMotion.toast, value: appState.lastSkippedSponsor?.segment.id)
     }
 }
 
@@ -180,12 +275,10 @@ struct SponsorSkippedToast: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(PodLocalTheme.clipTint)
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Skipped \(segment.label) (\(segment.durationFormatted))")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-            }
+            Text("Skipped \(segment.label) (\(segment.durationFormatted))")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
 
             Spacer(minLength: 4)
 
@@ -199,7 +292,7 @@ struct SponsorSkippedToast: View {
                     .padding(.vertical, 5)
                     .background(PodLocalTheme.primarySolid, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .podLocalPressable(scale: 0.94)
             .accessibilityLabel("Undo skip sponsor")
         }
         .padding(.horizontal, 14)

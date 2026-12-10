@@ -26,6 +26,7 @@ public final class SharedConfigStore: @unchecked Sendable {
         static let silenceTrimLevel = "podlocal.silenceTrimLevel"
         static let totalTimeSavedByTrimSeconds = "podlocal.totalTimeSavedByTrimSeconds"
         static let absServerURL = "podlocal.absServerURL"
+        static let preferredDiscoverCountry = "podlocal.preferredDiscoverCountry"
     }
 
     private enum SecretAccounts {
@@ -104,8 +105,49 @@ public final class SharedConfigStore: @unchecked Sendable {
     }
 
     public var targetLanguage: String {
-        get { defaults.string(forKey: Keys.targetLanguage) ?? "zh" }
+        get {
+            if let stored = defaults.string(forKey: Keys.targetLanguage), !stored.isEmpty {
+                return stored
+            }
+            return Self.inferredDefaultTargetLanguage()
+        }
         set { defaults.set(newValue, forKey: Keys.targetLanguage) }
+    }
+
+    public var preferredDiscoverCountry: String {
+        get {
+            if let stored = defaults.string(forKey: Keys.preferredDiscoverCountry), !stored.isEmpty {
+                return stored.lowercased()
+            }
+            return Self.inferredDefaultDiscoverCountry()
+        }
+        set { defaults.set(newValue.lowercased(), forKey: Keys.preferredDiscoverCountry) }
+    }
+
+    private static func inferredDefaultDiscoverCountry() -> String {
+        let supported: Set<String> = ["us", "cn", "jp", "kr", "gb", "de", "fr", "es"]
+        if let region = Locale.current.region?.identifier.lowercased(), supported.contains(region) {
+            return region
+        }
+        let lang = (Locale.preferredLanguages.first ?? "").lowercased()
+        if lang.hasPrefix("zh") { return "cn" }
+        if lang.hasPrefix("ja") { return "jp" }
+        if lang.hasPrefix("ko") { return "kr" }
+        if lang.hasPrefix("de") { return "de" }
+        if lang.hasPrefix("fr") { return "fr" }
+        if lang.hasPrefix("es") { return "es" }
+        return "us"
+    }
+
+    private static func inferredDefaultTargetLanguage() -> String {
+        let lang = (Locale.preferredLanguages.first ?? "").lowercased()
+        if lang.hasPrefix("zh") { return "zh" }
+        if lang.hasPrefix("ja") { return "ja" }
+        if lang.hasPrefix("ko") { return "ko" }
+        if lang.hasPrefix("es") { return "es" }
+        if lang.hasPrefix("fr") { return "fr" }
+        if lang.hasPrefix("de") { return "de" }
+        return "zh"
     }
 
     public func customModel(for providerID: String) -> String {

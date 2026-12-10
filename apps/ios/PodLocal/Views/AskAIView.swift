@@ -3,6 +3,7 @@ import SwiftUI
 struct AskAIView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let fixedEpisode: EpisodeDetail?
 
     @State private var selectedScope: Int = 0 // 0 = This Episode, 1 = All Episodes
@@ -10,6 +11,7 @@ struct AskAIView: View {
     @State private var question = ""
     @State private var messages: [AskChatMessage] = []
     @State private var isThinking = false
+    @State private var showClearConfirm = false
     @FocusState private var isComposerFocused: Bool
 
     private var activeScope: AskAIService.Scope {
@@ -46,7 +48,7 @@ struct AskAIView: View {
         let loaded = appState.allLoadedEpisodeDetails
         if loaded.isEmpty {
             return [
-                "How do I add podcasts and generate Podwise notes?",
+                "How do I add podcasts and generate AI notes?",
                 "Summarize key ideas across my saved episodes"
             ]
         }
@@ -141,8 +143,12 @@ struct AskAIView: View {
                     }
                     .onChange(of: messages.count) { _, _ in
                         if let last = messages.last {
-                            withAnimation {
+                            if reduceMotion {
                                 proxy.scrollTo(last.id, anchor: .bottom)
+                            } else {
+                                withAnimation(PodLocalMotion.scrollFollow) {
+                                    proxy.scrollTo(last.id, anchor: .bottom)
+                                }
                             }
                         }
                     }
@@ -156,14 +162,19 @@ struct AskAIView: View {
                     .padding(.bottom, (!isComposerFocused && appState.player.currentTrack != nil && fixedEpisode == nil) ? 68 : 0)
                     .background(.bar)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(PodLocalTheme.canvasBackground)
             .navigationTitle(fixedEpisode == nil ? "Ask Library" : "Ask Episode")
             .navigationBarTitleDisplayMode(fixedEpisode == nil ? .large : .inline)
             .toolbar {
                 if !messages.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Clear") {
-                            messages.removeAll()
+                            if messages.count >= 2 {
+                                PodLocalHaptics.warning()
+                                showClearConfirm = true
+                            } else {
+                                messages.removeAll()
+                            }
                         }
                     }
                 }
@@ -181,6 +192,18 @@ struct AskAIView: View {
                         isComposerFocused = false
                     }
                 }
+            }
+            .confirmationDialog(
+                "Clear Conversation?",
+                isPresented: $showClearConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Clear Chat", role: .destructive) {
+                    messages.removeAll()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Removes the current Q&A thread from this screen. Your episodes and highlights stay safe.")
             }
             .onAppear {
                 #if DEBUG
@@ -262,9 +285,9 @@ struct AskAIView: View {
                                 .foregroundStyle(PodLocalTheme.primary)
                         }
                         .padding(12)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .podLocalPressable(scale: 0.98)
                 }
             }
         }
@@ -364,7 +387,7 @@ struct AskAIView: View {
                         }
                     }
 
-                    if let memoURL = researchMemoFileURL(for: msg) {
+                    if shouldShowResearchMemoExport(for: msg), let memoURL = researchMemoFileURL(for: msg) {
                         HStack {
                             Spacer()
                             ShareLink(item: memoURL) {
@@ -378,7 +401,7 @@ struct AskAIView: View {
                                 .padding(.vertical, 6)
                                 .background(PodLocalTheme.bilingualBackground, in: Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .podLocalPressable(scale: 0.96)
                         }
                         .padding(.top, 2)
                     }
@@ -412,8 +435,17 @@ struct AskAIView: View {
                     )
             }
             .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking)
+            .podLocalPressable(scale: 0.92)
             .accessibilityLabel("Send Question")
         }
+    }
+
+    private func shouldShowResearchMemoExport(for msg: AskChatMessage) -> Bool {
+        guard !msg.isUser else { return false }
+        if askMode == .compare || (msg.modeLabel?.localizedCaseInsensitiveContains("Compare") == true) {
+            return true
+        }
+        return msg.text.count >= 260 || msg.citations.count >= 2
     }
 
     private func researchMemoFileURL(for assistantMsg: AskChatMessage) -> URL? {

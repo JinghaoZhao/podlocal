@@ -47,7 +47,6 @@ struct MiniPlayerBar: View {
                         Rectangle()
                             .fill(PodLocalTheme.brandGradient)
                             .frame(width: max(0, geo.size.width * player.progress))
-                            .animation(.linear(duration: 0.2), value: player.progress)
                     }
                 }
                 .frame(height: 2.5)
@@ -63,7 +62,7 @@ struct MiniPlayerBar: View {
                                 urlString: track.artworkURL,
                                 title: track.podcastTitle,
                                 size: 42,
-                                cornerRadius: 10
+                                cornerRadius: PodLocalTheme.Radius.nested
                             )
                             .shadow(color: .black.opacity(0.14), radius: 4, y: 2)
 
@@ -87,6 +86,7 @@ struct MiniPlayerBar: View {
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
+                                        .layoutPriority(-1)
 
                                     Text("·")
                                         .font(.caption)
@@ -95,7 +95,8 @@ struct MiniPlayerBar: View {
                                     Text(timeReadout)
                                         .font(.caption.monospacedDigit().weight(.medium))
                                         .foregroundStyle(PodLocalTheme.primary)
-                                        .layoutPriority(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .layoutPriority(2)
 
                                     if isDownloaded {
                                         Image(systemName: "arrow.down.circle.fill")
@@ -114,7 +115,7 @@ struct MiniPlayerBar: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .podLocalPressable(scale: 0.985)
                     .accessibilityLabel("Now Playing: \(track.title). Double tap to open player.")
 
                     // Compact Transport Controls: Skip Back, Play/Pause (or Buffering), Skip Forward
@@ -129,7 +130,7 @@ struct MiniPlayerBar: View {
                                 .frame(width: 32, height: 36)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .podLocalPressable(scale: 0.90)
                         .accessibilityLabel("Skip back \(Int(skipBack)) seconds")
 
                         Button {
@@ -151,12 +152,14 @@ struct MiniPlayerBar: View {
                                         .font(.system(size: 15, weight: .bold))
                                         .foregroundStyle(.white)
                                         .offset(x: player.isPlaying ? 0 : 1)
+                                        .contentTransition(.symbolEffect(.replace))
                                 }
                             }
                             .frame(width: 38, height: 38)
                             .contentShape(Circle())
                         }
-                        .buttonStyle(.plain)
+                        .podLocalPressable(scale: 0.92)
+                        .podLocalAnimation(PodLocalMotion.quick, value: player.isPlaying)
                         .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
 
                         Button {
@@ -169,7 +172,7 @@ struct MiniPlayerBar: View {
                                 .frame(width: 32, height: 36)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .podLocalPressable(scale: 0.90)
                         .accessibilityLabel("Skip forward \(Int(skipForward)) seconds")
                     }
                 }
@@ -177,9 +180,9 @@ struct MiniPlayerBar: View {
                 .padding(.vertical, 9)
             }
             .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: PodLocalTheme.Radius.sheetCard, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: PodLocalTheme.Radius.sheetCard, style: .continuous)
                     .strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 0.9)
             )
             .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
@@ -213,7 +216,7 @@ struct MiniPlayerBar: View {
                     PodLocalHaptics.warning()
                     appState.player.stop()
                 } label: {
-                    Label("Close Player", systemImage: "xmark.circle")
+                    Label("Stop Playback", systemImage: "stop.circle")
                 }
             }
             .sheet(isPresented: $showQueueSheet) {

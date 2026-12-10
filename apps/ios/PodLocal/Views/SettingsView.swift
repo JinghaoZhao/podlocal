@@ -253,15 +253,15 @@ struct SettingsView: View {
                     HStack {
                         Text("Privacy")
                         Spacer()
-                        Text("Zero Telemetry · Local Keychain")
+                        Text("Private by Design · Keys in iOS Keychain")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3")
-                            .font(.caption)
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4")
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -282,8 +282,12 @@ struct SettingsView: View {
                     isActiveProvider: preset.id == activeProviderID,
                     onUpdated: { newlyActivated in
                         if newlyActivated {
+                            let changedProvider = activeProviderID != preset.id
                             activeProviderID = preset.id
                             SharedConfigStore.shared.aiProviderID = preset.id
+                            if changedProvider || SharedConfigStore.shared.isProviderReady(preset.id) {
+                                appState.showBanner("\(preset.name) is now active")
+                            }
                         }
                         appState.notifySettingsChanged()
                     }
@@ -365,7 +369,7 @@ struct SettingsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("ACTIVE AI BRAIN")
+                        Text("ACTIVE AI PROVIDER")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.secondary)
                         Text(activePreset.name)
@@ -401,8 +405,8 @@ struct SettingsView: View {
 
             HStack(spacing: 10) {
                 statusPill(
-                    icon: appState.serverConnected ? "checkmark.icloud.fill" : "iphone",
-                    text: appState.serverConnected ? "Desktop Synced" : "Standalone iPhone",
+                    icon: appState.serverConnected ? "checkmark.icloud.fill" : "ipad.and.iphone",
+                    text: appState.serverConnected ? "Desktop Synced" : "On-Device",
                     tint: appState.serverConnected ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary
                 )
 
@@ -505,7 +509,7 @@ private struct StudyDeckView: View {
                     ShareLink(item: fileURL) {
                         HStack(spacing: 4) {
                             Image(systemName: "square.and.arrow.up")
-                            Text("Export .tsv")
+                            Text("Export for Anki")
                         }
                         .font(.subheadline.weight(.medium))
                     }
@@ -527,6 +531,8 @@ private struct AudiobookshelfSettingsView: View {
     @State private var selectedLibraryID: String?
     @State private var episodes: [ABSEpisodeItem] = []
     @State private var isLoadingEpisodes = false
+    @State private var showDisconnectConfirm = false
+    @State private var errorShakeTrigger = 0
 
     var body: some View {
         Form {
@@ -565,16 +571,8 @@ private struct AudiobookshelfSettingsView: View {
 
                     if !serverURL.isEmpty || !apiToken.isEmpty {
                         Button("Disconnect", role: .destructive) {
-                            serverURL = ""
-                            apiToken = ""
-                            SharedConfigStore.shared.absServerURL = ""
-                            SharedConfigStore.shared.absToken = ""
-                            libraries = []
-                            episodes = []
-                            selectedLibraryID = nil
-                            statusMessage = nil
-                            connectionOK = false
-                            appState.notifySettingsChanged()
+                            PodLocalHaptics.warning()
+                            showDisconnectConfirm = true
                         }
                         .font(.footnote)
                     }
@@ -587,6 +585,7 @@ private struct AudiobookshelfSettingsView: View {
                     }
                     .font(.footnote)
                     .foregroundStyle(connectionOK ? PodLocalTheme.adaptiveSuccess : .red)
+                    .podLocalErrorShake(trigger: errorShakeTrigger)
                 }
             } header: {
                 Text("Audiobookshelf Server")
@@ -663,6 +662,27 @@ private struct AudiobookshelfSettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Audiobookshelf")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "Disconnect Audiobookshelf?",
+            isPresented: $showDisconnectConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Disconnect Server", role: .destructive) {
+                serverURL = ""
+                apiToken = ""
+                SharedConfigStore.shared.absServerURL = ""
+                SharedConfigStore.shared.absToken = ""
+                libraries = []
+                episodes = []
+                selectedLibraryID = nil
+                statusMessage = nil
+                connectionOK = false
+                appState.notifySettingsChanged()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Clears saved server address and API token from this device. Local episodes stay on your iPhone.")
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -699,6 +719,8 @@ private struct AudiobookshelfSettingsView: View {
             } catch {
                 connectionOK = false
                 statusMessage = error.localizedDescription
+                errorShakeTrigger += 1
+                PodLocalHaptics.warning()
             }
         }
     }
@@ -730,6 +752,8 @@ private struct CompanionServerView: View {
     @State private var serverTestResult: String?
     @State private var serverTestOK = false
     @State private var copiedCLIHint = false
+    @State private var showDisconnectConfirm = false
+    @State private var errorShakeTrigger = 0
 
     private static func isLocalhostURL(_ raw: String) -> Bool {
         let lower = raw.lowercased()
@@ -778,13 +802,8 @@ private struct CompanionServerView: View {
 
                     if !serverURL.isEmpty {
                         Button("Disconnect", role: .destructive) {
-                            serverURL = ""
-                            serverToken = ""
-                            SharedConfigStore.shared.serverURL = ""
-                            SharedConfigStore.shared.serverToken = ""
-                            serverTestResult = nil
-                            appState.notifySettingsChanged()
-                            Task { await appState.syncWithServer() }
+                            PodLocalHaptics.warning()
+                            showDisconnectConfirm = true
                         }
                         .font(.footnote)
                     }
@@ -797,6 +816,7 @@ private struct CompanionServerView: View {
                     )
                     .font(.footnote)
                     .foregroundStyle(serverTestOK ? PodLocalTheme.adaptiveSuccess : .red)
+                    .podLocalErrorShake(trigger: errorShakeTrigger)
                 }
             } header: {
                 Text("Server Address")
@@ -835,6 +855,24 @@ private struct CompanionServerView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Companion Server")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "Disconnect Companion Server?",
+            isPresented: $showDisconnectConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Disconnect Server", role: .destructive) {
+                serverURL = ""
+                serverToken = ""
+                SharedConfigStore.shared.serverURL = ""
+                SharedConfigStore.shared.serverToken = ""
+                serverTestResult = nil
+                appState.notifySettingsChanged()
+                Task { await appState.syncWithServer() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Clears saved server address and token. Local episodes stay on your iPhone.")
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -866,6 +904,8 @@ private struct CompanionServerView: View {
             } catch {
                 serverTestOK = false
                 serverTestResult = error.localizedDescription
+                errorShakeTrigger += 1
+                PodLocalHaptics.warning()
             }
         }
     }
@@ -972,7 +1012,8 @@ private struct ProviderSetupSheet: View {
     @State private var showAdvanced: Bool = false
     @State private var isTesting = false
     @State private var testResult: AISynthesisService.ConnectionTestResult?
-    @State private var makeActive: Bool = true
+    @State private var showRemoveKeyConfirm = false
+    @State private var errorShakeTrigger = 0
 
     private var displayedModels: [AIModelOption] {
         let base = availableModels.isEmpty ? preset.models : availableModels
@@ -1022,8 +1063,22 @@ private struct ProviderSetupSheet: View {
                     }
                     .padding(.vertical, 4)
 
-                    Toggle("Use as Active AI Provider", isOn: $makeActive)
-                        .tint(PodLocalTheme.primary)
+                    if !isActiveProvider && (!preset.requiresAPIKey || !savedKeyMask.isEmpty) {
+                        Button {
+                            PodLocalHaptics.success()
+                            persistChanges(forceActivate: true)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Spacer()
+                                Image(systemName: "checkmark.circle.fill")
+                                Text("Set \(preset.name) as Active")
+                                    .fontWeight(.semibold)
+                                Spacer()
+                            }
+                        }
+                        .foregroundStyle(PodLocalTheme.primary)
+                    }
                 }
 
                 // API Key Section
@@ -1082,14 +1137,8 @@ private struct ProviderSetupSheet: View {
                                     .foregroundStyle(PodLocalTheme.adaptiveSuccess)
                                 Spacer()
                                 Button("Remove", role: .destructive) {
-                                    SharedConfigStore.shared.setAIAPIKey("", for: preset.id)
-                                    savedKeyMask = ""
-                                    apiKeyInput = ""
-                                    testResult = nil
-                                    modelFetchMessage = nil
-                                    modelFetchError = nil
-                                    availableModels = preset.models
-                                    onUpdated(false)
+                                    PodLocalHaptics.warning()
+                                    showRemoveKeyConfirm = true
                                 }
                                 .font(.caption)
                             }
@@ -1112,7 +1161,7 @@ private struct ProviderSetupSheet: View {
                         Text("API Key")
                     } footer: {
                         if preset.supportsWhisper {
-                            Text("Bonus: \(preset.name) also supports automatic audio transcription when generating Podwise notes on iPhone.")
+                            Text("Bonus: \(preset.name) also supports automatic audio transcription when generating AI notes on iPhone.")
                         }
                     }
                 } else {
@@ -1297,6 +1346,7 @@ private struct ProviderSetupSheet: View {
                                 .font(.footnote)
                                 .foregroundStyle(res.ok ? PodLocalTheme.adaptiveSuccess : .red)
                         }
+                        .podLocalErrorShake(trigger: errorShakeTrigger)
                     }
                 }
             }
@@ -1309,7 +1359,7 @@ private struct ProviderSetupSheet: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
-                        persistChanges()
+                        persistChanges(forceActivate: false)
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -1321,6 +1371,25 @@ private struct ProviderSetupSheet: View {
                     }
                 }
             }
+            .confirmationDialog(
+                "Remove \(preset.name) API Key?",
+                isPresented: $showRemoveKeyConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Remove Key", role: .destructive) {
+                    SharedConfigStore.shared.setAIAPIKey("", for: preset.id)
+                    savedKeyMask = ""
+                    apiKeyInput = ""
+                    testResult = nil
+                    modelFetchMessage = nil
+                    modelFetchError = nil
+                    availableModels = preset.models
+                    onUpdated(false)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Removes this key from iOS Keychain on this device.")
+            }
             .onAppear {
                 let store = SharedConfigStore.shared
                 model = store.customModel(for: preset.id)
@@ -1328,10 +1397,16 @@ private struct ProviderSetupSheet: View {
                 baseURL = store.customBaseURL(for: preset.id)
                 savedKeyMask = KeychainStore.masked(store.aiAPIKey(for: preset.id))
                 showAdvanced = !preset.requiresAPIKey
-                makeActive = isActiveProvider || !store.isActiveAIReady
                 if !preset.requiresAPIKey || !store.aiAPIKey(for: preset.id).isEmpty {
                     fetchLiveModels(silentIfEmpty: true)
                 }
+            }
+            .task(id: apiKeyInput) {
+                let trimmed = apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard preset.requiresAPIKey, trimmed.count >= 16 else { return }
+                try? await Task.sleep(for: .milliseconds(450))
+                guard !Task.isCancelled else { return }
+                fetchLiveModels(silentIfEmpty: true)
             }
             .onSubmit {
                 if !apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1347,7 +1422,7 @@ private struct ProviderSetupSheet: View {
         return SharedConfigStore.shared.aiAPIKey(for: preset.id)
     }
 
-    private func persistChanges() {
+    private func persistChanges(forceActivate: Bool) {
         let store = SharedConfigStore.shared
         let cleanModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1355,18 +1430,21 @@ private struct ProviderSetupSheet: View {
         store.setCustomBaseURL(cleanURL.isEmpty ? preset.defaultBaseURL : cleanURL, for: preset.id)
 
         let typedKey = apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !typedKey.isEmpty {
+        let savedNewKey = !typedKey.isEmpty
+        if savedNewKey {
             store.setAIAPIKey(typedKey, for: preset.id)
             savedKeyMask = KeychainStore.masked(typedKey)
             apiKeyInput = ""
         }
 
-        if makeActive {
+        // Principle #1: Automatically activate when user enters a key or saves a keyless local provider
+        let shouldActivate = forceActivate || savedNewKey || !preset.requiresAPIKey || isActiveProvider
+        if shouldActivate {
             store.aiProviderID = preset.id
             store.aiModel = store.customModel(for: preset.id)
             store.aiBaseURL = store.customBaseURL(for: preset.id)
         }
-        onUpdated(makeActive)
+        onUpdated(shouldActivate)
     }
 
     private func fetchLiveModels(silentIfEmpty: Bool = false) {
@@ -1422,6 +1500,12 @@ private struct ProviderSetupSheet: View {
             )
             isTesting = false
             testResult = result
+            if result.ok {
+                PodLocalHaptics.success()
+            } else {
+                errorShakeTrigger += 1
+                PodLocalHaptics.warning()
+            }
         }
     }
 }

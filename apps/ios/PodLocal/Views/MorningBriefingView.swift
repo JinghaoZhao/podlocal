@@ -50,7 +50,7 @@ struct MorningBriefingView: View {
                 .padding(16)
                 .padding(.bottom, 24)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(PodLocalTheme.canvasBackground)
             .navigationTitle("Morning Briefing")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -96,7 +96,8 @@ struct MorningBriefingView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(24)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .podLocalPulse(isActive: appState.isGeneratingBriefing)
     }
 
     private func headlineHeroCard(_ digest: MorningBriefingDigest) -> some View {
@@ -145,11 +146,11 @@ struct MorningBriefingView: View {
                     .padding(.vertical, 10)
                     .background(PodLocalTheme.primarySolid, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .podLocalPressable(scale: 0.97)
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(PodLocalTheme.primary.opacity(0.18), lineWidth: 1)
@@ -209,7 +210,7 @@ struct MorningBriefingView: View {
                             .padding(.vertical, 7)
                             .background(PodLocalTheme.primarySolid, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .podLocalPressable(scale: 0.95)
 
                         Button {
                             PodLocalHaptics.impact(.light)
@@ -226,13 +227,13 @@ struct MorningBriefingView: View {
                             .padding(.vertical, 7)
                             .background(PodLocalTheme.bilingualBackground, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .podLocalPressable(scale: 0.95)
 
                         Spacer()
                     }
                 }
                 .padding(14)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
     }
@@ -257,7 +258,7 @@ struct MorningBriefingView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
@@ -290,7 +291,7 @@ struct MorningBriefingView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 

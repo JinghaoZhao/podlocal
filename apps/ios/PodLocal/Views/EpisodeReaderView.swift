@@ -16,6 +16,7 @@ struct EpisodeReaderView: View {
     }
 
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let card: EpisodeSummaryCard
 
     @State private var detail: EpisodeDetail?
@@ -76,46 +77,92 @@ struct EpisodeReaderView: View {
         Group {
             if let ep = currentDetail {
                 ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            headerCard(detail: ep)
+                    ZStack(alignment: .bottomTrailing) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
+                                headerCard(detail: ep)
 
-                            if needsAIGeneration(ep) || isGenerating {
-                                generateAINotesBanner(detail: ep)
+                                if needsAIGeneration(ep) || isGenerating {
+                                    generateAINotesBanner(detail: ep)
+                                }
+
+                                if ep.notes.hasAnyTranslation {
+                                    languagePicker(detail: ep)
+                                }
+
+                                sectionPillBar(detail: ep)
+
+                                if showInEpisodeSearch {
+                                    searchFieldBar
+                                        .transition(PodLocalMotion.inlineRevealTransition(reduceMotion: reduceMotion))
+                                }
+
+                                sectionContent(detail: ep)
+                                    .transition(.opacity)
                             }
-
-                            if ep.notes.hasAnyTranslation {
-                                languagePicker(detail: ep)
-                            }
-
-                            sectionPillBar(detail: ep)
-
-                            if showInEpisodeSearch {
-                                searchFieldBar
-                            }
-
-                            sectionContent(detail: ep)
+                            .frame(maxWidth: 680, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 10)
+                            .padding(.bottom, 140)
+                            .frame(maxWidth: .infinity)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 10)
-                        .padding(.bottom, 140)
-                    }
-                    .background(Color(.systemGroupedBackground))
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 12).onChanged { _ in
-                            if selectedSection == .transcript && autoFollowTranscript {
-                                autoFollowTranscript = false
+                        .background(PodLocalTheme.canvasBackground)
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 12).onChanged { _ in
+                                if selectedSection == .transcript && autoFollowTranscript {
+                                    autoFollowTranscript = false
+                                }
+                            }
+                        )
+                        .onChange(of: activeTurnID(in: ep)) { _, newTurnID in
+                            guard selectedSection == .transcript,
+                                  autoFollowTranscript,
+                                  isThisEpisodeActive,
+                                  let targetID = newTurnID else { return }
+                            if reduceMotion {
+                                proxy.scrollTo(targetID, anchor: .center)
+                            } else {
+                                withAnimation(PodLocalMotion.scrollFollow) {
+                                    proxy.scrollTo(targetID, anchor: .center)
+                                }
                             }
                         }
-                    )
-                    .onChange(of: activeTurnID(in: ep)) { _, newTurnID in
-                        guard selectedSection == .transcript,
-                              autoFollowTranscript,
-                              isThisEpisodeActive,
-                              let targetID = newTurnID else { return }
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            proxy.scrollTo(targetID, anchor: .center)
+
+                        Group {
+                            if selectedSection == .transcript,
+                               isThisEpisodeActive,
+                               !autoFollowTranscript,
+                               let targetID = activeTurnID(in: ep) {
+                                Button {
+                                    PodLocalHaptics.selection()
+                                    autoFollowTranscript = true
+                                    if reduceMotion {
+                                        proxy.scrollTo(targetID, anchor: .center)
+                                    } else {
+                                        withAnimation(PodLocalMotion.scrollFollow) {
+                                            proxy.scrollTo(targetID, anchor: .center)
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "location.fill")
+                                            .font(.caption2.weight(.bold))
+                                        Text("Jump to Live")
+                                            .font(.caption.weight(.semibold))
+                                    }
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 9)
+                                    .background(PodLocalTheme.primarySolid, in: Capsule())
+                                    .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
+                                }
+                                .podLocalPressable(scale: 0.94)
+                                .padding(.trailing, 18)
+                                .padding(.bottom, appState.player.currentTrack != nil ? 92 : 20)
+                                .transition(PodLocalMotion.floatingPillTransition(reduceMotion: reduceMotion))
+                            }
                         }
+                        .podLocalAnimation(PodLocalMotion.present, value: autoFollowTranscript)
                     }
                 }
             } else if isLoading {
@@ -135,7 +182,7 @@ struct EpisodeReaderView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let ep = currentDetail {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        PodLocalMotion.perform(PodLocalMotion.expand, reduceMotion: reduceMotion) {
                             showInEpisodeSearch.toggle()
                             if !showInEpisodeSearch {
                                 searchQuery = ""
@@ -143,6 +190,7 @@ struct EpisodeReaderView: View {
                         }
                     } label: {
                         Image(systemName: showInEpisodeSearch ? "magnifyingglass.circle.fill" : "magnifyingglass")
+                            .contentTransition(.symbolEffect(.replace))
                     }
                     .accessibilityLabel("Search Inside Episode")
 
@@ -158,7 +206,7 @@ struct EpisodeReaderView: View {
                                 PodLocalHaptics.impact(.light)
                                 appState.addToQueue(ep)
                             } label: {
-                                Label("Add to Up Next", systemImage: "text.badge.plus")
+                                Label("Add to Queue", systemImage: "text.badge.plus")
                             }
                             let played = appState.progress(for: ep.episodeID)?.isPlayed ?? false
                             Button {
@@ -169,20 +217,19 @@ struct EpisodeReaderView: View {
                             }
                         }
                         Section("Export Episode") {
-                            ForEach(EpisodeExporter.Format.allCases) { format in
-                                let ready = EpisodeExporter.hasContent(for: ep, format: format)
+                            let readyFormats = EpisodeExporter.Format.allCases.filter { EpisodeExporter.hasContent(for: ep, format: $0) }
+                            ForEach(readyFormats) { format in
                                 Button {
                                     let content = EpisodeExporter.export(ep, format: format)
                                     let fileURL = EpisodeExporter.exportToTemporaryFile(ep, format: format)
-                                    exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: ready)
+                                    exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: true)
                                 } label: {
-                                    Label(
-                                        ready ? format.rawValue : "\(format.rawValue) (Empty)",
-                                        systemImage: format.iconName
-                                    )
+                                    Label(format.rawValue, systemImage: format.iconName)
                                 }
                             }
-                            Divider()
+                            if !readyFormats.isEmpty {
+                                Divider()
+                            }
                             Button {
                                 do {
                                     archiveResult = try appState.buildPermanentArchive(for: ep)
@@ -319,6 +366,7 @@ struct EpisodeReaderView: View {
 
             HStack(spacing: 8) {
                 Button {
+                    PodLocalHaptics.impact(.light)
                     if isThisEpisodeActive {
                         appState.player.togglePlayPause()
                     } else {
@@ -326,21 +374,33 @@ struct EpisodeReaderView: View {
                     }
                 } label: {
                     let isPlaying = isThisEpisodeActive && appState.player.isPlaying
-                    Label(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
+                    HStack(spacing: 6) {
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .contentTransition(.symbolEffect(.replace))
+                        Text(isPlaying ? "Pause" : "Play")
+                            .lineLimit(1)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(PodLocalTheme.primarySolid)
+                .layoutPriority(1)
 
                 Button {
+                    PodLocalHaptics.impact(.light)
                     showAskSheet = true
                 } label: {
-                    Label("Ask AI", systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                        Text("Ask AI")
+                            .lineLimit(1)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 9)
                 }
                 .buttonStyle(.bordered)
                 .tint(PodLocalTheme.primary)
@@ -355,20 +415,19 @@ struct EpisodeReaderView: View {
                 }
 
                 Menu {
-                    ForEach(EpisodeExporter.Format.allCases) { format in
-                        let ready = EpisodeExporter.hasContent(for: detail, format: format)
+                    let readyFormats = EpisodeExporter.Format.allCases.filter { EpisodeExporter.hasContent(for: detail, format: $0) }
+                    ForEach(readyFormats) { format in
                         Button {
                             let content = EpisodeExporter.export(detail, format: format)
                             let fileURL = EpisodeExporter.exportToTemporaryFile(detail, format: format)
-                            exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: ready)
+                            exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: true)
                         } label: {
-                            Label(
-                                ready ? format.rawValue : "\(format.rawValue) (Empty)",
-                                systemImage: format.iconName
-                            )
+                            Label(format.rawValue, systemImage: format.iconName)
                         }
                     }
-                    Divider()
+                    if !readyFormats.isEmpty {
+                        Divider()
+                    }
                     Button {
                         do {
                             archiveResult = try appState.buildPermanentArchive(for: detail)
@@ -381,15 +440,18 @@ struct EpisodeReaderView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
+                        .frame(width: 36, height: 36)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Export Episode Notes")
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75)
+        )
     }
 
     // MARK: - Standalone On-iPhone AI Note Generation Banner
@@ -405,7 +467,7 @@ struct EpisodeReaderView: View {
                     .font(.title3)
                     .foregroundStyle(PodLocalTheme.primary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isGenerating ? "Generating Podwise Notes…" : "Generate 7-Section Podwise Notes")
+                    Text(isGenerating ? "Generating AI Notes…" : "Generate Structured AI Notes")
                         .font(.subheadline.weight(.bold))
                     Text(
                         isGenerating
@@ -416,6 +478,7 @@ struct EpisodeReaderView: View {
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -428,7 +491,7 @@ struct EpisodeReaderView: View {
                         await appState.generateAINotesOnDevice(for: detail.episodeID)
                     }
                 } label: {
-                    Label("Generate Podwise Notes (AI)", systemImage: "sparkles")
+                    Label("Generate AI Notes", systemImage: "sparkles")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
@@ -454,6 +517,7 @@ struct EpisodeReaderView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 1)
         )
+        .podLocalPulse(isActive: isGenerating)
     }
 
     private func languagePicker(detail: EpisodeDetail) -> some View {
@@ -469,10 +533,18 @@ struct EpisodeReaderView: View {
 
     private func visibleSections(for detail: EpisodeDetail) -> [ReaderSection] {
         ReaderSection.allCases.filter { sec in
-            if sec == .resources {
-                return !detail.notes.resources.isEmpty
+            if sec == .summary || sec == selectedSection { return true }
+            if !cleanedQuery.isEmpty { return true }
+            switch sec {
+            case .summary: return true
+            case .takeaways: return !detail.notes.takeaways.isEmpty
+            case .qas: return !detail.notes.qas.isEmpty
+            case .keywords: return !detail.notes.keywords.isEmpty
+            case .resources: return !detail.notes.resources.isEmpty
+            case .highlights: return !detail.notes.highlights.isEmpty
+            case .mindmap: return !detail.notes.mindmap.isEmpty
+            case .transcript: return !detail.allTurns.isEmpty
             }
-            return true
         }
     }
 
@@ -484,7 +556,8 @@ struct EpisodeReaderView: View {
                         let active = selectedSection == sec
                         let badgeCount = sectionCount(sec, detail: detail)
                         Button {
-                            withAnimation(.easeInOut(duration: 0.18)) {
+                            PodLocalHaptics.selection()
+                            PodLocalMotion.perform(PodLocalMotion.contentSwap, reduceMotion: reduceMotion) {
                                 selectedSection = sec
                             }
                         } label: {
@@ -493,6 +566,7 @@ struct EpisodeReaderView: View {
                                 if let count = badgeCount, count > 0 {
                                     Text("\(count)")
                                         .font(.caption2.monospacedDigit().weight(.bold))
+                                        .contentTransition(.numericText())
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 1)
                                         .background(
@@ -505,12 +579,12 @@ struct EpisodeReaderView: View {
                             .padding(.horizontal, 13)
                             .padding(.vertical, 8)
                             .background(
-                                active ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                active ? PodLocalTheme.primarySolid : PodLocalTheme.elevatedSurface,
                                 in: Capsule()
                             )
                             .foregroundStyle(active ? .white : .primary)
                         }
-                        .buttonStyle(.plain)
+                        .podLocalPressable(scale: 0.95)
                         .id(sec)
                     }
                 }
@@ -520,8 +594,12 @@ struct EpisodeReaderView: View {
                 pillProxy.scrollTo(selectedSection, anchor: .center)
             }
             .onChange(of: selectedSection) { _, newSection in
-                withAnimation(.easeInOut(duration: 0.2)) {
+                if reduceMotion {
                     pillProxy.scrollTo(newSection, anchor: .center)
+                } else {
+                    withAnimation(PodLocalMotion.scrollFollow) {
+                        pillProxy.scrollTo(newSection, anchor: .center)
+                    }
                 }
             }
         }
@@ -563,7 +641,7 @@ struct EpisodeReaderView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    // MARK: - 7 Podwise Sections
+    // MARK: - Structured Episode Sections
 
     @ViewBuilder
     private func sectionContent(detail: EpisodeDetail) -> some View {
@@ -635,7 +713,7 @@ struct EpisodeReaderView: View {
                     Text(
                         isAudio
                             ? "Synthesized from Full Audio Transcript"
-                            : "Notes from Shownotes · Add a Groq Free key (<24 MB) for full audio transcription"
+                            : "Summarized from episode shownotes · Add a free Groq key in Settings for full audio transcription"
                     )
                     .font(.caption2.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
@@ -911,15 +989,17 @@ struct EpisodeReaderView: View {
 
                             if isClip {
                                 Button(role: .destructive) {
-                                    appState.deleteUserClip(hl, in: detail.episodeID)
+                                    PodLocalHaptics.warning()
+                                    appState.deleteUserClip(hl, in: detail.episodeID, allowUndo: true)
                                 } label: {
                                     Image(systemName: "trash")
                                         .font(.caption)
-                                        .foregroundStyle(.red.opacity(0.8))
-                                        .frame(width: 32, height: 32)
+                                        .foregroundStyle(.red.opacity(0.85))
+                                        .frame(width: 36, height: 36)
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .padding(.leading, 4)
                                 .accessibilityLabel("Delete Clip")
                             }
                         }
@@ -970,7 +1050,7 @@ struct EpisodeReaderView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        PodLocalMotion.perform(PodLocalMotion.expand, reduceMotion: reduceMotion) {
                             if allExpanded {
                                 expandedMindmapPartIDs.removeAll()
                             } else {
@@ -1068,42 +1148,47 @@ struct EpisodeReaderView: View {
                     Spacer()
                     Button {
                         PodLocalHaptics.selection()
-                        withAnimation(.easeInOut(duration: 0.16)) {
+                        PodLocalMotion.perform(PodLocalMotion.expand, reduceMotion: reduceMotion) {
                             shadowingModeEnabled.toggle()
                         }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: shadowingModeEnabled ? "graduationcap.fill" : "graduationcap")
+                                .contentTransition(.symbolEffect(.replace))
                             Text("Shadowing")
                         }
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(
-                            shadowingModeEnabled ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                            shadowingModeEnabled ? PodLocalTheme.primarySolid : PodLocalTheme.elevatedSurface,
                             in: Capsule()
                         )
                         .foregroundStyle(shadowingModeEnabled ? .white : .secondary)
                     }
-                    .buttonStyle(.plain)
+                    .podLocalPressable(scale: 0.95)
 
                     Button {
-                        autoFollowTranscript.toggle()
+                        PodLocalHaptics.selection()
+                        PodLocalMotion.perform(PodLocalMotion.quick, reduceMotion: reduceMotion) {
+                            autoFollowTranscript.toggle()
+                        }
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: autoFollowTranscript ? "location.fill" : "location.slash")
-                            Text(autoFollowTranscript ? "Follow" : "Paused")
+                            Image(systemName: autoFollowTranscript ? "location.fill" : "location")
+                                .contentTransition(.symbolEffect(.replace))
+                            Text("Auto-Follow")
                         }
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(
-                            autoFollowTranscript ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                            autoFollowTranscript ? PodLocalTheme.primarySolid : PodLocalTheme.elevatedSurface,
                             in: Capsule()
                         )
                         .foregroundStyle(autoFollowTranscript ? .white : .secondary)
                     }
-                    .buttonStyle(.plain)
+                    .podLocalPressable(scale: 0.95)
                 }
 
                 ForEach(chapters) { chapter in
@@ -1153,22 +1238,31 @@ struct EpisodeReaderView: View {
                                         Spacer()
 
                                         if shadowingModeEnabled {
+                                            let inDeck = appState.isTurnInStudyDeck(turn, episodeID: detail.episodeID)
                                             Button {
-                                                PodLocalHaptics.impact(.light)
-                                                appState.saveStudyCard(from: turn, episodeID: detail.episodeID)
+                                                let added = appState.toggleStudyCard(from: turn, episodeID: detail.episodeID)
+                                                if added {
+                                                    PodLocalHaptics.success()
+                                                } else {
+                                                    PodLocalHaptics.selection()
+                                                }
                                             } label: {
                                                 HStack(spacing: 3) {
-                                                    Image(systemName: "plus.rectangle.on.rectangle")
-                                                    Text("Anki")
+                                                    Image(systemName: inDeck ? "checkmark.circle.fill" : "rectangle.on.rectangle.angled")
+                                                        .contentTransition(.symbolEffect(.replace))
+                                                    Text(inDeck ? "Saved" : "Study Card")
                                                 }
                                                 .font(.caption2.weight(.bold))
                                                 .padding(.horizontal, 8)
                                                 .padding(.vertical, 4)
-                                                .background(PodLocalTheme.bilingualBackground, in: Capsule())
-                                                .foregroundStyle(PodLocalTheme.primary)
+                                                .background(
+                                                    inDeck ? PodLocalTheme.adaptiveSuccess.opacity(0.16) : PodLocalTheme.bilingualBackground,
+                                                    in: Capsule()
+                                                )
+                                                .foregroundStyle(inDeck ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
                                             }
-                                            .buttonStyle(.plain)
-                                            .accessibilityLabel("Save Turn to Anki Study Deck")
+                                            .podLocalPressable(scale: 0.94)
+                                            .accessibilityLabel(inDeck ? "Remove from Study Deck" : "Save Turn to Study Deck")
                                         }
 
                                         Button {
@@ -1177,11 +1271,12 @@ struct EpisodeReaderView: View {
                                         } label: {
                                             Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
                                                 .font(.caption.weight(.semibold))
+                                                .contentTransition(.symbolEffect(.replace))
                                                 .foregroundStyle(isBookmarked ? PodLocalTheme.clipTint : .secondary)
                                                 .frame(width: 28, height: 28)
                                         }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel(isBookmarked ? "Remove Highlight Bookmark" : "Bookmark Turn as Highlight")
+                                        .podLocalPressable(scale: 0.90)
+                                        .accessibilityLabel(isBookmarked ? "Remove Clip Bookmark" : "Bookmark Turn as Clip")
 
                                         TimestampBadge(label: turn.time) {
                                             appState.playEpisode(detail, seekTo: turn.start)

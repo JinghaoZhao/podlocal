@@ -23,6 +23,7 @@ struct ResourcesVaultView: View {
 
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var selectedCategory: ResourceCategoryFilter = .all
     @State private var searchText = ""
@@ -60,7 +61,7 @@ struct ResourcesVaultView: View {
                             let count = appState.allMentionedResources.filter { cat.matches($0.resource.category) }.count
                             Button {
                                 PodLocalHaptics.selection()
-                                withAnimation(.easeInOut(duration: 0.16)) {
+                                PodLocalMotion.perform(PodLocalMotion.quick, reduceMotion: reduceMotion) {
                                     selectedCategory = cat
                                 }
                             } label: {
@@ -69,6 +70,7 @@ struct ResourcesVaultView: View {
                                     if count > 0 {
                                         Text("\(count)")
                                             .font(.caption2.monospacedDigit().weight(.bold))
+                                            .contentTransition(.numericText())
                                             .padding(.horizontal, 5)
                                             .padding(.vertical, 1)
                                             .background(
@@ -81,12 +83,12 @@ struct ResourcesVaultView: View {
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
                                 .background(
-                                    selected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                    selected ? PodLocalTheme.primarySolid : PodLocalTheme.elevatedSurface,
                                     in: Capsule()
                                 )
                                 .foregroundStyle(selected ? .white : .primary)
                             }
-                            .buttonStyle(.plain)
+                            .podLocalPressable(scale: 0.95)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -113,7 +115,7 @@ struct ResourcesVaultView: View {
                     }
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .background(PodLocalTheme.canvasBackground)
             .searchable(text: $searchText, prompt: "Search books, papers & tools…")
             .navigationTitle("Resources Vault")
             .navigationBarTitleDisplayMode(.inline)
@@ -123,7 +125,7 @@ struct ResourcesVaultView: View {
                         ShareLink(item: fileURL) {
                             HStack(spacing: 4) {
                                 Image(systemName: "square.and.arrow.up")
-                                Text("Obsidian")
+                                Text("Export Markdown")
                             }
                             .font(.subheadline.weight(.medium))
                         }
@@ -200,6 +202,10 @@ struct ResourcesVaultView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(PodLocalTheme.cardSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75)
+        )
     }
 }

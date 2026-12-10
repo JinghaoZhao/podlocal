@@ -30,11 +30,87 @@ enum PodcastDiscoveryService {
             switch self {
             case .invalidQuery: return "Enter a podcast name, host, or topic to search."
             case .invalidFeedURL: return "Invalid RSS feed URL."
-            case .httpStatus(let code): return "Apple Podcasts request failed with HTTP \(code)."
+            case .httpStatus(let code): return "Couldn't reach Apple Podcasts right now (HTTP \(code)). Pull to refresh or try again."
             case .parseFailed: return "Could not parse podcast RSS feed."
             case .emptyChart: return "No chart entries returned for this region right now."
             }
         }
+    }
+
+    struct WebpageEpisodeMeta: Sendable {
+        let title: String?
+        let description: String?
+        let audioURL: String?
+        let imageURL: String?
+        let siteName: String?
+    }
+
+    /// Lightweight OpenGraph / HTML audio fallback for direct podcast episode pages (e.g., Xiaoyuzhou, web players).
+    static func fetchWebpageMetadata(urlString: String) async -> WebpageEpisodeMeta? {
+        guard let url = URL(string: urlString),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return nil
+        }
+        var req = URLRequest(url: url, timeoutInterval: 10)
+        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              let http = resp as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode),
+              let html = String(data: data.prefix(180_000), encoding: .utf8)
+                ?? String(data: data.prefix(180_000), encoding: .isoLatin1) else {
+            return nil
+        }
+
+        func metaContent(for names: [String]) -> String? {
+            for name in names {
+                let escaped = NSRegularExpression.escapedPattern(for: name)
+                let patterns = [
+                    #"<meta[^>]+(?:property|name)\s*=\s*["']"# + escaped + #"["'][^>]+content\s*=\s*["']([^"']+)["']"#,
+                    #"<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]+(?:property|name)\s*=\s*["']"# + escaped + #"["']"#
+                ]
+                for pattern in patterns {
+                    if let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+                       let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
+                       let range = Range(match.range(at: 1), in: html) {
+                        let raw = String(html[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !raw.isEmpty {
+                            return decodeBasicHTMLEntities(raw)
+                        }
+                    }
+                }
+            }
+            return nil
+        }
+
+        var title = metaContent(for: ["og:title", "twitter:title"])
+        if title == nil,
+           let titleRegex = try? NSRegularExpression(pattern: #"<title[^>]*>([^<]+)</title>"#, options: [.caseInsensitive]),
+           let match = titleRegex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
+           let range = Range(match.range(at: 1), in: html) {
+            let candidate = decodeBasicHTMLEntities(String(html[range])).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty { title = candidate }
+        }
+        let desc = metaContent(for: ["og:description", "description", "twitter:description"])
+        let audio = metaContent(for: ["og:audio", "og:audio:secure_url", "og:audio:url"])
+        let image = metaContent(for: ["og:image", "twitter:image"])
+        let site = metaContent(for: ["og:site_name"])
+
+        if title == nil && desc == nil && audio == nil && image == nil {
+            return nil
+        }
+        return WebpageEpisodeMeta(title: title, description: desc, audioURL: audio, imageURL: image, siteName: site)
+    }
+
+    private static func decodeBasicHTMLEntities(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&apos;", with: "'")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&nbsp;", with: " ")
     }
 
     // MARK: - 1. Real-Time Apple Podcasts Top Charts per Country & Genre

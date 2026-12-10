@@ -46,6 +46,9 @@ final class AppState {
     var serverConnected = false
     var serverStatusMessage: String?
     var bannerMessage: String?
+    var bannerActionTitle: String?
+    var bannerAction: (() -> Void)?
+    @ObservationIgnored private var bannerDismissTask: Task<Void, Never>?
     var selectedTab: Int = 0
     var showNowPlayingSheet = false
 
@@ -132,10 +135,27 @@ final class AppState {
         showBanner("Returned to \(TimeFormatting.formatSeconds(skipped.previousTime))")
     }
 
+    func isTurnInStudyDeck(_ turn: TranscriptTurn, episodeID: String) -> Bool {
+        studyCards.contains(where: { $0.episodeID == episodeID && $0.front == turn.text })
+    }
+
+    @discardableResult
+    func toggleStudyCard(from turn: TranscriptTurn, episodeID: String) -> Bool {
+        if let idx = studyCards.firstIndex(where: { $0.episodeID == episodeID && $0.front == turn.text }) {
+            studyCards.remove(at: idx)
+            LocalLibraryStore.shared.saveStudyCards(studyCards)
+            showBanner("Removed from Study Deck")
+            return false
+        } else {
+            saveStudyCard(from: turn, episodeID: episodeID)
+            return true
+        }
+    }
+
     func saveStudyCard(from turn: TranscriptTurn, episodeID: String) {
         let epTitle = episodeDetails[episodeID]?.displayTitle ?? activeEpisodeDetail?.displayTitle ?? "Podcast"
         if studyCards.contains(where: { $0.episodeID == episodeID && $0.front == turn.text }) {
-            showBanner("Already in your Anki Study Deck")
+            showBanner("Already in your Study Deck")
             return
         }
         let card = SavedStudyCard(
@@ -148,7 +168,7 @@ final class AppState {
         )
         studyCards.insert(card, at: 0)
         LocalLibraryStore.shared.saveStudyCards(studyCards)
-        showBanner("Added to Anki Study Deck (\(studyCards.count))")
+        showBanner("Added to Study Deck (\(studyCards.count))")
     }
 
     func deleteStudyCard(id: UUID) {
@@ -896,9 +916,56 @@ final class AppState {
         return detail
     }
 
-    /// Smart URL resolver for Add Podcast: detects Apple Podcasts show URLs & RSS feeds for real audio/shownotes!
+    /// Extracts the first HTTP(S) URL from messy pasted share text (e.g. Xiaoyuzhou, Apple Podcasts, Overcast).
+    static func extractFirstHTTPURL(from rawText: String) -> (url: String, leftoverTitle: String?) {
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return ("", nil) }
+
+        if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
+            let range = NSRange(trimmed.startIndex..., in: trimmed)
+            let matches = detector.matches(in: trimmed, options: [], range: range)
+            for match in matches {
+                if let foundURL = match.url,
+                   let scheme = foundURL.scheme?.lowercased(),
+                   (scheme == "http" || scheme == "https"),
+                   let swiftRange = Range(match.range, in: trimmed) {
+                    let urlString = foundURL.absoluteString
+                    var leftover = trimmed
+                    leftover.removeSubrange(swiftRange)
+                    let cleanedLeftover = leftover
+                        .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+                        .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ":-–—|[]【】《》\"'")))
+                    return (urlString, cleanedLeftover.count >= 3 ? cleanedLeftover : nil)
+                }
+            }
+        }
+        return (trimmed, nil)
+    }
+
+    /// Strips embedded `https://user:pass@host/...` Basic Auth credentials and stores them safely in Keychain.
+    private static func stripAndStoreEmbeddedFeedAuth(from rawURL: String) -> String {
+        guard var comps = URLComponents(string: rawURL),
+              let user = comps.user, !user.isEmpty else {
+            return rawURL
+        }
+        let password = comps.password ?? ""
+        comps.user = nil
+        comps.password = nil
+        let sanitized = comps.url?.absoluteString ?? rawURL
+        SharedConfigStore.shared.setPrivateFeedAuth(
+            PrivateFeedAuth(username: user, password: password),
+            for: sanitized
+        )
+        return sanitized
+    }
+
+    /// Smart URL resolver for Add Podcast: cleans pasted share text, resolves Apple Podcasts / RSS / OpenGraph episode pages!
     func resolveAndSaveURL(url rawURL: String, title: String? = nil, shownotes: String? = nil) async -> EpisodeDetail {
-        let cleaned = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let extracted = Self.extractFirstHTTPURL(from: rawURL)
+        let cleaned = Self.stripAndStoreEmbeddedFeedAuth(from: extracted.url)
+        let effectiveTitle = (title?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? extracted.leftoverTitle
+        consumeMatchingPendingSharedItem(url: rawURL.trimmingCharacters(in: .whitespacesAndNewlines))
         consumeMatchingPendingSharedItem(url: cleaned)
 
         // 1. Apple Podcasts show link -> iTunes Lookup -> latest RSS episode + subscribe
@@ -935,19 +1002,42 @@ final class AppState {
             return saveRSSEpisodeToLibrary(latest)
         }
 
-        // 3. Fallback: direct episode URL or MP3 link
-        return saveURLEpisodeToLibrary(url: cleaned, title: title, shownotes: shownotes)
+        // 3. Direct webpage (e.g. Xiaoyuzhou, web players) -> extract OpenGraph title/audio/image/description
+        let lowerURL = cleaned.lowercased()
+        let looksLikeDirectAudio = lowerURL.hasSuffix(".mp3") || lowerURL.hasSuffix(".m4a") || lowerURL.hasSuffix(".wav")
+        if !looksLikeDirectAudio, let og = await PodcastDiscoveryService.fetchWebpageMetadata(urlString: cleaned) {
+            return saveURLEpisodeToLibrary(
+                url: cleaned,
+                title: effectiveTitle ?? og.title,
+                shownotes: (shownotes?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false) ? shownotes : og.description,
+                overrideAudioURL: og.audioURL,
+                overrideCoverURL: og.imageURL,
+                overridePodcastTitle: og.siteName
+            )
+        }
+
+        // 4. Fallback: direct episode URL or MP3 link
+        return saveURLEpisodeToLibrary(url: cleaned, title: effectiveTitle, shownotes: shownotes)
     }
 
     @discardableResult
-    func saveURLEpisodeToLibrary(url: String, title: String? = nil, shownotes: String? = nil) -> EpisodeDetail {
+    func saveURLEpisodeToLibrary(
+        url: String,
+        title: String? = nil,
+        shownotes: String? = nil,
+        overrideAudioURL: String? = nil,
+        overrideCoverURL: String? = nil,
+        overridePodcastTitle: String? = nil
+    ) -> EpisodeDetail {
         let cleanedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
         consumeMatchingPendingSharedItem(url: cleanedURL)
         let epID = stableLocalID(prefix: "url", raw: cleanedURL)
         let fallbackTitle = (title?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
             ?? URL(string: cleanedURL)?.lastPathComponent.replacingOccurrences(of: "-", with: " ").capitalized
             ?? "Saved Podcast Episode"
-        let hostName = URL(string: cleanedURL)?.host?.replacingOccurrences(of: "www.", with: "") ?? "Podcast"
+        let hostName = (overridePodcastTitle?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? URL(string: cleanedURL)?.host?.replacingOccurrences(of: "www.", with: "")
+            ?? "Podcast"
         let cleanNotes = shownotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !cleanNotes.isEmpty {
             shownotesByEpisode[epID] = cleanNotes
@@ -956,19 +1046,20 @@ final class AppState {
         let isDirectAudio = cleanedURL.lowercased().hasSuffix(".mp3")
             || cleanedURL.lowercased().hasSuffix(".m4a")
             || cleanedURL.lowercased().hasSuffix(".wav")
+        let resolvedAudio = overrideAudioURL ?? (isDirectAudio ? cleanedURL : nil)
 
         let detail = EpisodeDetail(
             episodeID: epID,
             isDemo: false,
             status: "saved",
-            hasAudio: isDirectAudio,
-            audioURL: isDirectAudio ? cleanedURL : nil,
+            hasAudio: resolvedAudio != nil,
+            audioURL: resolvedAudio,
             metadata: EpisodeMetadata(
                 sourcePlatform: hostName,
                 episodeID: epID,
                 canonicalURL: cleanedURL,
-                podcast: PodcastMeta(title: hostName, description: cleanNotes.isEmpty ? nil : cleanNotes),
-                episode: EpisodeMeta(title: fallbackTitle, shownotes: cleanNotes.isEmpty ? nil : cleanNotes)
+                podcast: PodcastMeta(title: hostName, description: cleanNotes.isEmpty ? nil : cleanNotes, coverURL: overrideCoverURL),
+                episode: EpisodeMeta(title: fallbackTitle, coverURL: overrideCoverURL, shownotes: cleanNotes.isEmpty ? nil : cleanNotes)
             ),
             notes: EpisodeNotes(
                 targetLanguage: SharedConfigStore.shared.targetLanguage,
@@ -1060,7 +1151,7 @@ final class AppState {
                 activeEpisodeDetail = merged
             }
             rebuildEpisodeList()
-            showBanner("Podwise AI notes ready for \"\(merged.displayTitle)\"")
+            showBanner("AI notes ready for \"\(merged.displayTitle)\"")
         } catch {
             showBanner(error.localizedDescription)
         }
@@ -1124,9 +1215,17 @@ final class AppState {
     }
 
     func removeSubscription(feedURL: String) {
-        subscriptions.removeAll { $0.feedURL == feedURL }
+        guard let idx = subscriptions.firstIndex(where: { $0.feedURL == feedURL }) else { return }
+        let removed = subscriptions.remove(at: idx)
         LocalLibraryStore.shared.saveSubscriptions(subscriptions)
-        showBanner("Unsubscribed")
+        showBanner("Unsubscribed from \(removed.title)", actionTitle: "Undo") { [weak self] in
+            guard let self else { return }
+            if !self.subscriptions.contains(where: { $0.feedURL == removed.feedURL }) {
+                self.subscriptions.insert(removed, at: min(idx, self.subscriptions.count))
+                LocalLibraryStore.shared.saveSubscriptions(self.subscriptions)
+                self.showBanner("Restored \(removed.title)")
+            }
+        }
     }
 
     func refreshSubscriptionsInbox() async {
@@ -1226,12 +1325,27 @@ final class AppState {
         return list.contains(where: { matchesTurn($0, turn) })
     }
 
-    func deleteUserClip(_ clip: EpisodeHighlight, in episodeID: String) {
+    func deleteUserClip(_ clip: EpisodeHighlight, in episodeID: String, allowUndo: Bool = true) {
         var list = userClipsByEpisode[episodeID] ?? []
-        list.removeAll { $0.id == clip.id }
+        guard let idx = list.firstIndex(where: { $0.id == clip.id }) else { return }
+        let removed = list.remove(at: idx)
         userClipsByEpisode[episodeID] = list
         LocalLibraryStore.shared.saveUserClips(userClipsByEpisode)
         refreshCachedEpisodeWithClips(episodeID)
+
+        if allowUndo {
+            showBanner("Clip deleted", actionTitle: "Undo") { [weak self] in
+                guard let self else { return }
+                var restored = self.userClipsByEpisode[episodeID] ?? []
+                if !restored.contains(where: { $0.id == removed.id }) {
+                    restored.insert(removed, at: min(idx, restored.count))
+                    self.userClipsByEpisode[episodeID] = restored
+                    LocalLibraryStore.shared.saveUserClips(self.userClipsByEpisode)
+                    self.refreshCachedEpisodeWithClips(episodeID)
+                    self.showBanner("Clip restored")
+                }
+            }
+        }
     }
 
     private func matchesTurn(_ clip: EpisodeHighlight, _ turn: TranscriptTurn) -> Bool {
@@ -1353,16 +1467,28 @@ final class AppState {
         // Sync Sponsor Auto-Skip segments & per-show opt-out into AudioPlayerEngine
         player.configureSponsors(merged.notes.sponsorSegments, podcastTitle: merged.podcastTitle)
 
-        // Reset played status when user intentionally replays a finished episode
-        if playbackProgressByEpisode[detail.episodeID]?.isPlayed == true && seekTo == nil {
-            markPlayed(detail.episodeID, isPlayed: false)
+        // Auto-resume saved playback position when user taps Play without an explicit timestamp
+        var effectiveSeek = seekTo
+        if effectiveSeek == nil {
+            let savedProg = playbackProgressByEpisode[detail.episodeID]
+            let isPlayed = savedProg?.isPlayed ?? false
+            if isPlayed {
+                markPlayed(detail.episodeID, isPlayed: false)
+            } else {
+                let candidate = savedProg?.positionSeconds ?? SharedConfigStore.shared.savedPlaybackPosition(for: detail.episodeID)
+                let dur = max(savedProg?.durationSeconds ?? 0, detail.durationSeconds)
+                if candidate > 5 && (dur <= 0 || candidate < dur - 15) {
+                    effectiveSeek = candidate
+                }
+            }
         }
 
         // Demo WAV preview honesty: if user seeks past the 24s demo audio preview, wrap gracefully + inform
-        var effectiveSeek = seekTo
-        if detail.isDemo, let requested = seekTo, requested > 22.0 {
+        if detail.isDemo, let requested = effectiveSeek, requested > 22.0 {
             effectiveSeek = 12.0
-            showBanner("Demo Audio Preview (24s) · Stream any real podcast from Discover for full-length seeking")
+            if seekTo != nil {
+                showBanner("Demo Audio Preview (24s) · Stream any real podcast from Discover for full-length seeking")
+            }
         }
 
         // 1. Offline downloaded file OR imported local file ALWAYS wins first!
@@ -1527,7 +1653,8 @@ final class AppState {
     // MARK: - Remote Pipeline Submission & Share Queue
 
     func submitURLToServer(_ rawURL: String, backend: String = "senko", llm: String = "auto") async -> Bool {
-        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let extracted = Self.extractFirstHTTPURL(from: rawURL)
+        let trimmed = extracted.url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         guard let client = PodLocalAPIClient.fromSharedConfig() else {
             showBanner("Connect a Mac/NAS Companion Server in Settings to transcribe remotely.")
@@ -1536,8 +1663,9 @@ final class AppState {
         do {
             let job = try await client.createJob(url: trimmed, backend: backend, llm: llm)
             activeJobs.insert(job, at: 0)
+            consumeMatchingPendingSharedItem(url: rawURL.trimmingCharacters(in: .whitespacesAndNewlines))
             consumeMatchingPendingSharedItem(url: trimmed)
-            showBanner("Queued on your Companion Server (Job \(job.id.prefix(6)))")
+            showBanner("Transcribing on your Companion Server…")
             return true
         } catch {
             showBanner("Server job failed: \(error.localizedDescription)")
@@ -1564,14 +1692,33 @@ final class AppState {
         }
     }
 
-    func showBanner(_ message: String) {
+    func showBanner(_ message: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+        bannerDismissTask?.cancel()
         bannerMessage = message
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3.5))
+        bannerActionTitle = actionTitle
+        bannerAction = action
+        let durationSeconds: Double = action != nil ? 5.0 : 3.5
+        bannerDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(durationSeconds))
+            guard !Task.isCancelled else { return }
             if self?.bannerMessage == message {
-                self?.bannerMessage = nil
+                self?.dismissBanner()
             }
         }
+    }
+
+    func triggerBannerAction() {
+        let handler = bannerAction
+        dismissBanner()
+        handler?()
+    }
+
+    func dismissBanner() {
+        bannerDismissTask?.cancel()
+        bannerDismissTask = nil
+        bannerMessage = nil
+        bannerActionTitle = nil
+        bannerAction = nil
     }
 
     // MARK: - Deep Links (podlocal://add?url=... or podlocal://connect?url=...&token=...)
@@ -1681,6 +1828,23 @@ final class AppState {
         case "player":
             selectedTab = 0
             stageDemoPlayback()
+            previewPlayerMode = "player"
+            showNowPlayingSheet = true
+        case "player-live-art":
+            selectedTab = 0
+            stageDemoPlayback()
+            if let current = player.currentTrack {
+                let remoteArt = "https://is1-ssl.mzstatic.com/image/thumb/Podcasts112/v4/a9/7f/7a/a97f7a8f-4451-05bc-bacc-637773b1b06a/mza_16067595309054880476.png/600x600bb.jpg"
+                player.currentTrack = NowPlayingTrack(
+                    id: current.id,
+                    title: "国内巨头入局机器人赛道的幕后故事：从研发到商业化落地",
+                    podcastTitle: "声动早咖啡",
+                    artworkURL: remoteArt,
+                    audioURL: current.audioURL,
+                    authHeaders: current.authHeaders,
+                    fallbackDuration: current.fallbackDuration
+                )
+            }
             previewPlayerMode = "player"
             showNowPlayingSheet = true
         case "player-shownotes":

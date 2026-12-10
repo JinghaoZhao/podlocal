@@ -4,7 +4,7 @@ struct DiscoverView: View {
     @Environment(AppState.self) private var appState
 
     @State private var query = ""
-    @State private var country = "us"
+    @State private var country = SharedConfigStore.shared.preferredDiscoverCountry
     @State private var selectedGenreID: Int? = nil
 
     @State private var chartShows: [ITunesPodcast] = []
@@ -53,18 +53,19 @@ struct DiscoverView: View {
                                         guard country != item.code else { return }
                                         PodLocalHaptics.selection()
                                         country = item.code
+                                        SharedConfigStore.shared.preferredDiscoverCountry = item.code
                                     } label: {
                                         Text("\(item.flag) \(item.shortLabel)")
                                             .font(.caption.weight(.semibold))
                                             .padding(.horizontal, 10)
                                             .padding(.vertical, 6)
                                             .background(
-                                                selected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                                selected ? PodLocalTheme.primarySolid : PodLocalTheme.elevatedSurface,
                                                 in: Capsule()
                                             )
                                             .foregroundStyle(selected ? .white : .primary)
                                     }
-                                    .buttonStyle(.plain)
+                                    .podLocalPressable(scale: 0.95)
                                 }
                             }
                             .padding(.vertical, 1)
@@ -89,12 +90,12 @@ struct DiscoverView: View {
                                             .padding(.horizontal, 10)
                                             .padding(.vertical, 6)
                                             .background(
-                                                selected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                                selected ? PodLocalTheme.primarySolid : PodLocalTheme.elevatedSurface,
                                                 in: Capsule()
                                             )
                                             .foregroundStyle(selected ? .white : .secondary)
                                         }
-                                        .buttonStyle(.plain)
+                                        .podLocalPressable(scale: 0.95)
                                     }
                                 }
                                 .padding(.vertical, 1)
@@ -584,7 +585,7 @@ struct ShowEpisodesView: View {
             }
             .buttonStyle(.plain)
 
-            // Compact non-overflowing action bar (fits cleanly on 375pt–390pt)
+            // Compact non-overflowing action bar (fits cleanly on 320pt folded Duo to iPad mini)
             HStack(spacing: 8) {
                 Button {
                     PodLocalHaptics.impact(.light)
@@ -597,6 +598,7 @@ struct ShowEpisodesView: View {
                     HStack(spacing: 4) {
                         Image(systemName: isCurrentlyPlaying ? "pause.fill" : "play.fill")
                             .font(.caption2)
+                            .contentTransition(.symbolEffect(.replace))
                         Text(isCurrentlyPlaying ? "Pause" : "Play")
                             .font(.caption.weight(.semibold))
                     }
@@ -616,19 +618,6 @@ struct ShowEpisodesView: View {
                 }
 
                 Button {
-                    PodLocalHaptics.impact(.light)
-                    appState.addToQueue(ep)
-                } label: {
-                    Image(systemName: "text.badge.plus")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 22, height: 22)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(ep.audioURL == nil)
-                .accessibilityLabel("Add to Up Next Queue")
-
-                Button {
                     PodLocalHaptics.impact(.medium)
                     let detail = appState.saveRSSEpisodeToLibrary(ep, silent: true)
                     Task {
@@ -638,8 +627,12 @@ struct ShowEpisodesView: View {
                             let target = ep.linkURL ?? ep.audioURL ?? podcast.feedUrl ?? ""
                             _ = await appState.submitURLToServer(target)
                         } else {
-                            appState.showBanner("Saved! Add a free Gemini or Groq key in Settings for 1-tap AI notes.")
-                            appState.selectedTab = 3
+                            appState.showBanner(
+                                "Saved! Add a free AI key for 1-tap notes.",
+                                actionTitle: "Set Up"
+                            ) {
+                                appState.selectedTab = 3
+                            }
                         }
                     }
                 } label: {
@@ -676,7 +669,7 @@ struct ShowEpisodesView: View {
                     Button {
                         appState.addToQueue(ep)
                     } label: {
-                        Label("Add to Up Next", systemImage: "text.badge.plus")
+                        Label("Add to Queue", systemImage: "text.badge.plus")
                     }
                     if let saved = savedDetail {
                         Button {
@@ -865,8 +858,12 @@ struct RSSEpisodeDetailSheet: View {
                                 if SharedConfigStore.shared.isActiveAIReady {
                                     await appState.generateAINotesOnDevice(for: detail.episodeID, shownotes: episode.shownotes)
                                 } else {
-                                    appState.showBanner("Add a free Gemini or Groq key in Settings for 1-tap AI notes.")
-                                    appState.selectedTab = 3
+                                    appState.showBanner(
+                                        "Saved! Add a free AI key for 1-tap notes.",
+                                        actionTitle: "Set Up"
+                                    ) {
+                                        appState.selectedTab = 3
+                                    }
                                 }
                             }
                             if let onOpenSavedReader {
@@ -896,28 +893,11 @@ struct RSSEpisodeDetailSheet: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
                                     ForEach(Array(detectedTimestamps.enumerated()), id: \.offset) { _, ts in
-                                        Button {
+                                        TimestampBadge(label: ts.title.map { "\(ts.label) · \($0)" } ?? ts.label) {
                                             PodLocalHaptics.impact(.light)
                                             appState.playRSSEpisode(episode, seekTo: ts.seconds)
                                             dismiss()
-                                        } label: {
-                                            HStack(spacing: 5) {
-                                                Image(systemName: "play.fill")
-                                                    .font(.system(size: 8))
-                                                Text(ts.label)
-                                                    .font(.caption.monospacedDigit().weight(.bold))
-                                                if let title = ts.title, !title.isEmpty {
-                                                    Text(title)
-                                                        .font(.caption)
-                                                        .lineLimit(1)
-                                                }
-                                            }
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 6)
-                                            .background(PodLocalTheme.bilingualBackground, in: Capsule())
-                                            .foregroundStyle(PodLocalTheme.primary)
                                         }
-                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
