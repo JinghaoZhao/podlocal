@@ -1,6 +1,0 @@
-Highlight,Title,Author,URL,Note,Location,Location Type
-本期《硬件与算法》围绕端侧语音识别与本地大模型推理展开实战复盘。林舟与陈默拆解了为什么 8-bit 量化后的小参数语音模型在统一内存架构上已经能跑出媲美云端 API 的准确率，并分享了一套零订阅费的“本地转写 → Ollama 结构化 → Obsidian 双链归档”个人知识闭环。,EP.42 本地大模型推理实战：从 MLX 量化到 Obsidian 自动化知识库 — 硬件与算法,硬件与算法,https://github.com/JinghaoZhao/podlocal,.summary,1,order
-只有当每期播客的笔记变成你本地文件夹里的 Markdown，知识才真正开始产生复利。,EP.42 本地大模型推理实战：从 MLX 量化到 Obsidian 自动化知识库 — 硬件与算法,硬件与算法,https://github.com/JinghaoZhao/podlocal,Speaker: 陈默 (00:08:30),510,time_offset
-在日常访谈与技术播客场景中，本地 1.7B–8B 量化模型已越过可用阈值，隐私与响应速度成为最大护城河。,EP.42 本地大模型推理实战：从 MLX 量化到 Obsidian 自动化知识库 — 硬件与算法,硬件与算法,https://github.com/JinghaoZhao/podlocal,Key Takeaway,2,order
-Obsidian YAML Frontmatter 与双向链接让播客知识点能直接融入个人长期研究网络，而不再沉睡在播放器收藏夹里。,EP.42 本地大模型推理实战：从 MLX 量化到 Obsidian 自动化知识库 — 硬件与算法,硬件与算法,https://github.com/JinghaoZhao/podlocal,Key Takeaway,3,order
-全链路纯标准库工具链极大降低了维护成本，让个人知识流水线可以稳定运行数年而无需反复修依赖。,EP.42 本地大模型推理实战：从 MLX 量化到 Obsidian 自动化知识库 — 硬件与算法,硬件与算法,https://github.com/JinghaoZhao/podlocal,Key Takeaway,4,order

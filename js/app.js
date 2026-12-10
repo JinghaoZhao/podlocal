@@ -1,6 +1,16 @@
 import { AcousticSculpture } from './scene.js';
 
-const isZh = (document.documentElement.lang || '').toLowerCase().startsWith('zh');
+const langCode = (document.documentElement.lang || 'en').toLowerCase().slice(0, 2);
+const PLAYING_PREFIX = {
+  en: 'Playing ',
+  zh: '正在播放 ',
+  ja: '再生中 ',
+  ko: '재생 중 ',
+  es: 'Reproduciendo ',
+  fr: 'Lecture ',
+  de: 'Läuft ',
+  pt: 'Tocando ',
+};
 const prefersReducedMotion =
   typeof window !== 'undefined' &&
   window.matchMedia &&
@@ -30,8 +40,8 @@ function initAudioToggle() {
   if (!toggleBtn) return;
 
   const labelEl = toggleBtn.querySelector('[data-audio-label]');
-  const labelOff = toggleBtn.dataset.labelOff || (isZh ? '声音' : 'Sound');
-  const labelOn = toggleBtn.dataset.labelOn || (isZh ? '声音开' : 'Sound On');
+  const labelOff = toggleBtn.dataset.labelOff || 'Sound';
+  const labelOn = toggleBtn.dataset.labelOn || 'Sound On';
 
   toggleBtn.addEventListener('click', async () => {
     if (!sculpture || typeof sculpture.toggleAudio !== 'function') return;
@@ -147,7 +157,7 @@ function initAskDemo() {
 
 function initTimestampButtons() {
   const timers = new WeakMap();
-  const playingPrefix = isZh ? '正在播放 ' : 'Playing ';
+  const playingPrefix = PLAYING_PREFIX[langCode] || PLAYING_PREFIX.en;
 
   document.addEventListener('click', (event) => {
     const target = event.target;
@@ -204,9 +214,47 @@ function initScrollReveal() {
   targets.forEach((el) => observer.observe(el));
 }
 
+function initLanguageMenu() {
+  const menu = document.querySelector('.lang-menu');
+  const trigger = document.querySelector('[data-lang-trigger]');
+  if (!menu || !trigger) return;
+
+  const setOpen = (open) => {
+    menu.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  trigger.addEventListener('click', (event) => {
+    event.stopPropagation();
+    setOpen(!menu.classList.contains('is-open'));
+  });
+
+  document.addEventListener('click', (event) => {
+    if (menu.classList.contains('is-open') && !menu.contains(event.target)) {
+      setOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu.classList.contains('is-open')) {
+      setOpen(false);
+      trigger.focus();
+    }
+  });
+
+  menu.querySelectorAll('[data-set-lang]').forEach((link) => {
+    link.addEventListener('click', () => {
+      try {
+        window.localStorage.setItem('podlocal_lang', link.dataset.setLang || 'en');
+      } catch (_) {}
+    });
+  });
+}
+
 function boot() {
   initScene();
   initAudioToggle();
+  initLanguageMenu();
   initCanvasTapRipple();
   initBilingualDemo();
   initAskDemo();

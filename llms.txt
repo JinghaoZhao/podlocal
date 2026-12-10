@@ -4,9 +4,14 @@
 
 ## Official Pages
 
-- Official Website (English): https://podlocal.madvincent.app/
+- Official Website (English — Auto-detects browser language): https://podlocal.madvincent.app/
 - Official Website (简体中文): https://podlocal.madvincent.app/zh/
-- Try Live Interactive Demo (No Sign-Up): https://podlocal.madvincent.app/demo/
+- Official Website (日本語): https://podlocal.madvincent.app/ja/
+- Official Website (한국어): https://podlocal.madvincent.app/ko/
+- Official Website (Español): https://podlocal.madvincent.app/es/
+- Official Website (Français): https://podlocal.madvincent.app/fr/
+- Official Website (Deutsch): https://podlocal.madvincent.app/de/
+- Official Website (Português): https://podlocal.madvincent.app/pt/
 - Free Mac App Download (`PodLocal.app`): https://github.com/JinghaoZhao/podlocal/releases
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
@@ -25,7 +30,7 @@
 
 ## Platforms, Sources & AI Choice
 
-- **Ways to Use PodLocal**: Instant Browser Demo (`/demo/`), double-click Mac App (`PodLocal.app`), native iPhone App (iOS 17+ with live bilingual subtitles, 1-tap highlight clips, and Apple Podcasts Top Charts), plus optional self-hosted Web/Docker, CLI, and AI Agent Skill for power users.
+- **Ways to Use PodLocal**: Double-click Mac App (`PodLocal.app`), native iPhone App (iOS 17+ with live bilingual subtitles, 1-tap highlight clips, and Apple Podcasts Top Charts), plus optional self-hosted Docker, CLI, and AI Agent Skill for power users.
 - **Works With Your Favorite Sources (15+)**: Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack, Snipd, RSS/OPML feeds, and local MP3/M4A/WAV audio files.
 - **Your Choice of AI (14 Platforms)**: Use 100% free offline AI on your own machine, free cloud tiers (such as Google Gemini or Groq), or your own key from Claude, OpenAI, DeepSeek, and more.
 

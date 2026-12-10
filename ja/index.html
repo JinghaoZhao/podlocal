@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PodLocal — 一度聴いたら、ずっと残る。</title>
+  <meta name="description" content="PodLocalは、MacとiPhoneで使える無料・ローカル完結のポッドキャストノートアプリ。長い番組を1分未満で要点・9言語バイリンガル字幕・タイムスタンプ付きQ&amp;Aにまとめ、月額料金ゼロで使えます。" />
+  <meta name="author" content="Mad Vincent" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#06070c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PodLocal" />
+
+  <link rel="canonical" href="https://podlocal.madvincent.app/ja/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/" />
+  <link rel="alternate" hreflang="ja" href="https://podlocal.madvincent.app/ja/" />
+  <link rel="alternate" hreflang="ko" href="https://podlocal.madvincent.app/ko/" />
+  <link rel="alternate" hreflang="es" href="https://podlocal.madvincent.app/es/" />
+  <link rel="alternate" hreflang="fr" href="https://podlocal.madvincent.app/fr/" />
+  <link rel="alternate" hreflang="de" href="https://podlocal.madvincent.app/de/" />
+  <link rel="alternate" hreflang="pt" href="https://podlocal.madvincent.app/pt/" />
+  <link rel="alternate" hreflang="x-default" href="https://podlocal.madvincent.app/" />
+  <link rel="alternate" type="text/plain" title="PodLocal llms.txt" href="https://podlocal.madvincent.app/llms.txt" />
+  <link rel="sitemap" type="application/xml" title="Sitemap" href="https://podlocal.madvincent.app/sitemap.xml" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PodLocal" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/ja/" />
+  <meta property="og:title" content="PodLocal — 一度聴いたら、ずっと残る。" />
+  <meta property="og:description" content="PodLocalは、MacとiPhoneで使える無料・ローカル完結のポッドキャストノートアプリ。長い番組を1分未満で要点・9言語バイリンガル字幕・タイムスタンプ付きQ&amp;Aにまとめ、月額料金ゼロで使えます。" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
+  <meta property="og:image:alt" content="PodLocal — Mac・iPhone向けの無料プライベート・ポッドキャストアプリ" />
+  <meta property="og:locale" content="ja_JP" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PodLocal — 一度聴いたら、ずっと残る。" />
+  <meta name="twitter:description" content="PodLocalは、MacとiPhoneで使える無料・ローカル完結のポッドキャストノートアプリ。長い番組を1分未満で要点・9言語バイリンガル字幕・タイムスタンプ付きQ&amp;Aにまとめ、月額料金ゼロで使えます。" />
+  <meta name="twitter:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
+
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <link rel="apple-touch-icon" href="../icon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/site.css" />
+
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://podlocal.madvincent.app/ja/#website",
+      "url": "https://podlocal.madvincent.app/ja/",
+      "name": "PodLocal",
+      "description": "PodLocalは、MacとiPhoneで使える無料・ローカル完結のポッドキャストノートアプリ。長い番組を1分未満で要点・9言語バイリンガル字幕・タイムスタンプ付きQ&Aにまとめ、月額料金ゼロで使えます。",
+      "inLanguage": "ja"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://podlocal.madvincent.app/ja/#software",
+      "name": "PodLocal",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Mac・iPhone",
+      "isAccessibleForFree": true,
+      "url": "https://podlocal.madvincent.app/ja/",
+      "downloadUrl": "https://github.com/JinghaoZhao/podlocal/releases",
+      "screenshot": "https://podlocal.madvincent.app/assets/web/ios-player.jpg",
+      "author": {
+        "@type": "Person",
+        "name": "Mad Vincent",
+        "url": "https://podlocal.madvincent.app/"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "JPY",
+        "availability": "https://schema.org/InStock"
+      },
+      "featureList": [
+        "1分未満で要点・チャプター・マインドマップを自動整理",
+        "9言語のリアルタイムバイリンガル字幕とワンタップAnki書き出し",
+        "ライブラリ全体への質問とタイムスタンプ音声ジャンプ",
+        "月額料金ゼロ・完全ローカルプライバシー",
+        "Notion・Obsidian・Readwise・Anki・Appleメモへワンクリック書き出し"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://podlocal.madvincent.app/ja/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "PodLocal は本当に無料ですか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "はい、ずっと無料です。月額課金も機能のロックもありません。音声の整理をクラウドではなくあなた自身のデバイスで行うため、サーバー維持のための月額料金をいただく必要がないのです。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Podwise や Snipd との違いは？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Podwise や Snipd は毎月数千円の料金がかかり、音声をクラウドへ送信します。PodLocal は完全無料でデバイス内に安全に保存し、9言語の対訳表示や Notion・Obsidian・Anki などへの書き出しに対応しています。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "専門知識がなくても使えますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "もちろんです。Mac版は普通のアプリと同じようにダブルクリックするだけで起動でき、iPhone版もそのまま聴き始められます。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "どのポッドキャストや音声に対応していますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "アプリ内検索はもちろん、Apple Podcasts、Spotify、YouTube、RSSフィードのリンク貼り付けや、手元の録音ファイルにも対応しています。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "録音やノートが外部に送信されることはありますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "いいえ。アカウント作成やトラッキングは一切なく、音声やノートはすべてあなたのデバイスに安全に残ります。"
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://podlocal.madvincent.app/ja/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "PodLocal",
+          "item": "https://podlocal.madvincent.app/ja/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <canvas id="acoustic-canvas" aria-hidden="true"></canvas>
+  <div class="canvas-veil" aria-hidden="true"></div>
+
+  <div class="site-shell">
+    <header class="nav-header">
+      <div class="nav-inner">
+        <a class="brand" href="./">
+          <img src="../icon.svg" alt="" width="24" height="24" />
+          <span>PodLocal</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#story">体験</a>
+          <a href="#compare">比較</a>
+          <a href="#start">ダウンロード</a>
+        </nav>
+
+        <div class="nav-right">
+          <button
+            type="button"
+            class="pill-btn"
+            data-audio-toggle
+            aria-pressed="false"
+            data-label-off="サウンド"
+            data-label-on="再生中"
+          >
+            <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span data-audio-label>サウンド</span>
+          </button>
+
+          <div class="lang-menu">
+            <button
+              type="button"
+              class="pill-btn"
+              data-lang-trigger
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-label="言語を選択"
+            >
+              <span>日本語</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+            <div class="lang-dropdown" role="menu">
+              <a class="lang-option" href="../" hreflang="en" lang="en" data-set-lang="en"><span>English</span><small>EN</small></a>
+              <a class="lang-option" href="../zh/" hreflang="zh-CN" lang="zh-CN" data-set-lang="zh"><span>简体中文</span><small>中文</small></a>
+              <a class="lang-option is-current" href="../ja/" hreflang="ja" lang="ja" data-set-lang="ja" aria-current="page"><span>日本語</span><small>日本語</small></a>
+              <a class="lang-option" href="../ko/" hreflang="ko" lang="ko" data-set-lang="ko"><span>한국어</span><small>한국어</small></a>
+              <a class="lang-option" href="../es/" hreflang="es" lang="es" data-set-lang="es"><span>Español</span><small>ES</small></a>
+              <a class="lang-option" href="../fr/" hreflang="fr" lang="fr" data-set-lang="fr"><span>Français</span><small>FR</small></a>
+              <a class="lang-option" href="../de/" hreflang="de" lang="de" data-set-lang="de"><span>Deutsch</span><small>DE</small></a>
+              <a class="lang-option" href="../pt/" hreflang="pt" lang="pt" data-set-lang="pt"><span>Português</span><small>PT</small></a>
+            </div>
+          </div>
+
+          <a class="cta-btn" href="#start">無料ダウンロード</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" id="top">
+        <div class="container">
+          <div class="hero-copy">
+            <p class="eyebrow">ずっと無料 · ローカル保護 · Mac と iPhone</p>
+            <h1 class="hero-title">一度聴いたら、 <span class="accent-text">ずっと残る。</span></h1>
+            <p class="hero-sub">長いポッドキャストをあなたのデバイス上で要点・バイリンガル字幕・すぐ聴き返せるノートに整理。月額サブスク不要、ずっと無料。</p>
+            <div class="hero-actions">
+              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Mac版を無料ダウンロード</a>
+              <a class="btn-secondary" href="#start">iPhone版を見る</a>
+            </div>
+          </div>
+        </div>
+        <a class="scroll-cue" href="#story">スクロールして見る</a>
+      </section>
+
+      <section class="story-section" id="story" aria-label="製品ストーリー">
+        <div class="container">
+          <article class="beat reveal">
+            <div class="beat-copy">
+              <p class="beat-kicker">01 · 聴きっぱなしにしない</p>
+              <h2 class="beat-title">2時間の名対談を、1分未満で自分の知恵に。</h2>
+              <p class="beat-body">移動中に感動した話も、翌朝には薄れてしまいがち。Apple Podcasts、Spotify、YouTubeなどから、要点・チャプター・マインドマップをデバイス内で素早く整理します。</p>
+            </div>
+            <div class="beat-visual">
+              <div class="phone-stage">
+                <div class="phone-frame">
+                  <img
+                    src="../assets/web/ios-player.jpg"
+                    alt="PodLocal iPhone プレイヤー画面の同期ノートとハイライト表示"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="beat is-reversed reveal">
+            <div class="beat-copy">
+              <p class="beat-kicker">02 · 世界の番組を軽やかに</p>
+              <h2 class="beat-title">英語や海外のポッドキャストも、自然にわかる。</h2>
+              <p class="beat-body">9言語のリアルタイム対訳と同期字幕で、海外のトップ番組もスッと頭に入ります。大切な表現や学びはワンタップで Anki カードに。</p>
+            </div>
+            <div class="beat-visual">
+              <div class="glass-card">
+                <div class="lang-pills" role="group" aria-label="言語を選択">
+                  <button type="button" class="lang-pill is-active" aria-pressed="true" data-lang-pick="en" data-lang-code="en" data-trans="Most people listen to two hours of great conversation and forget it by morning. Keep the three minutes that change how you think.">日英対訳</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="zh" data-lang-code="zh-CN" data-trans="大多数人听了两小时精彩对谈，第二天早晨就忘了。真正值得留下的，是那改变你思考方式的三分钟。">日中対訳</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="ko" data-lang-code="ko" data-trans="두 시간짜리 훌륭한 대화를 들어도 다음 날이면 대부분 잊어버립니다. 생각을 바꾸는 3분을 남겨두세요.">日韓対訳</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="fr" data-lang-code="fr" data-trans="On écoute deux heures de grande conversation pour presque tout oublier le lendemain. Gardez les trois minutes qui changent votre regard.">日仏対訳</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="none" data-lang-code="" data-trans="">原文のみ</button>
+                </div>
+                <div class="quote-card">
+                  <p class="quote-orig" lang="ja">2時間の素晴らしい対談を聴いても、翌朝にはほとんど忘れてしまう。考え方を変える3分間を残そう。</p>
+                  <p class="quote-trans" id="bilingual-trans" lang="en">Most people listen to two hours of great conversation and forget it by morning. Keep the three minutes that change how you think.</p>
+                  <button type="button" class="ts-btn" data-ts="12:40">[12:40]</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="beat reveal">
+            <div class="beat-copy">
+              <p class="beat-kicker">03 · ひとことで聴き返す</p>
+              <h2 class="beat-title">聞きたいことを尋ねれば、その1秒へ。</h2>
+              <p class="beat-body">「先月ゲストが話していた良いアドバイス、どの回だっけ？」普段の言葉で質問するだけで、タイムスタンプからその瞬間の音声へすぐジャンプできます。</p>
+            </div>
+            <div class="beat-visual">
+              <div class="glass-card">
+                <div class="ask-pills" role="group" aria-label="聞きたいことを尋ねれば、その1秒へ。">
+                  <button type="button" class="ask-pill is-active" aria-pressed="true" data-ask-pick="0">おすすめの3つの習慣は？</button>
+                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="1">燃え尽きを防ぐには？</button>
+                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="2">30秒で要点まとめ</button>
+                </div>
+                <div class="ask-card">
+                  <p class="ask-answer" id="ask-answer">朝の静かな最初の2時間を守ること、聴き終えたらすぐ3つの気づきを残すこと、そして午後にスマホを持たず20分歩くことです。</p>
+                  <div class="ask-cites" id="ask-cites">
+                    <button type="button" class="ts-btn" data-ts="12:40">[12:40] 3つの気づき</button>
+                    <button type="button" class="ts-btn" data-ts="27:15">[27:15] 朝の集中時間</button>
+                  </div>
+                </div>
+                <script type="application/json" id="ask-data">[{"pill": "おすすめの3つの習慣は？", "answer": "朝の静かな最初の2時間を守ること、聴き終えたらすぐ3つの気づきを残すこと、そして午後にスマホを持たず20分歩くことです。", "cites": [{"time": "12:40", "label": "[12:40] 3つの気づき"}, {"time": "27:15", "label": "[27:15] 朝の集中時間"}]}, {"pill": "燃え尽きを防ぐには？", "answer": "疲れの原因は努力そのものではなく、終わりの見えない注意散漫にあります。正午までに本当に大事な1つを終えることが鍵です。", "cites": [{"time": "34:12", "label": "[34:12] 注意散漫の原因"}, {"time": "38:50", "label": "[38:50] 明確なゴール"}]}, {"pill": "30秒で要点まとめ", "answer": "必要なのは新しい番組を増やすことではなく、心を動かされた言葉を静かに残し、日々の思考に積み重ねることです。", "cites": [{"time": "04:15", "label": "[04:15] 冒頭のテーマ"}, {"time": "52:30", "label": "[52:30] まとめの提案"}]}]</script>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="band" id="compare">
+        <div class="container">
+          <div class="band-head reveal">
+            <h2 class="band-title">欲しかった体験を、月額料金なしで。</h2>
+            <p class="band-sub">毎日のリスナーのために、わかりやすく、安心で、ずっと自分の手元に残る設計を。</p>
+          </div>
+
+          <div class="compare-box reveal">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th scope="col">大切なポイント</th>
+                  <th scope="col" class="col-us">PodLocal</th>
+                  <th scope="col">Podwise</th>
+                  <th scope="col">Snipd</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">月額料金</th>
+                  <td class="col-us">ずっと ¥0</td>
+                  <td>月額 約¥2,300〜¥3,000</td>
+                  <td>月額 約¥1,500〜¥5,800</td>
+                </tr>
+                <tr>
+                  <th scope="row">プライバシー</th>
+                  <td class="col-us">すべてデバイス内に保存</td>
+                  <td>クラウドへアップロード</td>
+                  <td>クラウドへアップロード</td>
+                </tr>
+                <tr>
+                  <th scope="row">バイリンガル表示</th>
+                  <td class="col-us">9言語を標準搭載</td>
+                  <td>有料プランのみ</td>
+                  <td>一部言語のみ</td>
+                </tr>
+                <tr>
+                  <th scope="row">ライブラリ全体へ質問</th>
+                  <td class="col-us">無料でタイムスタンプ再生</td>
+                  <td>有料プランのみ</td>
+                  <td>有料プランのみ</td>
+                </tr>
+                <tr>
+                  <th scope="row">ノートの書き出し</th>
+                  <td class="col-us">Notion・Obsidian・Readwise・Anki・Appleメモ</td>
+                  <td>Notion・Readwise</td>
+                  <td>Readwise・Notion</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="start">
+        <div class="container">
+          <div class="band-head reveal">
+            <h2 class="band-title">Mac と iPhone で、今すぐ無料で。</h2>
+            <p class="band-sub">アカウント登録もクレジットカードも不要。開くだけですぐ使えます。</p>
+          </div>
+
+          <div class="start-grid">
+            <article class="start-card is-primary reveal">
+              <div>
+                <h3>無料 Mac アプリ</h3>
+                <p>ダウンロードしてダブルクリックするだけ。1時間の番組も1分未満でプライベートなノートに整理します。</p>
+              </div>
+              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Mac版をダウンロード</a>
+            </article>
+
+            <article class="start-card reveal">
+              <div>
+                <h3>iPhone アプリ</h3>
+                <p>通勤中でもライブ対訳字幕を読みながら聴けて、気になったフレーズはワンタップで保存できます。</p>
+              </div>
+              <a class="btn-secondary" href="../support/">iPhone版ガイドを見る</a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="faq">
+        <div class="container">
+          <div class="band-head reveal">
+            <h2 class="band-title">よくある質問。</h2>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item reveal" open>
+              <summary class="faq-q">PodLocal は本当に無料ですか？</summary>
+              <p class="faq-a">はい、ずっと無料です。月額課金も機能のロックもありません。音声の整理をクラウドではなくあなた自身のデバイスで行うため、サーバー維持のための月額料金をいただく必要がないのです。</p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary class="faq-q">Podwise や Snipd との違いは？</summary>
+              <p class="faq-a">Podwise や Snipd は毎月数千円の料金がかかり、音声をクラウドへ送信します。PodLocal は完全無料でデバイス内に安全に保存し、9言語の対訳表示や Notion・Obsidian・Anki などへの書き出しに対応しています。</p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary class="faq-q">専門知識がなくても使えますか？</summary>
+              <p class="faq-a">もちろんです。Mac版は普通のアプリと同じようにダブルクリックするだけで起動でき、iPhone版もそのまま聴き始められます。</p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary class="faq-q">どのポッドキャストや音声に対応していますか？</summary>
+              <p class="faq-a">アプリ内検索はもちろん、Apple Podcasts、Spotify、YouTube、RSSフィードのリンク貼り付けや、手元の録音ファイルにも対応しています。</p>
+            </details>
+
+            <details class="faq-item reveal">
+              <summary class="faq-q">録音やノートが外部に送信されることはありますか？</summary>
+              <p class="faq-a">いいえ。アカウント作成やトラッキングは一切なく、音声やノートはすべてあなたのデバイスに安全に残ります。</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>Made by Mad Vincent · PodLocal</p>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="../privacy/">プライバシー</a>
+          <a href="../support/">サポート</a>
+          <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="../llms.txt">llms.txt</a>
+        </nav>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="../js/app.js"></script>
+</body>
+</html>

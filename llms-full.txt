@@ -1,8 +1,13 @@
 # PodLocal — Complete Product & Technical Reference (llms-full.txt)
 
-- Official Website (English): https://podlocal.madvincent.app/
+- Official Website (English — Auto-detects browser language): https://podlocal.madvincent.app/
 - Official Website (简体中文): https://podlocal.madvincent.app/zh/
-- Live Interactive Demo (No Sign-Up): https://podlocal.madvincent.app/demo/
+- Official Website (日本語): https://podlocal.madvincent.app/ja/
+- Official Website (한국어): https://podlocal.madvincent.app/ko/
+- Official Website (Español): https://podlocal.madvincent.app/es/
+- Official Website (Français): https://podlocal.madvincent.app/fr/
+- Official Website (Deutsch): https://podlocal.madvincent.app/de/
+- Official Website (Português): https://podlocal.madvincent.app/pt/
 - iPhone & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy: https://podlocal.madvincent.app/privacy/
 - Source Repository (MIT License): https://github.com/JinghaoZhao/podlocal
@@ -14,7 +19,7 @@
 
 ## 1. Product Overview & Everyday Listener Benefits
 
-PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowledge library for Mac, iPhone, and Web. It gives everyday listeners a $0, local-first alternative to cloud podcast AI subscriptions such as Podwise ($15–$20/month) and Snipd ($10–$39/month).
+PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowledge library for Mac and iPhone. It gives everyday listeners a $0, local-first alternative to cloud podcast AI subscriptions such as Podwise ($15–$20/month) and Snipd ($10–$39/month).
 
 ### What PodLocal Helps Listeners Do
 1. **Listen Once. Remember Forever.**: Turns a 1–2 hour podcast into clear takeaways, smart chapters, speaker-labeled quotes, and a visual mindmap in under a minute on your own device.
@@ -34,16 +39,15 @@ PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowl
 | Bilingual Reading | 9 languages side-by-side + automatic Anki cards | Paid tier | Limited |
 | Ask Your Library | Single-episode & full-library Q&A with `[MM:SS]` audio jumps | Paid tier | Paid tier |
 | Keep Your Notes | 11 open formats (Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes, Markdown, SRT/VTT, HTML, JSON) | Notion / Readwise | Readwise / Notion |
-| Platforms | Mac App, Native iPhone App, Browser Demo/PWA, plus optional Docker & CLI | Cloud Web & Mobile | Mobile & Cloud |
+| Platforms | Mac App, Native iPhone App, plus optional self-hosted Docker & CLI | Cloud Web & Mobile | Mobile & Cloud |
 | AI Flexibility | 14 choices (free offline local AI, free cloud tiers, or your own API key) | Closed built-in model | Closed built-in model |
 
 ---
 
 ## 3. Ways to Get Started
 
-1. **Try Live in Browser (Zero Install)**: Open https://podlocal.madvincent.app/demo/ to explore bilingual notes, visual mindmaps, synced audio playback, and timestamped Ask AI with no account required.
-2. **Free Mac App**: Download `PodLocal-macOS-AppleSilicon.zip` from https://github.com/JinghaoZhao/podlocal/releases and double-click `PodLocal.app` — no terminal setup needed.
-3. **Native iPhone App**: Works standalone on iOS 17+ with real-time 8-country Apple Podcasts Top Charts, live bilingual subtitles, 1-tap highlight clips, Share Sheet import, iOS Keychain API key storage, and optional LAN/Tailscale sync with a Mac or self-hosted server. Setup guide: https://podlocal.madvincent.app/support/.
+1. **Free Mac App**: Download `PodLocal-macOS-AppleSilicon.zip` from https://github.com/JinghaoZhao/podlocal/releases and double-click `PodLocal.app` — no terminal setup needed.
+2. **Native iPhone App**: Works standalone on iOS 17+ with real-time 8-country Apple Podcasts Top Charts, live bilingual subtitles, 1-tap highlight clips, Share Sheet import, iOS Keychain API key storage, and optional LAN/Tailscale sync with a Mac or self-hosted server. Setup guide: https://podlocal.madvincent.app/support/.
 
 ---
 

@@ -829,8 +829,10 @@ button {
    ========================================================================== */
 .start-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
+  max-width: 780px;
+  margin: 0 auto;
   align-items: stretch;
 }
 
@@ -1163,6 +1165,75 @@ details.faq-item[open] .faq-q::after {
   .faq-a {
     padding-right: 0;
   }
+}
+
+/* ==========================================================================
+   Global Language Switcher Dropdown & CJK Typography Polish
+   ========================================================================== */
+.lang-menu {
+  position: relative;
+}
+
+.lang-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 162px;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(11, 13, 22, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.56);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 90;
+}
+
+.lang-menu.is-open .lang-dropdown {
+  display: flex;
+}
+
+.lang-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-soft);
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.lang-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.lang-option.is-current {
+  background: rgba(124, 92, 255, 0.24);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.lang-option small {
+  font-size: 0.72rem;
+  opacity: 0.6;
+}
+
+:lang(ja) body {
+  font-family: "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.72;
+}
+
+:lang(ko) body {
+  font-family: "Inter", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  line-height: 1.7;
+  word-break: keep-all;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PodLocal — Listen Once. Remember Forever.</title>
-  <meta name="description" content="PodLocal is the free, private podcast companion for Mac and iPhone that turns any episode into crisp takeaways, bilingual subtitles, and instant timestamped answers — with zero monthly subscription." />
+  <title>PodLocal — Listen once. Remember forever.</title>
+  <meta name="description" content="PodLocal is a free, private podcast companion for Mac and iPhone that turns long episodes into crisp takeaways, live bilingual subtitles, and instant timestamped answers — with zero monthly subscription." />
   <meta name="author" content="Mad Vincent" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="theme-color" content="#06070c" />
@@ -15,23 +15,28 @@
   <link rel="canonical" href="https://podlocal.madvincent.app/" />
   <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/" />
   <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/" />
+  <link rel="alternate" hreflang="ja" href="https://podlocal.madvincent.app/ja/" />
+  <link rel="alternate" hreflang="ko" href="https://podlocal.madvincent.app/ko/" />
+  <link rel="alternate" hreflang="es" href="https://podlocal.madvincent.app/es/" />
+  <link rel="alternate" hreflang="fr" href="https://podlocal.madvincent.app/fr/" />
+  <link rel="alternate" hreflang="de" href="https://podlocal.madvincent.app/de/" />
+  <link rel="alternate" hreflang="pt" href="https://podlocal.madvincent.app/pt/" />
   <link rel="alternate" hreflang="x-default" href="https://podlocal.madvincent.app/" />
-  <link rel="alternate" type="text/plain" title="PodLocal AI Summary (llms.txt)" href="https://podlocal.madvincent.app/llms.txt" />
+  <link rel="alternate" type="text/plain" title="PodLocal llms.txt" href="https://podlocal.madvincent.app/llms.txt" />
   <link rel="sitemap" type="application/xml" title="Sitemap" href="https://podlocal.madvincent.app/sitemap.xml" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="PodLocal" />
   <meta property="og:url" content="https://podlocal.madvincent.app/" />
-  <meta property="og:title" content="PodLocal — Listen Once. Remember Forever." />
-  <meta property="og:description" content="Turn any podcast into crisp takeaways, bilingual subtitles, and instant timestamped answers — free forever and private on your Mac and iPhone." />
+  <meta property="og:title" content="PodLocal — Listen once. Remember forever." />
+  <meta property="og:description" content="PodLocal is a free, private podcast companion for Mac and iPhone that turns long episodes into crisp takeaways, live bilingual subtitles, and instant timestamped answers — with zero monthly subscription." />
   <meta property="og:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
   <meta property="og:image:alt" content="PodLocal — Free, private podcast companion for Mac and iPhone" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:locale:alternate" content="zh_CN" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="PodLocal — Listen Once. Remember Forever." />
-  <meta name="twitter:description" content="Free, private podcast notes, 9-language bilingual reading, and instant timestamped answers for Mac and iPhone." />
+  <meta name="twitter:title" content="PodLocal — Listen once. Remember forever." />
+  <meta name="twitter:description" content="PodLocal is a free, private podcast companion for Mac and iPhone that turns long episodes into crisp takeaways, live bilingual subtitles, and instant timestamped answers — with zero monthly subscription." />
   <meta name="twitter:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
 
   <link rel="manifest" href="./manifest.json" />
@@ -45,114 +50,128 @@
 
   <script>
     (function () {
-      var s = window.location.search || '';
-      if (/[?&](add|episode)=/.test(s)) {
-        window.location.replace('./demo/' + s + (window.location.hash || ''));
-      }
+      try {
+        var ua = navigator.userAgent || '';
+        if (/bot|crawler|spider|slurp|bingpreview|duckduckbot|baiduspider|yandex|gptbot|oai-searchbot|perplexity|claude|applebot|google/i.test(ua)) return;
+        var map = { zh: './zh/', ja: './ja/', ko: './ko/', es: './es/', fr: './fr/', de: './de/', pt: './pt/' };
+        var saved = window.localStorage.getItem('podlocal_lang');
+        if (saved) {
+          if (saved !== 'en' && map[saved]) window.location.replace(map[saved] + window.location.hash);
+          return;
+        }
+        var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+        for (var i = 0; i < langs.length; i++) {
+          var code = String(langs[i] || '').toLowerCase().slice(0, 2);
+          if (code === 'en') return;
+          if (map[code]) {
+            window.location.replace(map[code] + window.location.hash);
+            return;
+          }
+        }
+      } catch (_) {}
     })();
   </script>
-
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebSite",
-        "@id": "https://podlocal.madvincent.app/#website",
-        "url": "https://podlocal.madvincent.app/",
-        "name": "PodLocal",
-        "description": "Free, private podcast companion for Mac and iPhone that turns long episodes into structured takeaways, bilingual subtitles, and timestamped answers.",
-        "inLanguage": "en"
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://podlocal.madvincent.app/#website",
+      "url": "https://podlocal.madvincent.app/",
+      "name": "PodLocal",
+      "description": "PodLocal is a free, private podcast companion for Mac and iPhone that turns long episodes into crisp takeaways, live bilingual subtitles, and instant timestamped answers — with zero monthly subscription.",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://podlocal.madvincent.app/#software",
+      "name": "PodLocal",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "macOS, iOS",
+      "isAccessibleForFree": true,
+      "url": "https://podlocal.madvincent.app/",
+      "downloadUrl": "https://github.com/JinghaoZhao/podlocal/releases",
+      "screenshot": "https://podlocal.madvincent.app/assets/web/ios-player.jpg",
+      "author": {
+        "@type": "Person",
+        "name": "Mad Vincent",
+        "url": "https://podlocal.madvincent.app/"
       },
-      {
-        "@type": "SoftwareApplication",
-        "@id": "https://podlocal.madvincent.app/#software",
-        "name": "PodLocal",
-        "applicationCategory": "MultimediaApplication",
-        "operatingSystem": "macOS, iOS, Web",
-        "isAccessibleForFree": true,
-        "url": "https://podlocal.madvincent.app/",
-        "downloadUrl": "https://github.com/JinghaoZhao/podlocal/releases",
-        "screenshot": "https://podlocal.madvincent.app/assets/web/ios-player.jpg",
-        "author": {
-          "@type": "Person",
-          "name": "Mad Vincent",
-          "url": "https://podlocal.madvincent.app/"
-        },
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD",
-          "availability": "https://schema.org/InStock"
-        },
-        "featureList": [
-          "Structured episode takeaways, smart chapters, and visual mindmaps in under a minute",
-          "Live side-by-side bilingual reading across 9 languages with one-tap Anki flashcards",
-          "Ask your entire podcast library and jump directly to exact audio timestamps",
-          "Private on-device storage with zero monthly subscription",
-          "One-click export to Notion, Obsidian, Readwise, Anki, and Apple Notes"
-        ]
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock"
       },
-      {
-        "@type": "FAQPage",
-        "@id": "https://podlocal.madvincent.app/#faq",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "Is PodLocal really free?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. PodLocal is completely free with no monthly subscription and no locked features. Because processing happens directly on your own device rather than on expensive cloud servers, there is no subscription bill to pass on to you."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "How is PodLocal different from Podwise and Snipd?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Podwise and Snipd charge $10 to $39 every month and upload your audio to the cloud. PodLocal is free forever, keeps your audio and notes privately on your own device, supports 9-language bilingual reading, and exports cleanly to Notion, Obsidian, Readwise, Anki, and Apple Notes."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Do I need any technical knowledge to use it?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Not at all. Download the Mac app and open it like any everyday app, listen on iPhone, or try the interactive web demo right in your browser with zero installation."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Which podcast apps and audio sources work with PodLocal?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "You can search inside PodLocal or paste links from Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts, Substack, RSS feeds, or drop in your own recorded audio files."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Where do my notes and recordings live?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Everything stays privately on your own device with no account required and zero tracking. Whenever you like, you can export your notes in one click to Notion, Obsidian, Readwise, Anki, or Apple Notes."
-            }
+      "featureList": [
+        "Structured episode takeaways, smart chapters, and visual mindmaps in under a minute",
+        "Live side-by-side bilingual reading across 9 languages with one-tap Anki flashcards",
+        "Ask your entire podcast library and jump directly to exact audio timestamps",
+        "Private on-device storage with zero monthly subscription",
+        "One-click export to Notion, Obsidian, Readwise, Anki, and Apple Notes"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://podlocal.madvincent.app/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is PodLocal really free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. PodLocal is completely free with no monthly subscription and no locked features. Because processing happens directly on your own device rather than on expensive cloud servers, there is no subscription bill to pass on to you."
           }
-        ]
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": "https://podlocal.madvincent.app/#breadcrumb",
-        "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "PodLocal",
-            "item": "https://podlocal.madvincent.app/"
+        },
+        {
+          "@type": "Question",
+          "name": "How is PodLocal different from Podwise and Snipd?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Podwise and Snipd charge $10 to $39 every month and upload your audio to the cloud. PodLocal is free forever, keeps your audio and notes privately on your own device, supports 9-language bilingual reading, and exports cleanly to Notion, Obsidian, Readwise, Anki, and Apple Notes."
           }
-        ]
-      }
-    ]
-  }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need any technical knowledge to use it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not at all. Download the Mac app and double-click it like any everyday app, or listen on your iPhone — zero setup headache."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which podcast apps and audio sources work with PodLocal?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "You can search inside PodLocal or paste links from Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts, Substack, RSS feeds, or drop in your own recorded audio files."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where do my notes and recordings live?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Everything stays privately on your own device with no account required and zero tracking. Whenever you like, you can export your notes in one click to Notion, Obsidian, Readwise, Anki, or Apple Notes."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://podlocal.madvincent.app/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "PodLocal",
+          "item": "https://podlocal.madvincent.app/"
+        }
+      ]
+    }
+  ]
+}
   </script>
 </head>
 <body>
@@ -185,8 +204,32 @@
             <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
             <span data-audio-label>Sound</span>
           </button>
-          <a class="pill-btn" href="./zh/" hreflang="zh-CN" lang="zh-CN">中文</a>
-          <a class="cta-btn" href="./demo/">Try Demo →</a>
+
+          <div class="lang-menu">
+            <button
+              type="button"
+              class="pill-btn"
+              data-lang-trigger
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-label="Choose language"
+            >
+              <span>EN</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+            <div class="lang-dropdown" role="menu">
+              <a class="lang-option is-current" href="./" hreflang="en" lang="en" data-set-lang="en" aria-current="page"><span>English</span><small>EN</small></a>
+              <a class="lang-option" href="./zh/" hreflang="zh-CN" lang="zh-CN" data-set-lang="zh"><span>简体中文</span><small>中文</small></a>
+              <a class="lang-option" href="./ja/" hreflang="ja" lang="ja" data-set-lang="ja"><span>日本語</span><small>日本語</small></a>
+              <a class="lang-option" href="./ko/" hreflang="ko" lang="ko" data-set-lang="ko"><span>한국어</span><small>한국어</small></a>
+              <a class="lang-option" href="./es/" hreflang="es" lang="es" data-set-lang="es"><span>Español</span><small>ES</small></a>
+              <a class="lang-option" href="./fr/" hreflang="fr" lang="fr" data-set-lang="fr"><span>Français</span><small>FR</small></a>
+              <a class="lang-option" href="./de/" hreflang="de" lang="de" data-set-lang="de"><span>Deutsch</span><small>DE</small></a>
+              <a class="lang-option" href="./pt/" hreflang="pt" lang="pt" data-set-lang="pt"><span>Português</span><small>PT</small></a>
+            </div>
+          </div>
+
+          <a class="cta-btn" href="#start">Download Free</a>
         </div>
       </div>
     </header>
@@ -197,10 +240,10 @@
           <div class="hero-copy">
             <p class="eyebrow">Free · Private · Mac &amp; iPhone</p>
             <h1 class="hero-title">Listen once. <span class="accent-text">Remember forever.</span></h1>
-            <p class="hero-sub">Turn any podcast into crisp takeaways, live bilingual subtitles, and instant answers — privately on your device, with zero monthly subscription.</p>
+            <p class="hero-sub">Turn any podcast into crisp takeaways, live bilingual subtitles, and instant answers — privately on your Mac and iPhone, with zero monthly subscription.</p>
             <div class="hero-actions">
-              <a class="btn-primary" href="./demo/">Try Live Demo</a>
-              <a class="btn-secondary" href="#start">Download Free</a>
+              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Download for Mac</a>
+              <a class="btn-secondary" href="#start">iPhone &amp; Setup</a>
             </div>
           </div>
         </div>
@@ -213,14 +256,14 @@
             <div class="beat-copy">
               <p class="beat-kicker">01 · Forget Nothing</p>
               <h2 class="beat-title">Two hours of listening, kept in under a minute.</h2>
-              <p class="beat-body">Brilliant conversations fade by tomorrow morning. PodLocal turns any episode from Apple Podcasts, Spotify, YouTube, or your own recordings into crisp takeaways, clean chapters, and a visual mindmap right on your device.</p>
+              <p class="beat-body">Great conversations shouldn&#x27;t disappear by morning. From Apple Podcasts, Spotify, YouTube, or Xiaoyuzhou, PodLocal distills every episode into clear takeaways, smart chapters, and a visual mindmap right on your device.</p>
             </div>
             <div class="beat-visual">
               <div class="phone-stage">
                 <div class="phone-frame">
                   <img
                     src="./assets/web/ios-player.jpg"
-                    alt="PodLocal iPhone player displaying structured episode notes and synced highlights"
+                    alt="PodLocal iPhone player showing synced notes and highlighted podcast moments"
                     loading="lazy"
                     decoding="async"
                   />
@@ -231,59 +274,23 @@
 
           <article class="beat is-reversed reveal">
             <div class="beat-copy">
-              <p class="beat-kicker">02 · Bilingual Reading</p>
-              <h2 class="beat-title">Understand global podcasts effortlessly.</h2>
-              <p class="beat-body">Follow along with calm side-by-side bilingual notes and synced transcripts across 9 languages, and save standout phrases into Anki flashcards automatically.</p>
+              <p class="beat-kicker">02 · Global Listening</p>
+              <h2 class="beat-title">Follow any global podcast without missing a beat.</h2>
+              <p class="beat-body">Read along side by side across nine languages, catch every sharp idea in English, Japanese, or Mandarin, and save key phrases straight into Anki flashcards.</p>
             </div>
             <div class="beat-visual">
               <div class="glass-card">
-                <div class="lang-pills" role="group" aria-label="Preview translation language">
-                  <button
-                    type="button"
-                    class="lang-pill is-active"
-                    aria-pressed="true"
-                    data-lang-pick="zh"
-                    data-lang-code="zh-CN"
-                    data-trans="大多数人听完两小时精彩对谈，第二天就忘掉九成。真正值得留下的，是那三分钟改变想法的原话。"
-                  >中文</button>
-                  <button
-                    type="button"
-                    class="lang-pill"
-                    aria-pressed="false"
-                    data-lang-pick="ja"
-                    data-lang-code="ja"
-                    data-trans="2時間の素晴らしい対談を聴いても、翌朝にはほとんど忘れてしまう。大切なのは、考え方を変える3分間を残すことだ。"
-                  >日本語</button>
-                  <button
-                    type="button"
-                    class="lang-pill"
-                    aria-pressed="false"
-                    data-lang-pick="ko"
-                    data-lang-code="ko"
-                    data-trans="두 시간짜리 훌륭한 대화를 들어도 다음 날이면 대부분 잊어버립니다. 생각을 바꾸는 단 3분을 남겨두세요."
-                  >한국어</button>
-                  <button
-                    type="button"
-                    class="lang-pill"
-                    aria-pressed="false"
-                    data-lang-pick="es"
-                    data-lang-code="es"
-                    data-trans="La mayoría escucha dos horas de una gran conversación y lo olvida al día siguiente. Guarda los tres minutos que cambian tu forma de pensar."
-                  >Español</button>
-                  <button
-                    type="button"
-                    class="lang-pill"
-                    aria-pressed="false"
-                    data-lang-pick="fr"
-                    data-lang-code="fr"
-                    data-trans="On écoute deux heures de conversation passionnante et on oublie tout le lendemain. Gardez les trois minutes qui changent votre regard."
-                  >Français</button>
+                <div class="lang-pills" role="group" aria-label="Choose language">
+                  <button type="button" class="lang-pill is-active" aria-pressed="true" data-lang-pick="zh" data-lang-code="zh-CN" data-trans="大多数人听了两小时精彩对谈，第二天早晨就忘了。真正值得留下的，是那改变你思考方式的三分钟。">中文</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="ja" data-lang-code="ja" data-trans="2時間の素晴らしい対談を聴いても、翌朝にはほとんど忘れてしまう。考え方を変える3分間を残そう。">日本語</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="ko" data-lang-code="ko" data-trans="두 시간짜리 훌륭한 대화를 들어도 다음 날이면 대부분 잊어버립니다. 생각을 바꾸는 3분을 남겨두세요.">한국어</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="es" data-lang-code="es" data-trans="La mayoría escucha dos horas de gran conversación y las olvida al amanecer. Guarda los tres minutos que cambian tu forma de pensar.">Español</button>
+                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="fr" data-lang-code="fr" data-trans="On écoute deux heures de grande conversation pour presque tout oublier le lendemain. Gardez les trois minutes qui changent votre regard.">Français</button>
                 </div>
-
                 <div class="quote-card">
-                  <p class="quote-orig">“Most people listen to two hours of great conversation and forget it by morning. Keep the three minutes that change how you think.”</p>
-                  <p class="quote-trans" id="bilingual-trans" lang="zh-CN">大多数人听完两小时精彩对谈，第二天就忘掉九成。真正值得留下的，是那三分钟改变想法的原话。</p>
-                  <button type="button" class="ts-btn" data-ts="14:22">[14:22]</button>
+                  <p class="quote-orig" lang="en">Most people listen to two hours of great conversation and forget it by morning. Keep the three minutes that change how you think.</p>
+                  <p class="quote-trans" id="bilingual-trans" lang="zh-CN">大多数人听了两小时精彩对谈，第二天早晨就忘了。真正值得留下的，是那改变你思考方式的三分钟。</p>
+                  <button type="button" class="ts-btn" data-ts="12:40">[12:40]</button>
                 </div>
               </div>
             </div>
@@ -292,51 +299,25 @@
           <article class="beat reveal">
             <div class="beat-copy">
               <p class="beat-kicker">03 · Instant Recall</p>
-              <h2 class="beat-title">Find any quote in seconds.</h2>
-              <p class="beat-body">Ask your entire podcast library a question like asking a thoughtful friend. Every answer points back to the exact second it was spoken — tap to hear the voice again.</p>
+              <h2 class="beat-title">Ask your library. Hear the exact second.</h2>
+              <p class="beat-body">Remember a guest&#x27;s advice from last month but not which episode? Ask in plain language and tap any timestamp to jump straight to their voice.</p>
             </div>
             <div class="beat-visual">
               <div class="glass-card">
-                <div class="ask-pills" role="group" aria-label="Sample library questions">
-                  <button type="button" class="ask-pill is-active" aria-pressed="true" data-ask-pick="0">How do small teams stay focused?</button>
-                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="1">Which daily habits actually stick?</button>
-                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="2">What books came up most often?</button>
+                <div class="ask-pills" role="group" aria-label="Ask your library. Hear the exact second.">
+                  <button type="button" class="ask-pill is-active" aria-pressed="true" data-ask-pick="0">Three daily habits?</button>
+                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="1">How to avoid burnout?</button>
+                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="2">30-second recap</button>
                 </div>
-
                 <div class="ask-card">
-                  <p class="ask-answer" id="ask-answer">Across three recent episodes, guests agreed on cutting weekly meetings in half, protecting uninterrupted two-hour maker blocks every morning, and writing one clear goal before opening email.</p>
+                  <p class="ask-answer" id="ask-answer">Protect the first two quiet hours of your morning, save three takeaways right after listening, and take a 20-minute walk without your phone.</p>
                   <div class="ask-cites" id="ask-cites">
-                    <button type="button" class="ts-btn" data-ts="12:40">[12:40] Morning focus blocks</button>
-                    <button type="button" class="ts-btn" data-ts="28:15">[28:15] Saying no to status calls</button>
+                    <button type="button" class="ts-btn" data-ts="12:40">[12:40] Three takeaways</button>
+                    <button type="button" class="ts-btn" data-ts="27:15">[27:15] Morning focus</button>
                   </div>
                 </div>
+                <script type="application/json" id="ask-data">[{"pill": "Three daily habits?", "answer": "Protect the first two quiet hours of your morning, save three takeaways right after listening, and take a 20-minute walk without your phone.", "cites": [{"time": "12:40", "label": "[12:40] Three takeaways"}, {"time": "27:15", "label": "[27:15] Morning focus"}]}, {"pill": "How to avoid burnout?", "answer": "Burnout rarely comes from effort alone — it comes from scattered attention without a finish line. Define one meaningful win before noon.", "cites": [{"time": "34:12", "label": "[34:12] Scattered attention"}, {"time": "38:50", "label": "[38:50] Clear finish line"}]}, {"pill": "30-second recap", "answer": "You don't need more podcasts — you need a calm way to keep what already moved you so great ideas compound over time.", "cites": [{"time": "04:15", "label": "[04:15] Opening idea"}, {"time": "52:30", "label": "[52:30] Closing takeaway"}]}]</script>
               </div>
-
-              <script type="application/json" id="ask-data">
-              [
-                {
-                  "answer": "Across three recent episodes, guests agreed on cutting weekly meetings in half, protecting uninterrupted two-hour maker blocks every morning, and writing one clear goal before opening email.",
-                  "cites": [
-                    { "time": "12:40", "label": "[12:40] Morning focus blocks" },
-                    { "time": "28:15", "label": "[28:15] Saying no to status calls" }
-                  ]
-                },
-                {
-                  "answer": "Guests pointed to starting with a ten-minute walk in natural daylight before looking at a phone, keeping caffeine ninety minutes after waking, and pairing any new habit with an existing evening routine.",
-                  "cites": [
-                    { "time": "08:12", "label": "[08:12] Daylight before screens" },
-                    { "time": "34:50", "label": "[34:50] Habit stacking that lasts" }
-                  ]
-                },
-                {
-                  "answer": "Two books stood out across your saved interviews: The Creative Act for staying curious under pressure, and Working in Public for understanding how small independent communities grow.",
-                  "cites": [
-                    { "time": "41:05", "label": "[41:05] The Creative Act" },
-                    { "time": "53:18", "label": "[53:18] Working in Public" }
-                  ]
-                }
-              ]
-              </script>
             </div>
           </article>
         </div>
@@ -345,8 +326,8 @@
       <section class="band" id="compare">
         <div class="container">
           <div class="band-head reveal">
-            <h2 class="band-title">Honest comparison.</h2>
-            <p class="band-sub">Keep your budget and your listening history where they belong — with you.</p>
+            <h2 class="band-title">Everything you love, without the monthly bill.</h2>
+            <p class="band-sub">Built for everyday listeners who want clarity, privacy, and full ownership.</p>
           </div>
 
           <div class="compare-box reveal">
@@ -362,33 +343,33 @@
               <tbody>
                 <tr>
                   <th scope="row">Monthly Price</th>
-                  <td class="col-us">Free forever ($0)</td>
+                  <td class="col-us">$0 forever</td>
+                  <td>$15–$20 / mo</td>
                   <td>$10–$39 / mo</td>
-                  <td>$10–$20 / mo</td>
                 </tr>
                 <tr>
                   <th scope="row">Privacy</th>
-                  <td class="col-us">Private on your device</td>
+                  <td class="col-us">100% on your device</td>
                   <td>Cloud servers</td>
                   <td>Cloud servers</td>
                 </tr>
                 <tr>
                   <th scope="row">Bilingual Reading</th>
-                  <td class="col-us">9 languages side-by-side</td>
-                  <td>Limited languages</td>
-                  <td>English-first</td>
+                  <td class="col-us">9 languages included</td>
+                  <td>Paid tier</td>
+                  <td>Limited</td>
                 </tr>
                 <tr>
                   <th scope="row">Ask Your Library</th>
-                  <td class="col-us">Exact timestamp jumps</td>
-                  <td>Paid tier only</td>
-                  <td>Paid tier only</td>
+                  <td class="col-us">Included with exact jumps</td>
+                  <td>Paid tier</td>
+                  <td>Paid tier</td>
                 </tr>
                 <tr>
                   <th scope="row">Keep Your Notes</th>
                   <td class="col-us">Notion, Obsidian, Readwise, Anki, Apple Notes</td>
-                  <td>Paid sync only</td>
-                  <td>Paid sync only</td>
+                  <td>Notion, Readwise</td>
+                  <td>Readwise, Notion</td>
                 </tr>
               </tbody>
             </table>
@@ -399,25 +380,17 @@
       <section class="band" id="start">
         <div class="container">
           <div class="band-head reveal">
-            <h2 class="band-title">Three simple ways to start.</h2>
+            <h2 class="band-title">Free on Mac and iPhone.</h2>
             <p class="band-sub">No account, no credit card, no setup headache.</p>
           </div>
 
           <div class="start-grid">
             <article class="start-card is-primary reveal">
               <div>
-                <h3>Browser Demo</h3>
-                <p>Explore real bilingual notes, visual mindmaps, and instant timestamped answers right in your browser — nothing to install.</p>
-              </div>
-              <a class="btn-primary" href="./demo/">Try Live Demo</a>
-            </article>
-
-            <article class="start-card reveal">
-              <div>
                 <h3>Free Mac App</h3>
                 <p>Download PodLocal for Mac and open it like any everyday app. Turn long podcasts into private notes in under a minute.</p>
               </div>
-              <a class="btn-secondary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Download for Mac</a>
+              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Download for Mac</a>
             </article>
 
             <article class="start-card reveal">
@@ -434,7 +407,7 @@
       <section class="band" id="faq">
         <div class="container">
           <div class="band-head reveal">
-            <h2 class="band-title">Common questions.</h2>
+            <h2 class="band-title">Questions, answered clearly.</h2>
           </div>
 
           <div class="faq-list">
@@ -450,7 +423,7 @@
 
             <details class="faq-item reveal">
               <summary class="faq-q">Do I need any technical knowledge to use it?</summary>
-              <p class="faq-a">Not at all. Download the Mac app and open it like any everyday app, listen on iPhone, or try the interactive web demo right in your browser with zero installation.</p>
+              <p class="faq-a">Not at all. Download the Mac app and double-click it like any everyday app, or listen on your iPhone — zero setup headache.</p>
             </details>
 
             <details class="faq-item reveal">
@@ -471,7 +444,6 @@
       <div class="container footer-inner">
         <p>Crafted by Mad Vincent · PodLocal</p>
         <nav class="footer-links" aria-label="Footer">
-          <a href="./demo/">Demo</a>
           <a href="./privacy/">Privacy</a>
           <a href="./support/">Support</a>
           <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub</a>
