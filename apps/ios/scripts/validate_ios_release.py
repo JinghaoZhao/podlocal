@@ -19,11 +19,20 @@ def main() -> None:
     assert "madvincent.ai.podlocal" in pbx_text
     assert "madvincent.ai.podlocal.shareextension" in pbx_text
     assert "CODE_SIGN_STYLE = Automatic;" in pbx_text
-    assert "MARKETING_VERSION = 1.2;" in pbx_text, "Expected MARKETING_VERSION = 1.2"
-    assert "CURRENT_PROJECT_VERSION = 3;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 3"
-    assert "EpisodeDownloadManager.swift" in pbx_text, "Missing EpisodeDownloadManager.swift in pbxproj"
-    assert "OPMLImportService.swift" in pbx_text, "Missing OPMLImportService.swift in pbxproj"
-    assert "NowPlayingSheet.swift" in pbx_text, "Missing NowPlayingSheet.swift in pbxproj"
+    assert "MARKETING_VERSION = 1.3;" in pbx_text, "Expected MARKETING_VERSION = 1.3"
+    assert "CURRENT_PROJECT_VERSION = 4;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 4"
+    for required_swift in [
+        "EpisodeDownloadManager.swift",
+        "OPMLImportService.swift",
+        "NowPlayingSheet.swift",
+        "AudiobookshelfClient.swift",
+        "PermanentArchiveService.swift",
+        "MorningBriefingView.swift",
+        "ResourcesVaultView.swift",
+        "VoiceAskService.swift",
+        "PodLocalAppIntents.swift",
+    ]:
+        assert required_swift in pbx_text, f"Missing {required_swift} in pbxproj"
 
     # 1b. Verify zero deprecated 2025 model slugs in PodLocalModels.swift
     models_text = (IOS_ROOT / "PodLocalShared/Models/PodLocalModels.swift").read_text(encoding="utf-8")
@@ -52,6 +61,8 @@ def main() -> None:
     assert "audio" in info.get("UIBackgroundModes", []), "Missing background audio mode"
     assert info.get("NSAppTransportSecurity", {}).get("NSAllowsLocalNetworking") is True, "Missing NSAllowsLocalNetworking"
     assert info.get("NSLocalNetworkUsageDescription"), "Missing NSLocalNetworkUsageDescription"
+    assert info.get("NSMicrophoneUsageDescription"), "Missing NSMicrophoneUsageDescription"
+    assert info.get("NSSpeechRecognitionUsageDescription"), "Missing NSSpeechRecognitionUsageDescription"
 
     # 4. Verify ExportOptions-TestFlight.plist
     exp = plistlib.loads((IOS_ROOT / "ExportOptions-TestFlight.plist").read_bytes())

@@ -7,6 +7,7 @@ struct EpisodeReaderView: View {
         case takeaways = "Takeaways"
         case qas = "Q&A"
         case keywords = "Glossary"
+        case resources = "Resources"
         case highlights = "Highlights"
         case mindmap = "Mindmap"
         case transcript = "Transcript"
@@ -27,15 +28,17 @@ struct EpisodeReaderView: View {
     @State private var showInEpisodeSearch = false
     @State private var searchQuery = ""
 
-    // Synced transcript controls
+    // Synced transcript controls (Shadowing strictly OFF by default!)
     @State private var autoFollowTranscript = true
+    @State private var shadowingModeEnabled = false
 
     // Mindmap expand/collapse state
     @State private var expandedMindmapPartIDs: Set<String> = []
     @State private var initializedMindmap = false
 
-    // Multi-format export sheet
+    // Multi-format export sheet + Permanent Archive sheet
     @State private var exportSheetPayload: ExportPayload?
+    @State private var archiveResult: PermanentArchiveService.ArchiveResult?
 
     private struct ExportPayload: Identifiable {
         let id = UUID()
@@ -179,6 +182,16 @@ struct EpisodeReaderView: View {
                                     )
                                 }
                             }
+                            Divider()
+                            Button {
+                                do {
+                                    archiveResult = try appState.buildPermanentArchive(for: ep)
+                                } catch {
+                                    appState.showBanner("Archive failed: \(error.localizedDescription)")
+                                }
+                            } label: {
+                                Label("Export Permanent Archive", systemImage: "archivebox")
+                            }
                         }
                         Section("AI Notes") {
                             Button {
@@ -209,6 +222,9 @@ struct EpisodeReaderView: View {
                 fileURL: payload.fileURL,
                 hasContent: payload.hasContent
             )
+        }
+        .sheet(item: $archiveResult) { result in
+            PermanentArchiveSheet(result: result)
         }
         .task {
             isLoading = true
@@ -352,6 +368,16 @@ struct EpisodeReaderView: View {
                             )
                         }
                     }
+                    Divider()
+                    Button {
+                        do {
+                            archiveResult = try appState.buildPermanentArchive(for: detail)
+                        } catch {
+                            appState.showBanner("Archive failed: \(error.localizedDescription)")
+                        }
+                    } label: {
+                        Label("Export Permanent Archive", systemImage: "archivebox")
+                    }
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.subheadline.weight(.semibold))
@@ -441,11 +467,20 @@ struct EpisodeReaderView: View {
         .pickerStyle(.segmented)
     }
 
+    private func visibleSections(for detail: EpisodeDetail) -> [ReaderSection] {
+        ReaderSection.allCases.filter { sec in
+            if sec == .resources {
+                return !detail.notes.resources.isEmpty
+            }
+            return true
+        }
+    }
+
     private func sectionPillBar(detail: EpisodeDetail) -> some View {
         ScrollViewReader { pillProxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(ReaderSection.allCases) { sec in
+                    ForEach(visibleSections(for: detail)) { sec in
                         let active = selectedSection == sec
                         let badgeCount = sectionCount(sec, detail: detail)
                         Button {
@@ -498,6 +533,7 @@ struct EpisodeReaderView: View {
         case .takeaways: return detail.notes.takeaways.count
         case .qas: return detail.notes.qas.count
         case .keywords: return detail.notes.keywords.count
+        case .resources: return detail.notes.resources.count
         case .highlights: return detail.notes.highlights.count
         case .mindmap: return detail.notes.mindmap.count
         case .transcript: return detail.allTurns.count
@@ -540,6 +576,8 @@ struct EpisodeReaderView: View {
             qasSection(detail.notes.qas, detail: detail)
         case .keywords:
             keywordsSection(detail.notes.keywords)
+        case .resources:
+            resourcesSection(detail.notes.resources, detail: detail)
         case .highlights:
             highlightsSection(detail.notes.highlights, detail: detail)
         case .mindmap:
@@ -770,6 +808,66 @@ struct EpisodeReaderView: View {
         }
     }
 
+    private func resourcesSection(_ resources: [MentionedResource], detail: EpisodeDetail) -> some View {
+        let filtered = resources.filter { matchesSearch($0.title, $0.context, $0.category) }
+        return VStack(alignment: .leading, spacing: 10) {
+            if filtered.isEmpty {
+                emptyNotePlaceholder(cleanedQuery.isEmpty ? "No mentioned books, papers, or tools extracted yet." : "No resources match \"\(cleanedQuery)\".")
+            } else {
+                ForEach(filtered) { res in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            HStack(spacing: 4) {
+                                Image(systemName: res.iconName)
+                                    .font(.caption2.weight(.semibold))
+                                Text(res.displayCategory)
+                                    .font(.caption2.weight(.bold))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                            .foregroundStyle(PodLocalTheme.primary)
+
+                            Spacer()
+
+                            if let ts = res.time, !ts.isEmpty {
+                                TimestampBadge(label: ts) {
+                                    PodLocalHaptics.impact(.light)
+                                    appState.playEpisode(detail, seekTo: res.start ?? TimeFormatting.parseTimestamp(ts))
+                                }
+                            }
+                        }
+
+                        Text(res.title)
+                            .font(.subheadline.weight(.bold))
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        if !res.context.isEmpty {
+                            Text(res.context)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        if let raw = res.url, let url = URL(string: raw) {
+                            Link(destination: url) {
+                                HStack(spacing: 3) {
+                                    Text("Open Link")
+                                    Image(systemName: "arrow.up.right")
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(PodLocalTheme.primary)
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+            }
+        }
+    }
+
     private func highlightsSection(_ highlights: [EpisodeHighlight], detail: EpisodeDetail) -> some View {
         let filtered = highlights.filter { matchesSearch($0.text, $0.translation, $0.speaker) }
         return VStack(alignment: .leading, spacing: 12) {
@@ -962,19 +1060,40 @@ struct EpisodeReaderView: View {
             if chapters.isEmpty {
                 emptyNotePlaceholder("No transcript chapters available.")
             } else {
-                // Auto-Follow Control Bar
-                HStack {
+                // Auto-Follow & Opt-In Shadowing Control Bar (Shadowing OFF by default — zero clutter!)
+                HStack(spacing: 8) {
                     Label("Synced Transcript", systemImage: "waveform")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button {
+                        PodLocalHaptics.selection()
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            shadowingModeEnabled.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: shadowingModeEnabled ? "graduationcap.fill" : "graduationcap")
+                            Text("Shadowing")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            shadowingModeEnabled ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(shadowingModeEnabled ? .white : .secondary)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
                         autoFollowTranscript.toggle()
                     } label: {
-                        Label(
-                            autoFollowTranscript ? "Auto-Follow On" : "Auto-Follow Off",
-                            systemImage: autoFollowTranscript ? "location.fill" : "location.slash"
-                        )
+                        HStack(spacing: 4) {
+                            Image(systemName: autoFollowTranscript ? "location.fill" : "location.slash")
+                            Text(autoFollowTranscript ? "Follow" : "Paused")
+                        }
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -1033,6 +1152,25 @@ struct EpisodeReaderView: View {
 
                                         Spacer()
 
+                                        if shadowingModeEnabled {
+                                            Button {
+                                                PodLocalHaptics.impact(.light)
+                                                appState.saveStudyCard(from: turn, episodeID: detail.episodeID)
+                                            } label: {
+                                                HStack(spacing: 3) {
+                                                    Image(systemName: "plus.rectangle.on.rectangle")
+                                                    Text("Anki")
+                                                }
+                                                .font(.caption2.weight(.bold))
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 4)
+                                                .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                                                .foregroundStyle(PodLocalTheme.primary)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityLabel("Save Turn to Anki Study Deck")
+                                        }
+
                                         Button {
                                             PodLocalHaptics.impact(.light)
                                             appState.toggleTurnHighlight(turn, in: detail.episodeID)
@@ -1081,6 +1219,81 @@ struct EpisodeReaderView: View {
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 24)
             .padding(.horizontal, 12)
+    }
+}
+
+extension PermanentArchiveService.ArchiveResult: Identifiable {
+    var id: URL { folderURL }
+}
+
+private struct PermanentArchiveSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let result: PermanentArchiveService.ArchiveResult
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "archivebox.fill")
+                                .font(.title2)
+                                .foregroundStyle(PodLocalTheme.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Permanent Archive Ready")
+                                    .font(.headline)
+                                Text("Zero lock-in folder you can save to Files, iCloud Drive, or Obsidian.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Included Files (\(result.includedFiles.count))") {
+                    ForEach(result.includedFiles, id: \.self) { filename in
+                        HStack(spacing: 8) {
+                            Image(systemName: iconForFilename(filename))
+                                .font(.caption)
+                                .foregroundStyle(PodLocalTheme.primary)
+                            Text(filename)
+                                .font(.subheadline.monospaced())
+                        }
+                    }
+                }
+
+                Section {
+                    ShareLink(item: result.folderURL) {
+                        HStack(spacing: 6) {
+                            Spacer()
+                            Image(systemName: "square.and.arrow.up")
+                            Text("Save or Share Archive Folder")
+                                .fontWeight(.semibold)
+                            Spacer()
+                        }
+                    }
+                    .foregroundStyle(PodLocalTheme.primary)
+                }
+            }
+            .navigationTitle("Permanent Archive")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func iconForFilename(_ name: String) -> String {
+        if name.hasSuffix(".md") { return "doc.richtext" }
+        if name.hasSuffix(".json") { return "curlybraces" }
+        if name.hasSuffix(".srt") { return "captions.bubble" }
+        if name.hasSuffix(".tsv") { return "rectangle.on.rectangle.angled" }
+        return "waveform"
     }
 }
 

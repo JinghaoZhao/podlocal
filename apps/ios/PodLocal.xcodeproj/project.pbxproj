@@ -8,22 +8,28 @@
 
 /* Begin PBXBuildFile section */
 		1A0F2F61A74C1C2328E91DDD /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3769883CA20F51CD322F9DB7 /* PodLocal/AppState.swift */; };
+		EF6E106440493FFC620CEE1E /* PodLocalAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC750580FCF53F28C3E45B9 /* PodLocal/Intents/PodLocalAppIntents.swift */; };
 		FF1BD4C303C737892089581F /* PodLocalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84762B4D1EDFD3FF4BC86509 /* PodLocal/PodLocalApp.swift */; };
 		2747E467203F2499B8512B36 /* AISynthesisService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89C91B6C6F3D6FAB1A470A1 /* PodLocal/Services/AISynthesisService.swift */; };
 		F56642FF294DF8C9F3631379 /* AskAIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A092C3E6BB68FE691CFDA7C /* PodLocal/Services/AskAIService.swift */; };
 		0ABE71716F078F84CEC0740F /* AudioPlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 817CA83CAF97C9BA0AD5BC25 /* PodLocal/Services/AudioPlayerEngine.swift */; };
+		5B936DF73E6EE55A793E26CC /* AudiobookshelfClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B1386DDA57903E36512C6AE /* PodLocal/Services/AudiobookshelfClient.swift */; };
 		F6023DDD6AAD6493E918BCF6 /* EpisodeDownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21655C2E1E9F315AF0996BFB /* PodLocal/Services/EpisodeDownloadManager.swift */; };
 		A43F633F12BF29E81447EBBA /* EpisodeExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C866846C790050B8AF61F4B7 /* PodLocal/Services/EpisodeExporter.swift */; };
 		B84CFAEA9A7F84DA828ECA7A /* LocalLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB611F52D68B7F693603E30 /* PodLocal/Services/LocalLibraryStore.swift */; };
 		B4C7CD27020CC775831514A6 /* OPMLImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200120FFF8335E27E8F494C9 /* PodLocal/Services/OPMLImportService.swift */; };
+		EF9F6830F2150E0AAA0F33A3 /* PermanentArchiveService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D91039E9F18CF2E65DB48E /* PodLocal/Services/PermanentArchiveService.swift */; };
 		DF50F5315E2AFE009F0FFF3D /* PodcastDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E55BDDB885F65EEAC25F2825 /* PodLocal/Services/PodcastDiscoveryService.swift */; };
+		BFDAA16901B14818BE2E3CD0 /* VoiceAskService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21994B117F1CA8C3B77DD4AC /* PodLocal/Services/VoiceAskService.swift */; };
 		873EFB690F2F30A97A69EC10 /* PodLocalTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F618A62F18BB5D16E826646 /* PodLocal/Theme/PodLocalTheme.swift */; };
 		8E24D29DD22732B0F3BF9DD0 /* AskAIView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF39D0152FDF85D2C5962070 /* PodLocal/Views/AskAIView.swift */; };
 		D283083A8D1F50DED98C3656 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B46F2F23CE15308C453D40D /* PodLocal/Views/DiscoverView.swift */; };
 		A8FAE7EE95A5148E16197D65 /* EpisodeReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6FD9D62F2CEC4DF53FC008D /* PodLocal/Views/EpisodeReaderView.swift */; };
 		ADA03B13B4593B9E51EAE677 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D628DA14A21C84330755B2 /* PodLocal/Views/LibraryView.swift */; };
 		18A54326262503C48E365BE2 /* MiniPlayerBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D2C5AA8E3A6A0722036CC07 /* PodLocal/Views/MiniPlayerBar.swift */; };
+		BFFABECBB8DB6D58EC8C0A6D /* MorningBriefingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A21E50D2F4955541F0515C /* PodLocal/Views/MorningBriefingView.swift */; };
 		403B90B15F52B3237492B576 /* NowPlayingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34EEC87F59A85CF15C1C70F2 /* PodLocal/Views/NowPlayingSheet.swift */; };
+		80E5238532FF29CF8AFA5BFA /* ResourcesVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8AE0412DBE1B7D8CA4C5A4D /* PodLocal/Views/ResourcesVaultView.swift */; };
 		B43D1EBC4E0033570650008C /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33EAB7C699B8905E640ACD07 /* PodLocal/Views/RootTabView.swift */; };
 		9137EC094D11B197F9E24A55 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AA2913637AA67DF5A764EC6 /* PodLocal/Views/SettingsView.swift */; };
 		A71C03DD6A4126447DB4F385 /* PodLocalModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BD9F8989D72FDEA5DAA52C7 /* PodLocalShared/Models/PodLocalModels.swift */; };
@@ -42,6 +48,7 @@
 		371ED401560E63F9F10DFAF5 /* PodLocalAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6B56534097C5BF7E04C9EBD /* PodLocalShared/Services/PodLocalAPIClient.swift */; };
 		E10DC649B2B3C88005044A03 /* SharedConfigStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12249B7A460A953BD83ED74C /* PodLocalShared/Services/SharedConfigStore.swift */; };
 		2A02004B36B0016CD44C4465 /* PodLocalShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DCB24DA8F9B4ED99D0F69D09 /* PodLocalShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		04B8A642955AA86E6D6D281E /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2808C6CD48A81D9E763AEEAD /* AppIntents.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,10 +78,12 @@
 /* Begin PBXFileReference section */
 		A802F398D810872E35B7CFFD /* PodLocal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PodLocal.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DCB24DA8F9B4ED99D0F69D09 /* PodLocalShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodLocalShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2808C6CD48A81D9E763AEEAD /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 		23C3AFC0D274474CC11D3D2B /* Configuration/PodLocal-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "PodLocal-Info.plist"; path = "Configuration/PodLocal-Info.plist"; sourceTree = "<group>"; };
 		07CD1AE401E3FFDB61560526 /* ExportOptions-TestFlight.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "ExportOptions-TestFlight.plist"; path = "ExportOptions-TestFlight.plist"; sourceTree = "<group>"; };
 		3769883CA20F51CD322F9DB7 /* PodLocal/AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "PodLocal/AppState.swift"; sourceTree = "<group>"; };
 		B40F6602550B8FF516710205 /* PodLocal/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "PodLocal/Assets.xcassets"; sourceTree = "<group>"; };
+		7AC750580FCF53F28C3E45B9 /* PodLocal/Intents/PodLocalAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodLocalAppIntents.swift"; path = "PodLocal/Intents/PodLocalAppIntents.swift"; sourceTree = "<group>"; };
 		2F730A226A57AED33F59FA0D /* PodLocal/PodLocal.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "PodLocal.entitlements"; path = "PodLocal/PodLocal.entitlements"; sourceTree = "<group>"; };
 		84762B4D1EDFD3FF4BC86509 /* PodLocal/PodLocalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodLocalApp.swift"; path = "PodLocal/PodLocalApp.swift"; sourceTree = "<group>"; };
 		1ED894E53D112EF5EFD8C109 /* PodLocal/PodLocalRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "PodLocalRelease.entitlements"; path = "PodLocal/PodLocalRelease.entitlements"; sourceTree = "<group>"; };
@@ -86,18 +95,23 @@
 		D89C91B6C6F3D6FAB1A470A1 /* PodLocal/Services/AISynthesisService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AISynthesisService.swift"; path = "PodLocal/Services/AISynthesisService.swift"; sourceTree = "<group>"; };
 		0A092C3E6BB68FE691CFDA7C /* PodLocal/Services/AskAIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AskAIService.swift"; path = "PodLocal/Services/AskAIService.swift"; sourceTree = "<group>"; };
 		817CA83CAF97C9BA0AD5BC25 /* PodLocal/Services/AudioPlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AudioPlayerEngine.swift"; path = "PodLocal/Services/AudioPlayerEngine.swift"; sourceTree = "<group>"; };
+		4B1386DDA57903E36512C6AE /* PodLocal/Services/AudiobookshelfClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AudiobookshelfClient.swift"; path = "PodLocal/Services/AudiobookshelfClient.swift"; sourceTree = "<group>"; };
 		21655C2E1E9F315AF0996BFB /* PodLocal/Services/EpisodeDownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EpisodeDownloadManager.swift"; path = "PodLocal/Services/EpisodeDownloadManager.swift"; sourceTree = "<group>"; };
 		C866846C790050B8AF61F4B7 /* PodLocal/Services/EpisodeExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EpisodeExporter.swift"; path = "PodLocal/Services/EpisodeExporter.swift"; sourceTree = "<group>"; };
 		7AB611F52D68B7F693603E30 /* PodLocal/Services/LocalLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocalLibraryStore.swift"; path = "PodLocal/Services/LocalLibraryStore.swift"; sourceTree = "<group>"; };
 		200120FFF8335E27E8F494C9 /* PodLocal/Services/OPMLImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OPMLImportService.swift"; path = "PodLocal/Services/OPMLImportService.swift"; sourceTree = "<group>"; };
+		79D91039E9F18CF2E65DB48E /* PodLocal/Services/PermanentArchiveService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PermanentArchiveService.swift"; path = "PodLocal/Services/PermanentArchiveService.swift"; sourceTree = "<group>"; };
 		E55BDDB885F65EEAC25F2825 /* PodLocal/Services/PodcastDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodcastDiscoveryService.swift"; path = "PodLocal/Services/PodcastDiscoveryService.swift"; sourceTree = "<group>"; };
+		21994B117F1CA8C3B77DD4AC /* PodLocal/Services/VoiceAskService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VoiceAskService.swift"; path = "PodLocal/Services/VoiceAskService.swift"; sourceTree = "<group>"; };
 		6F618A62F18BB5D16E826646 /* PodLocal/Theme/PodLocalTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodLocalTheme.swift"; path = "PodLocal/Theme/PodLocalTheme.swift"; sourceTree = "<group>"; };
 		CF39D0152FDF85D2C5962070 /* PodLocal/Views/AskAIView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AskAIView.swift"; path = "PodLocal/Views/AskAIView.swift"; sourceTree = "<group>"; };
 		8B46F2F23CE15308C453D40D /* PodLocal/Views/DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DiscoverView.swift"; path = "PodLocal/Views/DiscoverView.swift"; sourceTree = "<group>"; };
 		D6FD9D62F2CEC4DF53FC008D /* PodLocal/Views/EpisodeReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EpisodeReaderView.swift"; path = "PodLocal/Views/EpisodeReaderView.swift"; sourceTree = "<group>"; };
 		F5D628DA14A21C84330755B2 /* PodLocal/Views/LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LibraryView.swift"; path = "PodLocal/Views/LibraryView.swift"; sourceTree = "<group>"; };
 		7D2C5AA8E3A6A0722036CC07 /* PodLocal/Views/MiniPlayerBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MiniPlayerBar.swift"; path = "PodLocal/Views/MiniPlayerBar.swift"; sourceTree = "<group>"; };
+		B7A21E50D2F4955541F0515C /* PodLocal/Views/MorningBriefingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MorningBriefingView.swift"; path = "PodLocal/Views/MorningBriefingView.swift"; sourceTree = "<group>"; };
 		34EEC87F59A85CF15C1C70F2 /* PodLocal/Views/NowPlayingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NowPlayingSheet.swift"; path = "PodLocal/Views/NowPlayingSheet.swift"; sourceTree = "<group>"; };
+		C8AE0412DBE1B7D8CA4C5A4D /* PodLocal/Views/ResourcesVaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ResourcesVaultView.swift"; path = "PodLocal/Views/ResourcesVaultView.swift"; sourceTree = "<group>"; };
 		33EAB7C699B8905E640ACD07 /* PodLocal/Views/RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootTabView.swift"; path = "PodLocal/Views/RootTabView.swift"; sourceTree = "<group>"; };
 		8AA2913637AA67DF5A764EC6 /* PodLocal/Views/SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "PodLocal/Views/SettingsView.swift"; sourceTree = "<group>"; };
 		1A97F7152A935AA292D12578 /* PodLocalShareExtension/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "PodLocalShareExtension/Info.plist"; sourceTree = "<group>"; };
@@ -115,6 +129,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				04B8A642955AA86E6D6D281E /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -164,6 +179,7 @@
 			children = (
 				3769883CA20F51CD322F9DB7 /* PodLocal/AppState.swift */,
 				B40F6602550B8FF516710205 /* PodLocal/Assets.xcassets */,
+				7AC750580FCF53F28C3E45B9 /* PodLocal/Intents/PodLocalAppIntents.swift */,
 				2F730A226A57AED33F59FA0D /* PodLocal/PodLocal.entitlements */,
 				84762B4D1EDFD3FF4BC86509 /* PodLocal/PodLocalApp.swift */,
 				1ED894E53D112EF5EFD8C109 /* PodLocal/PodLocalRelease.entitlements */,
@@ -175,18 +191,23 @@
 				D89C91B6C6F3D6FAB1A470A1 /* PodLocal/Services/AISynthesisService.swift */,
 				0A092C3E6BB68FE691CFDA7C /* PodLocal/Services/AskAIService.swift */,
 				817CA83CAF97C9BA0AD5BC25 /* PodLocal/Services/AudioPlayerEngine.swift */,
+				4B1386DDA57903E36512C6AE /* PodLocal/Services/AudiobookshelfClient.swift */,
 				21655C2E1E9F315AF0996BFB /* PodLocal/Services/EpisodeDownloadManager.swift */,
 				C866846C790050B8AF61F4B7 /* PodLocal/Services/EpisodeExporter.swift */,
 				7AB611F52D68B7F693603E30 /* PodLocal/Services/LocalLibraryStore.swift */,
 				200120FFF8335E27E8F494C9 /* PodLocal/Services/OPMLImportService.swift */,
+				79D91039E9F18CF2E65DB48E /* PodLocal/Services/PermanentArchiveService.swift */,
 				E55BDDB885F65EEAC25F2825 /* PodLocal/Services/PodcastDiscoveryService.swift */,
+				21994B117F1CA8C3B77DD4AC /* PodLocal/Services/VoiceAskService.swift */,
 				6F618A62F18BB5D16E826646 /* PodLocal/Theme/PodLocalTheme.swift */,
 				CF39D0152FDF85D2C5962070 /* PodLocal/Views/AskAIView.swift */,
 				8B46F2F23CE15308C453D40D /* PodLocal/Views/DiscoverView.swift */,
 				D6FD9D62F2CEC4DF53FC008D /* PodLocal/Views/EpisodeReaderView.swift */,
 				F5D628DA14A21C84330755B2 /* PodLocal/Views/LibraryView.swift */,
 				7D2C5AA8E3A6A0722036CC07 /* PodLocal/Views/MiniPlayerBar.swift */,
+				B7A21E50D2F4955541F0515C /* PodLocal/Views/MorningBriefingView.swift */,
 				34EEC87F59A85CF15C1C70F2 /* PodLocal/Views/NowPlayingSheet.swift */,
+				C8AE0412DBE1B7D8CA4C5A4D /* PodLocal/Views/ResourcesVaultView.swift */,
 				33EAB7C699B8905E640ACD07 /* PodLocal/Views/RootTabView.swift */,
 				8AA2913637AA67DF5A764EC6 /* PodLocal/Views/SettingsView.swift */,
 			);
@@ -322,22 +343,28 @@
 			buildActionMask = 2147483647;
 			files = (
 				1A0F2F61A74C1C2328E91DDD,
+				EF6E106440493FFC620CEE1E,
 				FF1BD4C303C737892089581F,
 				2747E467203F2499B8512B36,
 				F56642FF294DF8C9F3631379,
 				0ABE71716F078F84CEC0740F,
+				5B936DF73E6EE55A793E26CC,
 				F6023DDD6AAD6493E918BCF6,
 				A43F633F12BF29E81447EBBA,
 				B84CFAEA9A7F84DA828ECA7A,
 				B4C7CD27020CC775831514A6,
+				EF9F6830F2150E0AAA0F33A3,
 				DF50F5315E2AFE009F0FFF3D,
+				BFDAA16901B14818BE2E3CD0,
 				873EFB690F2F30A97A69EC10,
 				8E24D29DD22732B0F3BF9DD0,
 				D283083A8D1F50DED98C3656,
 				A8FAE7EE95A5148E16197D65,
 				ADA03B13B4593B9E51EAE677,
 				18A54326262503C48E365BE2,
+				BFFABECBB8DB6D58EC8C0A6D,
 				403B90B15F52B3237492B576,
+				80E5238532FF29CF8AFA5BFA,
 				B43D1EBC4E0033570650008C,
 				9137EC094D11B197F9E24A55,
 				A71C03DD6A4126447DB4F385,
@@ -378,14 +405,14 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = P7WLRKTBY3;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -403,13 +430,13 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = P7WLRKTBY3;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 5.0;

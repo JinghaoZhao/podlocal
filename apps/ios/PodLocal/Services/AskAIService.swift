@@ -10,7 +10,14 @@ enum AskAIService {
         case library([EpisodeDetail])
     }
 
-    static func ask(question: String, scope: Scope) async -> AskResponse {
+    enum AskMode: String, CaseIterable, Identifiable {
+        case quick = "Quick Answer"
+        case compare = "Compare & Debate"
+
+        var id: String { rawValue }
+    }
+
+    static func ask(question: String, scope: Scope, mode: AskMode = .quick) async -> AskResponse {
         let cleaned = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else {
             return AskResponse(answer: "Please enter a question.", citations: [], mode: "Offline")
@@ -48,9 +55,10 @@ enum AskAIService {
         case .episode(let ep): episodes = [ep]
         case .library(let list): episodes = list
         }
-        let citations = retrieveTopPassages(question: cleaned, episodes: episodes, topK: 6)
+        let topK = mode == .compare ? 10 : 6
+        let citations = retrieveTopPassages(question: cleaned, episodes: episodes, topK: topK)
 
-        // 2. Direct BYO AI (supports per-provider custom Base URL & Model + keyless Ollama/local endpoints!)
+        // 2. Direct AI (supports per-provider custom Base URL & Model + keyless Ollama/local endpoints!)
         let cfg = SharedConfigStore.shared
         let preset = AIProviderPreset.preset(for: cfg.aiProviderID)
         let baseURL = cfg.customBaseURL(for: preset.id)
@@ -64,6 +72,7 @@ enum AskAIService {
                     question: cleaned,
                     citations: citations,
                     episodes: episodes,
+                    mode: mode,
                     preset: preset,
                     baseURL: baseURL,
                     model: model,
@@ -72,22 +81,42 @@ enum AskAIService {
                 return AskResponse(
                     answer: answer,
                     citations: citations,
-                    mode: preset.name,
+                    mode: mode == .compare ? "Compare & Debate · \(preset.name)" : preset.name,
                     provider: preset.displayName(for: model)
                 )
             } catch {
                 let fallback = buildOfflineAnswer(
                     question: cleaned,
                     citations: citations,
+                    mode: mode,
                     note: "(\(preset.name) couldn't respond right now: \(error.localizedDescription) — showing matching moments from your library)"
                 )
-                return AskResponse(answer: fallback, citations: citations, mode: "Instant Search")
+                return AskResponse(answer: fallback, citations: citations, mode: mode == .compare ? "Compare & Debate" : "Instant Search")
             }
         }
 
         // 3. Offline Instant Passage Search (zero API key, instant!)
-        let offlineAnswer = buildOfflineAnswer(question: cleaned, citations: citations, note: nil)
-        return AskResponse(answer: offlineAnswer, citations: citations, mode: "Instant Search")
+        let offlineAnswer = buildOfflineAnswer(question: cleaned, citations: citations, mode: mode, note: nil)
+        return AskResponse(answer: offlineAnswer, citations: citations, mode: mode == .compare ? "Compare & Debate" : "Instant Search")
+    }
+
+    static func formatResearchMemoMarkdown(question: String, answer: String, citations: [AskCitation]) -> String {
+        var lines: [String] = [
+            "# Podcast Research Memo",
+            "",
+            "**Question:** \(question)",
+            "",
+            answer,
+            ""
+        ]
+        if !citations.isEmpty {
+            lines.append("## Timestamped Citations")
+            for c in citations {
+                let ep = c.episodeTitle.map { "\($0) · " } ?? ""
+                lines.append("- **[\(ep)\(c.time)] \(c.speaker)**: \(c.snippet)")
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     // MARK: - Local Multilingual BM25-Style Retriever
@@ -252,13 +281,28 @@ enum AskAIService {
         return tokens
     }
 
-    private static func buildOfflineAnswer(question: String, citations: [AskCitation], note: String?) -> String {
+    private static func buildOfflineAnswer(question: String, citations: [AskCitation], mode: AskMode, note: String?) -> String {
         guard !citations.isEmpty else {
             return "No matching moments found yet. Save episodes from Discover or generate AI notes to search across your library."
         }
         var lines: [String] = []
         if let note {
             lines.append(note)
+        }
+        if mode == .compare {
+            let grouped = Dictionary(grouping: citations, by: { $0.episodeTitle ?? "Episode" })
+            lines.append("## Consensus & Common Ground")
+            lines.append("Found \(citations.count) matching moments across \(grouped.count) episode\(grouped.count == 1 ? "" : "s") for \"\(question)\".")
+            lines.append("")
+            lines.append("## Perspectives by Episode")
+            for (epTitle, list) in grouped.sorted(by: { $0.key < $1.key }) {
+                lines.append("• **\(epTitle)**:")
+                for c in list.prefix(2) {
+                    lines.append("  – [\(c.time)] \(c.speaker): \(String(c.snippet.prefix(160)))")
+                }
+            }
+            lines.append("\nAdd a free Gemini or Groq key in Settings for full AI synthesis of agreements and contradictions.")
+            return lines.joined(separator: "\n")
         }
         lines.append("Top matching moments for \"\(question)\":")
         for c in citations.prefix(3) {
@@ -269,12 +313,13 @@ enum AskAIService {
         return lines.joined(separator: "\n")
     }
 
-    // MARK: - Direct BYO AI Calls (Delegated to AISynthesisService)
+    // MARK: - Direct AI Calls (Delegated to AISynthesisService)
 
     private static func callBYOLLM(
         question: String,
         citations: [AskCitation],
         episodes: [EpisodeDetail],
+        mode: AskMode,
         preset: AIProviderPreset,
         baseURL: String,
         model: String,
@@ -285,12 +330,26 @@ enum AskAIService {
             return "[\(idx + 1)] (\(epTag) @ \(c.time), \(c.speaker)): \(c.snippet)"
         }.joined(separator: "\n")
 
-        let epSummaries = episodes.prefix(3).compactMap { ep -> String? in
+        let epSummaries = episodes.prefix(4).compactMap { ep -> String? in
             guard let sum = ep.notes.summary?.text, !sum.isEmpty else { return nil }
-            return "Episode \"\(ep.displayTitle)\": \(String(sum.prefix(500)))"
+            return "Episode \"\(ep.displayTitle)\": \(String(sum.prefix(450)))"
         }.joined(separator: "\n")
 
-        let systemPrompt = "You are PodLocal AI, a concise podcast research assistant. Answer the user's question grounded strictly in the provided podcast excerpts. Cite timestamps like [MM:SS] inline. Respond in the same language as the user's question."
+        let systemPrompt: String
+        if mode == .compare {
+            systemPrompt = """
+            You are PodLocal Research Editor. Compare perspectives across the provided podcast excerpts and structure your response cleanly into:
+            ## Consensus
+            (Where guests/episodes agree)
+            ## Divergent Views & Trade-offs
+            (Where speakers disagree, emphasize different trade-offs, or offer contrasting advice)
+            ## Key Takeaways
+            (Actionable synthesis)
+            Cite exact [Show/Episode · MM:SS] timestamps inline. Respond in the same language as the user's question.
+            """
+        } else {
+            systemPrompt = "You are PodLocal AI, a concise podcast research assistant. Answer the user's question grounded strictly in the provided podcast excerpts. Cite timestamps like [MM:SS] inline. Respond in the same language as the user's question."
+        }
         let userPrompt = """
         Context Summaries:
         \(epSummaries)

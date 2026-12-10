@@ -16,8 +16,8 @@ SCHEMES_DIR = PROJ_DIR / "xcshareddata" / "xcschemes"
 
 TEAM_ID = "P7WLRKTBY3"
 DEPLOYMENT_TARGET = "17.0"
-MARKETING_VERSION = "1.2"
-BUILD_NUMBER = "3"
+MARKETING_VERSION = "1.3"
+BUILD_NUMBER = "4"
 
 
 def uid(seed: str) -> str:
@@ -106,6 +106,8 @@ def generate() -> None:
     ext_container_proxy = uid("PROXY_EXT_DEP")
     ext_target_dep = uid("DEP_EXT")
     embed_ext_build_file = uid("BUILDFILE_EMBED_EXT")
+    appintents_fr_id = uid("FR_SDK_APPINTENTS_FRAMEWORK")
+    appintents_bf_id = uid("BF_APP_FW_APPINTENTS")
 
     # BuildFile entries
     build_file_lines: list[str] = []
@@ -135,11 +137,16 @@ def generate() -> None:
         f"\t\t{embed_ext_build_file} /* PodLocalShareExtension.appex in Embed Foundation Extensions */ = "
         f"{{isa = PBXBuildFile; fileRef = {ext_product_id} /* PodLocalShareExtension.appex */; settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }}; }};"
     )
+    build_file_lines.append(
+        f"\t\t{appintents_bf_id} /* AppIntents.framework in Frameworks */ = "
+        f"{{isa = PBXBuildFile; fileRef = {appintents_fr_id} /* AppIntents.framework */; }};"
+    )
 
     # FileRef entries
     file_ref_lines: list[str] = [
         f'\t\t{app_product_id} /* PodLocal.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PodLocal.app; sourceTree = BUILT_PRODUCTS_DIR; }};',
         f'\t\t{ext_product_id} /* PodLocalShareExtension.appex */ = {{isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodLocalShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; }};',
+        f'\t\t{appintents_fr_id} /* AppIntents.framework */ = {{isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; }};',
     ]
     for path in all_file_refs:
         fr_id = uid(f"FR_{path}")
@@ -247,6 +254,7 @@ def generate() -> None:
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				{appintents_bf_id} /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		}};

@@ -247,7 +247,8 @@ enum PodcastDiscoveryService {
         feedURL: String,
         fallbackShowTitle: String = "",
         fallbackArtwork: String? = nil,
-        limit: Int = 25
+        limit: Int = 25,
+        auth: PrivateFeedAuth? = nil
     ) async throws -> RSSFeedPreview {
         guard let url = URL(string: feedURL),
               let scheme = url.scheme?.lowercased(),
@@ -256,7 +257,11 @@ enum PodcastDiscoveryService {
         }
 
         var req = URLRequest(url: url, timeoutInterval: 20)
-        req.setValue("PodLocal-iOS/1.2 (+https://github.com/JinghaoZhao/podlocal)", forHTTPHeaderField: "User-Agent")
+        req.setValue("PodLocal-iOS/1.3 (+https://github.com/JinghaoZhao/podlocal)", forHTTPHeaderField: "User-Agent")
+        let effectiveAuth = auth ?? SharedConfigStore.shared.privateFeedAuth(for: feedURL)
+        if let authHeader = effectiveAuth?.basicAuthHeaderValue {
+            req.setValue(authHeader, forHTTPHeaderField: "Authorization")
+        }
 
         let (data, response) = try await URLSession.shared.data(for: req)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {

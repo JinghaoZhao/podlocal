@@ -148,14 +148,46 @@ class TestConfigStore(unittest.TestCase):
             "https://generativelanguage.googleapis.com/v1beta/openai",
         )
         self.assertEqual(PROVIDER_PRESETS_BY_ID["gemini"]["badge"], "Free Tier")
-        self.assertEqual(PROVIDER_PRESETS_BY_ID["siliconflow"]["default_model"], "Qwen/Qwen3-8B")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["gemini"]["default_model"], "gemini-3.8-flash")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["groq"]["default_base_url"], "https://api.groq.com/openai/v1")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["groq"]["default_model"], "openai/gpt-oss-120b")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["groq"]["badge"], "Ultra-Fast Free Tier")
-        self.assertEqual(PROVIDER_PRESETS_BY_ID["together"]["default_model"], "Qwen/Qwen2.5-72B-Instruct-Turbo")
-        self.assertEqual(PROVIDER_PRESETS_BY_ID["mistral"]["default_model"], "mistral-small-latest")
-        self.assertEqual(PROVIDER_PRESETS_BY_ID["xai"]["default_model"], "grok-3-mini")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["openrouter"]["default_model"], "google/gemini-3.8-flash")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["siliconflow"]["default_model"], "deepseek-ai/DeepSeek-V4.1-Flash")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["deepseek"]["default_model"], "deepseek-flash")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["openai"]["default_model"], "gpt-6.2-sol")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["anthropic"]["default_model"], "claude-sonnet-5-5")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["xai"]["default_model"], "grok-4.7")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["mistral"]["default_model"], "mistral-large-latest")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["ollama"]["default_model"], "qwen3:8b")
+        self.assertEqual(PROVIDER_PRESETS_BY_ID["together"]["default_model"], "Qwen/Qwen3-32B")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["vllm"]["default_base_url"], "http://localhost:8000/v1")
         self.assertFalse(PROVIDER_PRESETS_BY_ID["vllm"]["requires_api_key"])
+
+        # Hard December 2026 policy: ZERO deprecated 2025 model slugs in defaults or curated suggestions
+        deprecated_blocklist = {
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash",
+            "google/gemini-2.5-flash",
+            "gpt-4o-mini",
+            "openai/gpt-4o-mini",
+            "gpt-4o",
+            "gpt-5",
+            "gpt-4.1",
+            "gpt-4.1-mini",
+            "gpt-4o-mini-transcribe",
+            "whisper-1",
+            "claude-3-5-haiku-latest",
+            "claude-3-5-sonnet-latest",
+            "claude-sonnet-4-20250514",
+            "grok-3-mini",
+            "grok-3",
+        }
+        for preset in PROVIDER_PRESETS:
+            self.assertNotIn(preset["default_model"], deprecated_blocklist, f"Deprecated default in {preset['id']}")
+            for m in preset.get("suggested_models") or []:
+                self.assertNotIn(m, deprecated_blocklist, f"Deprecated suggested model {m} in {preset['id']}")
 
         lang_codes = [item["code"] for item in SUPPORTED_TARGET_LANGUAGES]
         self.assertEqual(lang_codes, ["none", "zh", "en", "ja", "ko", "es", "fr", "de", "pt"])
@@ -177,7 +209,7 @@ class TestConfigStore(unittest.TestCase):
             pub = save_config(
                 {
                     "provider": "gemini",
-                    "model": "gemini-2.5-flash",
+                    "model": "gemini-3.8-flash",
                     "api_key": secret_gemini,
                     "target_language": "ja",
                 },
@@ -218,7 +250,7 @@ class TestConfigStore(unittest.TestCase):
             save_config(
                 {
                     "provider": "gemini",
-                    "model": "gemini-2.5-flash",
+                    "model": "gemini-3.8-flash",
                     "api_key": "AIzaSySavedKey9999",
                 },
                 config_path=cfg_path,
@@ -231,7 +263,7 @@ class TestConfigStore(unittest.TestCase):
 
                 cfg = resolve_llm_config("auto", ollama_probe=lambda _: [])
                 self.assertEqual(cfg.provider, "gemini")
-                self.assertEqual(cfg.model, "gemini-2.5-flash")
+                self.assertEqual(cfg.model, "gemini-3.8-flash")
                 self.assertEqual(
                     cfg.base_url,
                     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -257,7 +289,7 @@ class TestConfigStore(unittest.TestCase):
 
             res_gem = test_llm_connection(
                 "gemini",
-                "gemini-2.5-flash",
+                "gemini-3.8-flash",
                 api_key="AIzaTestKey1234",
                 config_path=cfg_path,
                 opener=fake_open,
@@ -267,7 +299,7 @@ class TestConfigStore(unittest.TestCase):
 
             res_ant = test_llm_connection(
                 "anthropic",
-                "claude-sonnet-4-20250514",
+                "claude-sonnet-5-5",
                 api_key="sk-ant-test-5678",
                 config_path=cfg_path,
                 opener=fake_open,
@@ -292,7 +324,7 @@ class TestConfigStore(unittest.TestCase):
                 )
 
             secret = "sk-super-secret-never-echo"
-            res_err = test_llm_connection("openai", "gpt-4o-mini", api_key=secret, config_path=cfg_path, opener=fail_401)
+            res_err = test_llm_connection("openai", "gpt-6.2-sol", api_key=secret, config_path=cfg_path, opener=fail_401)
             self.assertFalse(res_err["ok"])
             self.assertIn("401", res_err["message"])
             self.assertNotIn(secret, res_err["message"])
@@ -511,6 +543,117 @@ class TestPodcastDiscoveryAndBrowser(unittest.TestCase):
         with patch("podcast_pipeline.feeds.search_podcasts", return_value=[{"title": "Acquired", "author": "Ben & David", "feed_url": "https://example.com/acq.xml", "track_count": 200, "genres": ["Business"]}]):
             rc = cli.main(["search", "Acquired", "--json"])
             self.assertEqual(rc, 0)
+
+
+class TestV13SponsorSegmentsAndResources(unittest.TestCase):
+    def test_sponsor_segments_and_resources_normalization_and_obsidian_export(self) -> None:
+        meta = {
+            "source_platform": "rss",
+            "episode_id": "ep_v13_001",
+            "canonical_url": "https://example.com/ep_v13_001",
+            "podcast": {"title": "Systems Weekly"},
+            "episode": {"title": "Building Local AI Pipelines", "duration_seconds": 2400, "duration_formatted": "40:00"},
+            "language": {"primary": "en", "is_bilingual": False},
+        }
+        transcript_raw = {
+            "turns": [
+                {"index": 1, "start": 0.0, "end": 45.0, "time": "00:00", "speaker": "Speaker 1", "text": "Today's episode is sponsored by Acme Cloud."},
+                {"index": 2, "start": 60.0, "end": 180.0, "time": "01:00", "speaker": "Speaker 2", "text": "Read Designing Data-Intensive Applications and try Ollama."},
+            ]
+        }
+        captured_prompts: list[str] = []
+
+        def fake_caller(_cfg, _sys, user_prompt, **_kw):
+            captured_prompts.append(user_prompt)
+            return json.dumps(
+                {
+                    "schema_version": "1.0",
+                    "episode_id": "ep_v13_001",
+                    "is_bilingual": False,
+                    "summary": {"text": "Deep dive into local AI systems.", "translation": None},
+                    "takeaways": [{"text": "Local inference cuts latency.", "translation": None}],
+                    "qas": [],
+                    "keywords": [],
+                    "highlights": [],
+                    "mindmap": [],
+                    "sponsor_segments": [
+                        {"start": 420.0, "end": 480.0, "label": "Mid-roll Ad"},
+                        {"start": "00:00:00", "end": "00:00:45", "label": "Acme Cloud Sponsor"},
+                        {"start": 100.0, "end": 90.0, "label": "Invalid Inverted Segment"},
+                    ],
+                    "resources": [
+                        {
+                            "title": "Designing Data-Intensive Applications",
+                            "category": "books",
+                            "context": "Referenced as the gold standard for storage engine design.",
+                            "time": "00:01:05",
+                            "start": 65.0,
+                            "url": "https://dataintensive.net/",
+                        },
+                        {
+                            "title": "Attention Is All You Need",
+                            "category": "paper",
+                            "context": "Foundational transformer architecture paper.",
+                            "time": "00:12:10",
+                            "url": None,
+                        },
+                        {
+                            "title": "Ollama",
+                            "category": "tool",
+                            "context": "Runs local open-weight models on laptops.",
+                            "start": 140,
+                            "url": "https://ollama.com",
+                        },
+                    ],
+                    "chapters": [
+                        {
+                            "title": "Intro & Systems",
+                            "time": "00:00:00",
+                            "start": 0.0,
+                            "summary": "Overview.",
+                            "turns": [
+                                {"speaker": "Host", "time": "00:01:00", "start": 60.0, "end": 180.0, "text": "Read Designing Data-Intensive Applications."}
+                            ],
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+        notes = synthesize_notes(
+            meta,
+            "Shownotes",
+            transcript_raw,
+            llm="ollama:qwen3:8b",
+            target_lang="none",
+            llm_caller=fake_caller,
+        )
+        self.assertIn("sponsor_segments", captured_prompts[0])
+        self.assertIn("resources", captured_prompts[0])
+
+        # Sponsor segments sorted ascending and invalid inverted segment dropped
+        self.assertEqual(len(notes["sponsor_segments"]), 2)
+        self.assertEqual(notes["sponsor_segments"][0], {"start": 0.0, "end": 45.0, "label": "Acme Cloud Sponsor"})
+        self.assertEqual(notes["sponsor_segments"][1], {"start": 420.0, "end": 480.0, "label": "Mid-roll Ad"})
+
+        # Resources normalized with canonical categories & HH:MM:SS timestamps
+        self.assertEqual(len(notes["resources"]), 3)
+        self.assertEqual(notes["resources"][0]["category"], "Book")
+        self.assertEqual(notes["resources"][1]["category"], "Paper")
+        self.assertEqual(notes["resources"][1]["start"], 730.0)
+        self.assertEqual(notes["resources"][2]["category"], "Tool")
+        self.assertEqual(notes["resources"][2]["time"], "00:02:20")
+
+        # Obsidian export renders `## Mentioned Books, Papers & Tools` with [[Title]] wiki-links!
+        obs_md = export_obsidian(meta, notes)
+        self.assertIn("## Mentioned Books, Papers & Tools", obs_md)
+        self.assertIn("- **Book:** [[Designing Data-Intensive Applications]] (`00:01:05`) — Referenced as the gold standard for storage engine design. · [Link](https://dataintensive.net/)", obs_md)
+        self.assertIn("- **Paper:** [[Attention Is All You Need]] (`00:12:10`)", obs_md)
+        self.assertIn("- **Tool:** [[Ollama]] (`00:02:20`)", obs_md)
+
+        # Backward compatibility with render_notion_md unaffected
+        notion_md, _chunks, _bi = render_document_and_chunks(meta, notes)
+        self.assertIn("## Summary", notion_md)
 
 
 if __name__ == "__main__":

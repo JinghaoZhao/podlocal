@@ -28,6 +28,10 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>PodLocal connects to your self-hosted PodLocal server on your local Wi-Fi or Tailscale network to sync podcast transcripts, bilingual notes, and audio.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PodLocal uses your microphone for hands-free Voice Ask so you can ask questions about the podcast while walking or driving.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>PodLocal uses on-device speech recognition to turn your spoken Voice Ask questions into text.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

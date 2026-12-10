@@ -14,6 +14,14 @@ struct NowPlayingSheet: View {
         var id: String { rawValue }
     }
 
+    enum ShadowingBlurMode: String, CaseIterable, Identifiable {
+        case off = "No Blur"
+        case original = "Blur Original"
+        case target = "Blur Target"
+
+        var id: String { rawValue }
+    }
+
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -23,9 +31,15 @@ struct NowPlayingSheet: View {
     @State private var mode: PlayerMode = .player
     @State private var languageMode: LanguageDisplayMode = .bilingual
     @State private var autoFollow: Bool = true
+    @State private var shadowingEnabled: Bool = false // Strictly opt-in; OFF by default!
+    @State private var shadowingBlurMode: ShadowingBlurMode = .off
+    @State private var revealedTurnIDs: Set<String> = []
+    @State private var savedStudyCardTurnIDs: Set<String> = []
     @State private var showSpeedSheet = false
     @State private var showAskSheet = false
     @State private var showQueueSheet = false
+    @State private var showVoiceAskSheet = false
+    @State private var wasPlayingBeforeVoiceAsk = false
     @State private var clipSavedConfirmation = false
     @State private var clipConfirmationTask: Task<Void, Never>?
     @State private var scrubbingTime: Double?
@@ -112,15 +126,33 @@ struct NowPlayingSheet: View {
                 )
             }
         }
+        .overlay(alignment: .top) {
+            if let skipped = appState.lastSkippedSponsor {
+                SponsorSkippedToast(
+                    segment: skipped.segment,
+                    onUndo: {
+                        PodLocalHaptics.impact(.light)
+                        appState.undoLastSponsorSkip()
+                    }
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, 56)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: appState.lastSkippedSponsor?.segment.id)
         .sheet(isPresented: $showSpeedSheet) {
             PlaybackSpeedSheet(
-                playbackRate: appState.player.playbackRate,
+                player: appState.player,
                 onSelectRate: { newRate in
                     appState.player.setPlaybackRate(newRate, persistAsDefault: true)
                     appState.notifySettingsChanged()
+                },
+                onSettingsChanged: {
+                    appState.notifySettingsChanged()
                 }
             )
-            .presentationDetents([.height(330)])
+            .presentationDetents([.height(500), .large])
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showAskSheet) {
@@ -130,6 +162,17 @@ struct NowPlayingSheet: View {
         }
         .sheet(isPresented: $showQueueSheet) {
             UpNextQueueSheet()
+                .environment(appState)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showVoiceAskSheet, onDismiss: {
+            if wasPlayingBeforeVoiceAsk {
+                wasPlayingBeforeVoiceAsk = false
+                appState.player.resume()
+            }
+        }) {
+            VoiceAskSheet(episode: activeDetail)
                 .environment(appState)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -147,6 +190,12 @@ struct NowPlayingSheet: View {
                 case "queue":
                     mode = .player
                     showQueueSheet = true
+                case "speed":
+                    mode = .player
+                    showSpeedSheet = true
+                case "voice-ask":
+                    mode = .player
+                    showVoiceAskSheet = true
                 case "player":
                     mode = .player
                 default:
@@ -325,6 +374,20 @@ struct NowPlayingSheet: View {
                     }
                 }
 
+                // Per-show Sponsor Auto-Skip toggle
+                let sponsorDisabledForShow = SharedConfigStore.shared.isSponsorSkipDisabled(forPodcast: track.podcastTitle)
+                Button {
+                    PodLocalHaptics.selection()
+                    SharedConfigStore.shared.setSponsorSkipDisabled(!sponsorDisabledForShow, forPodcast: track.podcastTitle)
+                    appState.player.refreshSponsorSkipSetting(forPodcast: track.podcastTitle)
+                    appState.notifySettingsChanged()
+                } label: {
+                    Label(
+                        sponsorDisabledForShow ? "Enable Sponsor Skip for Show" : "Auto-Skip Sponsors for Show",
+                        systemImage: sponsorDisabledForShow ? "forward.end" : "checkmark.circle.fill"
+                    )
+                }
+
                 // Mark Played / Unplayed
                 let isPlayed = appState.progress(for: track.id)?.isPlayed ?? false
                 Button {
@@ -460,17 +523,21 @@ struct NowPlayingSheet: View {
                         .padding(.horizontal, 20)
                     }
 
-                    // 1-Tap Clip Highlight Pill
-                    clipHighlightButton
+                    // 1-Tap Clip Highlight + Hands-Free Voice Ask Row
+                    HStack(spacing: 10) {
+                        clipHighlightButton
+                        voiceAskButton
+                    }
 
                     Spacer(minLength: 0)
 
-                    // Precision Interactive Scrubber with live drag timestamp preview
+                    // Precision Interactive Scrubber with live drag timestamp preview & sponsor ticks
                     VStack(spacing: 4) {
                         PrecisionScrubberView(
                             currentTime: player.currentTime,
                             duration: player.duration,
                             chapterMarkers: chapterProgressMarkers,
+                            sponsorRanges: sponsorProgressRanges,
                             scrubbingTime: $scrubbingTime,
                             onSeek: { newSeconds in
                                 player.seek(to: newSeconds)
@@ -586,6 +653,45 @@ struct NowPlayingSheet: View {
             guard start > 1 && start < dur - 1 else { return nil }
             return min(max(start / dur, 0), 1)
         }
+    }
+
+    private var sponsorProgressRanges: [(start: Double, end: Double)] {
+        let dur = appState.player.duration
+        guard dur.isFinite && dur > 0 else { return [] }
+        let segments = appState.player.activeSponsorSegments.isEmpty
+            ? (activeDetail?.notes.sponsorSegments ?? [])
+            : appState.player.activeSponsorSegments
+        return segments.compactMap { seg in
+            guard seg.end > seg.start, seg.start < dur else { return nil }
+            let s = min(max(seg.start / dur, 0), 1)
+            let e = min(max(seg.end / dur, s + 0.01), 1)
+            return (s, e)
+        }
+    }
+
+    private var voiceAskButton: some View {
+        Button {
+            PodLocalHaptics.impact(.light)
+            wasPlayingBeforeVoiceAsk = appState.player.isPlaying
+            if appState.player.isPlaying {
+                appState.player.pause()
+            }
+            showVoiceAskSheet = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "mic.fill")
+                    .font(.subheadline.weight(.semibold))
+                Text("Voice Ask")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Voice Ask about this episode")
     }
 
     private var liveSubtitleCard: some View {
@@ -1254,7 +1360,7 @@ struct NowPlayingSheet: View {
             )
         } else {
             VStack(spacing: 0) {
-                // Transcript Control Strip: Auto-Follow + Original / Bilingual / Target
+                // Transcript Control Strip: Auto-Follow + Quiet Opt-In Shadowing + Dynamic Language Switcher
                 HStack(spacing: 8) {
                     Button {
                         PodLocalHaptics.selection()
@@ -1265,8 +1371,9 @@ struct NowPlayingSheet: View {
                                 .font(.caption.weight(.semibold))
                             Text("Auto-Follow")
                                 .font(.caption.weight(.semibold))
+                                .lineLimit(1)
                         }
-                        .padding(.horizontal, 11)
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .foregroundStyle(autoFollow ? .white : .primary)
                         .background(
@@ -1276,20 +1383,86 @@ struct NowPlayingSheet: View {
                     }
                     .buttonStyle(.plain)
 
+                    // Quiet strictly opt-in Bilingual Shadowing toggle (OFF by default!)
+                    if hasTranslation || !allTurns.isEmpty {
+                        Button {
+                            PodLocalHaptics.selection()
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                shadowingEnabled.toggle()
+                                if !shadowingEnabled {
+                                    appState.player.clearLoopRange()
+                                    shadowingBlurMode = .off
+                                    revealedTurnIDs.removeAll()
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "waveform.badge.magnifyingglass")
+                                    .font(.caption.weight(.semibold))
+                                Text("Shadowing")
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(shadowingEnabled ? .white : .secondary)
+                            .background(
+                                shadowingEnabled ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                in: Capsule()
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(shadowingEnabled ? "Turn off Shadowing Mode" : "Turn on Shadowing Mode")
+                    }
+
                     Spacer(minLength: 4)
 
                     if hasTranslation {
-                        Picker("Language", selection: $languageMode) {
-                            Text("Original").tag(LanguageDisplayMode.original)
-                            Text("Bilingual").tag(LanguageDisplayMode.bilingual)
-                            Text(targetLanguageLabel).tag(LanguageDisplayMode.translated)
+                        Menu {
+                            Button {
+                                PodLocalHaptics.selection()
+                                languageMode = .original
+                            } label: {
+                                Label("Original", systemImage: languageMode == .original ? "checkmark" : "")
+                            }
+                            Button {
+                                PodLocalHaptics.selection()
+                                languageMode = .bilingual
+                            } label: {
+                                Label("Bilingual", systemImage: languageMode == .bilingual ? "checkmark" : "")
+                            }
+                            Button {
+                                PodLocalHaptics.selection()
+                                languageMode = .translated
+                            } label: {
+                                Label(targetLanguageLabel, systemImage: languageMode == .translated ? "checkmark" : "")
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "globe")
+                                    .font(.caption2.weight(.semibold))
+                                Text(languageMode == .translated ? targetLanguageLabel : languageMode.rawValue)
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 8.5, weight: .bold))
+                            }
+                            .foregroundStyle(PodLocalTheme.primary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                            .overlay(Capsule().strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 0.75))
                         }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 230)
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
+
+                // Opt-in Shadowing Immersion Controls (ONLY visible when user explicitly enables Shadowing!)
+                if shadowingEnabled {
+                    shadowingControlStrip
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
 
                 ScrollViewReader { proxy in
                     ZStack(alignment: .bottomTrailing) {
@@ -1397,10 +1570,92 @@ struct NowPlayingSheet: View {
         .padding(.bottom, 2)
     }
 
+    private var shadowingControlStrip: some View {
+        let player = appState.player
+        let shadowingSpeeds: [Float] = [0.75, 0.85, 1.0]
+
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(ShadowingBlurMode.allCases) { blurOption in
+                        Button {
+                            PodLocalHaptics.selection()
+                            shadowingBlurMode = blurOption
+                            revealedTurnIDs.removeAll()
+                        } label: {
+                            Label(blurOption.rawValue, systemImage: shadowingBlurMode == blurOption ? "checkmark" : "")
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: shadowingBlurMode == .off ? "eye" : "eye.slash")
+                            .font(.caption2.weight(.semibold))
+                        Text(shadowingBlurMode.rawValue)
+                            .font(.caption2.weight(.semibold))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .foregroundStyle(shadowingBlurMode == .off ? .primary : PodLocalTheme.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                }
+
+                ForEach(shadowingSpeeds, id: \.self) { rate in
+                    let isSelected = abs(player.playbackRate - rate) < 0.03
+                    Button {
+                        PodLocalHaptics.selection()
+                        player.setPlaybackRate(rate, persistAsDefault: false)
+                    } label: {
+                        Text(PodLocalTheme.formatSpeed(rate))
+                            .font(.caption2.monospacedDigit().weight(.bold))
+                            .foregroundStyle(isSelected ? .white : .primary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(
+                                isSelected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if player.isLoopingTurn {
+                    Button {
+                        PodLocalHaptics.impact(.light)
+                        player.clearLoopRange()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "repeat.1")
+                                .font(.caption2.weight(.bold))
+                            Text("Stop Loop")
+                                .font(.caption2.weight(.bold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(PodLocalTheme.brandGradient, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 6)
+        }
+    }
+
     private func transcriptTurnRow(turn: TranscriptTurn, episodeID: String, isActive: Bool) -> some View {
         let isBookmarked = appState.isTurnHighlighted(turn, in: episodeID)
         let showOriginal = languageMode == .bilingual || languageMode == .original || (turn.translation ?? "").isEmpty
         let showTranslation = (languageMode == .bilingual || languageMode == .translated) && !(turn.translation ?? "").isEmpty
+        let isTurnRevealed = revealedTurnIDs.contains(turn.id)
+        let blurOriginal = shadowingEnabled && shadowingBlurMode == .original && !isTurnRevealed
+        let blurTarget = shadowingEnabled && shadowingBlurMode == .target && !isTurnRevealed
+        let isLoopingThisTurn: Bool = {
+            guard let loop = appState.player.loopRange else { return false }
+            return abs(loop.start - turn.start) < 0.25
+        }()
+        let isSavedAsCard = savedStudyCardTurnIDs.contains(turn.id)
 
         return HStack(alignment: .top, spacing: 10) {
             // Left active purple indicator bar
@@ -1408,12 +1663,19 @@ struct NowPlayingSheet: View {
                 .fill(isActive ? PodLocalTheme.primary : Color.clear)
                 .frame(width: 3)
 
-            // Main Turn Content (Tap to Seek)
+            // Main Turn Content (Tap to Seek, or tap blurred text to reveal when Shadowing)
             Button {
-                PodLocalHaptics.impact(.light)
-                appState.player.seek(to: turn.start)
-                if !appState.player.isPlaying {
-                    appState.player.resume()
+                if blurOriginal || blurTarget {
+                    PodLocalHaptics.selection()
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        _ = revealedTurnIDs.insert(turn.id)
+                    }
+                } else {
+                    PodLocalHaptics.impact(.light)
+                    appState.player.seek(to: turn.start)
+                    if !appState.player.isPlaying {
+                        appState.player.resume()
+                    }
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1434,6 +1696,12 @@ struct NowPlayingSheet: View {
                                 maxHeight: 10
                             )
                         }
+
+                        if blurOriginal || blurTarget {
+                            Text("Tap to reveal")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(PodLocalTheme.primary)
+                        }
                     }
 
                     if showOriginal {
@@ -1443,6 +1711,7 @@ struct NowPlayingSheet: View {
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
+                            .blur(radius: blurOriginal ? 5.5 : 0)
                     }
 
                     if showTranslation, let translation = turn.translation {
@@ -1451,6 +1720,7 @@ struct NowPlayingSheet: View {
                             .foregroundStyle(languageMode == .translated ? .primary : .secondary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
+                            .blur(radius: blurTarget ? 5.5 : 0)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1462,27 +1732,75 @@ struct NowPlayingSheet: View {
             }
             .buttonStyle(.plain)
 
-            // 1-Tap Bookmark Highlight Toggle
-            Button {
-                let added = appState.toggleTurnHighlight(turn, in: episodeID)
-                if added {
-                    PodLocalHaptics.success()
-                } else {
-                    PodLocalHaptics.impact(.light)
+            // Action Column: Bookmark (always) + Opt-In Loop & +Anki ONLY when Shadowing is ON!
+            VStack(spacing: 4) {
+                Button {
+                    let added = appState.toggleTurnHighlight(turn, in: episodeID)
+                    if added {
+                        PodLocalHaptics.success()
+                    } else {
+                        PodLocalHaptics.impact(.light)
+                    }
+                } label: {
+                    Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(isBookmarked ? PodLocalTheme.primary : .secondary)
+                        .frame(width: 34, height: 34)
+                        .background(
+                            isBookmarked ? PodLocalTheme.primary.opacity(0.14) : Color.clear,
+                            in: Circle()
+                        )
+                        .contentShape(Rectangle())
                 }
-            } label: {
-                Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(isBookmarked ? PodLocalTheme.primary : .secondary)
-                    .frame(width: 34, height: 34)
-                    .background(
-                        isBookmarked ? PodLocalTheme.primary.opacity(0.14) : Color.clear,
-                        in: Circle()
-                    )
-                    .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel(isBookmarked ? "Remove highlight bookmark" : "Bookmark turn as highlight")
+
+                if shadowingEnabled {
+                    Button {
+                        PodLocalHaptics.selection()
+                        if isLoopingThisTurn {
+                            appState.player.clearLoopRange()
+                        } else {
+                            let end = max(turn.end, turn.start + 3.0)
+                            appState.player.loopRange = (turn.start, end)
+                            appState.player.seek(to: turn.start)
+                            if !appState.player.isPlaying {
+                                appState.player.resume()
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "repeat.1")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(isLoopingThisTurn ? .white : .secondary)
+                            .frame(width: 32, height: 32)
+                            .background(
+                                isLoopingThisTurn ? PodLocalTheme.primarySolid : Color.primary.opacity(0.06),
+                                in: Circle()
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isLoopingThisTurn ? "Stop looping sentence" : "Loop sentence")
+
+                    Button {
+                        PodLocalHaptics.success()
+                        appState.saveStudyCard(from: turn, episodeID: episodeID)
+                        savedStudyCardTurnIDs.insert(turn.id)
+                    } label: {
+                        Image(systemName: isSavedAsCard ? "checkmark.circle.fill" : "rectangle.stack.badge.plus")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(isSavedAsCard ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
+                            .frame(width: 32, height: 32)
+                            .background(
+                                (isSavedAsCard ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary).opacity(0.12),
+                                in: Circle()
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add turn to Anki study deck")
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isBookmarked ? "Remove highlight bookmark" : "Bookmark turn as highlight")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 11)
@@ -1934,6 +2252,7 @@ private struct PrecisionScrubberView: View {
     let currentTime: Double
     let duration: Double
     let chapterMarkers: [Double]
+    var sponsorRanges: [(start: Double, end: Double)] = []
     @Binding var scrubbingTime: Double?
     let onSeek: (Double) -> Void
 
@@ -1963,6 +2282,15 @@ private struct PrecisionScrubberView: View {
                 Capsule()
                     .fill(Color.primary.opacity(0.14))
                     .frame(height: trackHeight)
+
+                // Subtle amber AI sponsor segment markers along the track
+                ForEach(Array(sponsorRanges.enumerated()), id: \.offset) { _, range in
+                    let segWidth = max(4, width * max(0, range.end - range.start))
+                    Capsule()
+                        .fill(PodLocalTheme.clipTint.opacity(0.68))
+                        .frame(width: segWidth, height: trackHeight)
+                        .offset(x: width * range.start)
+                }
 
                 // Chapter tick markers along the scrubber
                 ForEach(Array(chapterMarkers.enumerated()), id: \.offset) { _, ratio in
@@ -2037,91 +2365,176 @@ private struct PrecisionScrubberView: View {
     }
 }
 
-// MARK: - Playback Speed Sheet (0.75×–3.0× Fine Slider + Quick Chips)
+// MARK: - Playback Speed & Audio Enhancements Sheet (0.75×–3.0× + Voice Boost + Smart Silence Trim)
 
 private struct PlaybackSpeedSheet: View {
     @Environment(\.dismiss) private var dismiss
 
+    let player: AudioPlayerEngine
     @State private var sliderRate: Double
     let onSelectRate: (Float) -> Void
+    let onSettingsChanged: () -> Void
 
     private let quickRates: [Float] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
 
-    init(playbackRate: Float, onSelectRate: @escaping (Float) -> Void) {
-        self._sliderRate = State(initialValue: Double(min(max(playbackRate, 0.75), 3.0)))
+    init(
+        player: AudioPlayerEngine,
+        onSelectRate: @escaping (Float) -> Void,
+        onSettingsChanged: @escaping () -> Void
+    ) {
+        self.player = player
+        self._sliderRate = State(initialValue: Double(min(max(player.playbackRate, 0.75), 3.0)))
         self.onSelectRate = onSelectRate
+        self.onSettingsChanged = onSettingsChanged
     }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                VStack(spacing: 4) {
-                    Text(PodLocalTheme.formatSpeed(Float(sliderRate)))
-                        .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(PodLocalTheme.primary)
+            ScrollView {
+                VStack(spacing: 18) {
+                    VStack(spacing: 4) {
+                        Text(PodLocalTheme.formatSpeed(Float(sliderRate)))
+                            .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(PodLocalTheme.primary)
 
-                    Text("Saved automatically as your default speed")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                // Fine 0.75x - 3.0x slider
-                VStack(spacing: 6) {
-                    Slider(value: $sliderRate, in: 0.75...3.0, step: 0.05) { editing in
-                        if !editing {
-                            PodLocalHaptics.selection()
-                            onSelectRate(Float(sliderRate))
-                        }
-                    }
-                    .tint(PodLocalTheme.primary)
-                    .onChange(of: sliderRate) { _, newVal in
-                        onSelectRate(Float(newVal))
+                        Text("Saved automatically as your default speed")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
-                    HStack {
-                        Text("0.75×")
-                        Spacer()
-                        Text("1.0×")
-                        Spacer()
-                        Text("2.0×")
-                        Spacer()
-                        Text("3.0×")
-                    }
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 20)
-
-                // Quick-Pick Chips
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(quickRates, id: \.self) { rate in
-                            let isSelected = abs(Float(sliderRate) - rate) < 0.03
-                            Button {
+                    // Fine 0.75x - 3.0x slider
+                    VStack(spacing: 6) {
+                        Slider(value: $sliderRate, in: 0.75...3.0, step: 0.05) { editing in
+                            if !editing {
                                 PodLocalHaptics.selection()
-                                sliderRate = Double(rate)
-                                onSelectRate(rate)
-                            } label: {
-                                Text(PodLocalTheme.formatSpeed(rate))
-                                    .font(.subheadline.monospacedDigit().weight(.semibold))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 9)
-                                    .foregroundStyle(isSelected ? .white : .primary)
-                                    .background(
-                                        isSelected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
-                                        in: Capsule()
-                                    )
+                                onSelectRate(Float(sliderRate))
                             }
-                            .buttonStyle(.plain)
                         }
+                        .tint(PodLocalTheme.primary)
+                        .onChange(of: sliderRate) { _, newVal in
+                            onSelectRate(Float(newVal))
+                        }
+
+                        HStack {
+                            Text("0.75×")
+                            Spacer()
+                            Text("1.0×")
+                            Spacer()
+                            Text("2.0×")
+                            Spacer()
+                            Text("3.0×")
+                        }
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 20)
-                }
 
-                Spacer(minLength: 4)
+                    // Quick-Pick Chips
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(quickRates, id: \.self) { rate in
+                                let isSelected = abs(Float(sliderRate) - rate) < 0.03
+                                Button {
+                                    PodLocalHaptics.selection()
+                                    sliderRate = Double(rate)
+                                    onSelectRate(rate)
+                                } label: {
+                                    Text(PodLocalTheme.formatSpeed(rate))
+                                        .font(.subheadline.monospacedDigit().weight(.semibold))
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 9)
+                                        .foregroundStyle(isSelected ? .white : .primary)
+                                        .background(
+                                            isSelected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                            in: Capsule()
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                    }
+
+                    // Audio Enhancements (Voice Boost + Smart Silence Trim + Time Saved)
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            HStack(spacing: 6) {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                Text("Audio Enhancements")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if player.totalTimeSavedByTrimSeconds >= 1 || player.silenceTrimLevel != .off {
+                                PodLocalPillBadge(
+                                    text: "Time saved: \(player.formattedTimeSavedByTrim)",
+                                    systemImage: "clock.badge.checkmark",
+                                    tint: PodLocalTheme.primary
+                                )
+                            }
+                        }
+
+                        Toggle(isOn: Binding(
+                            get: { player.voiceBoostEnabled },
+                            set: { enabled in
+                                PodLocalHaptics.selection()
+                                player.setVoiceBoostEnabled(enabled)
+                                onSettingsChanged()
+                            }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "waveform.badge.plus")
+                                        .foregroundStyle(PodLocalTheme.primary)
+                                    Text("Voice Boost")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                Text("Enhances spoken vocal clarity across speeds")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .tint(PodLocalTheme.primarySolid)
+
+                        Divider()
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "scissors")
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                Text("Smart Silence Trim")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+
+                            Picker("Smart Trim", selection: Binding(
+                                get: { player.silenceTrimLevel },
+                                set: { level in
+                                    PodLocalHaptics.selection()
+                                    player.setSilenceTrimLevel(level)
+                                    onSettingsChanged()
+                                }
+                            )) {
+                                ForEach(AudioPlayerEngine.SilenceTrimLevel.allCases) { level in
+                                    Text(level.displayLabel).tag(level)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    }
+                    .padding(14)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75)
+                    )
+                    .padding(.horizontal, 20)
+                }
+                .padding(.top, 10)
+                .padding(.bottom, 20)
             }
-            .padding(.top, 12)
-            .navigationTitle("Playback Speed")
+            .navigationTitle("Speed & Audio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -2473,6 +2886,291 @@ struct UpNextQueueSheet: View {
             } message: {
                 Text("This removes all queued episodes. Your currently playing episode will keep playing.")
             }
+        }
+    }
+}
+
+// MARK: - Hands-Free Voice Ask Sheet (Speech Recognition + Grounded AI + Spoken TTS)
+
+struct VoiceAskSheet: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
+
+    let episode: EpisodeDetail?
+
+    @State private var voiceService = VoiceAskService()
+    @State private var typedQuestion = ""
+    @FocusState private var isInputFocused: Bool
+
+    private var askScope: AskAIService.Scope {
+        if let episode {
+            return .episode(episode)
+        }
+        return .library(appState.allLoadedEpisodeDetails)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    // Scope Header
+                    VStack(spacing: 4) {
+                        Text(episode?.displayTitle ?? "Ask Your Podcast Library")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+
+                        Text("Playback pauses automatically while you ask and resumes when you close.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+
+                    // Big Animated Mic Button
+                    Button {
+                        PodLocalHaptics.impact(.medium)
+                        Task {
+                            if voiceService.isListening {
+                                await voiceService.stopListeningAndSubmit(scope: askScope)
+                            } else {
+                                await voiceService.startListening()
+                            }
+                        }
+                    } label: {
+                        ZStack {
+                            if voiceService.isListening {
+                                Circle()
+                                    .fill(PodLocalTheme.primary.opacity(0.18))
+                                    .frame(width: 112, height: 112)
+                                    .scaleEffect(voiceService.isListening ? 1.08 : 0.92)
+                                    .animation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true), value: voiceService.isListening)
+                            }
+
+                            Circle()
+                                .fill(voiceService.isListening ? AnyShapeStyle(Color.red) : AnyShapeStyle(PodLocalTheme.brandGradient))
+                                .frame(width: 82, height: 82)
+                                .shadow(
+                                    color: (voiceService.isListening ? Color.red : PodLocalTheme.primarySolid).opacity(0.35),
+                                    radius: 14,
+                                    y: 5
+                                )
+
+                            if voiceService.isThinking {
+                                ProgressView()
+                                    .tint(.white)
+                                    .scaleEffect(1.2)
+                            } else {
+                                Image(systemName: voiceService.isListening ? "stop.fill" : "mic.fill")
+                                    .font(.system(size: 30, weight: .bold))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(voiceService.isThinking)
+                    .accessibilityLabel(voiceService.isListening ? "Stop listening and ask" : "Start voice question")
+
+                    Text(statusPrompt)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(voiceService.isListening ? .red : PodLocalTheme.primary)
+
+                    // Live Speech Transcript / Error Box
+                    if !voiceService.liveTranscript.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Your Question")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.secondary)
+                            Text(voiceService.liveTranscript)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.horizontal, 18)
+                    }
+
+                    if let err = voiceService.errorMessage {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(PodLocalTheme.warningTint)
+                            Text(err)
+                                .font(.caption)
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(PodLocalTheme.warningTint.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.horizontal, 18)
+                    }
+
+                    // Grounded AI Answer + Spoken Reply Control + Citations
+                    if !voiceService.lastAnswer.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "sparkles")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(PodLocalTheme.primary)
+                                    Text("Answer")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer()
+
+                                Button {
+                                    PodLocalHaptics.impact(.light)
+                                    if voiceService.isSpeaking {
+                                        voiceService.stopSpeaking()
+                                    } else {
+                                        voiceService.speak(voiceService.lastAnswer)
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: voiceService.isSpeaking ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                            .font(.caption2.weight(.semibold))
+                                        Text(voiceService.isSpeaking ? "Stop" : "Read Aloud")
+                                            .font(.caption2.weight(.semibold))
+                                    }
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            Text(voiceService.lastAnswer)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+
+                            if !voiceService.lastCitations.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(voiceService.lastCitations.prefix(4)) { citation in
+                                            TimestampBadge(label: "\(citation.time) · \(citation.speaker)") {
+                                                PodLocalHaptics.impact(.light)
+                                                voiceService.stopSpeaking()
+                                                Task {
+                                                    await appState.jumpToCitation(citation)
+                                                }
+                                                dismiss()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 0.75)
+                        )
+                        .padding(.horizontal, 18)
+                    }
+
+                    // Speak Answers Aloud Toggle + Quiet Text Fallback
+                    VStack(spacing: 10) {
+                        Toggle(isOn: Binding(
+                            get: { voiceService.speakAnswersAloud },
+                            set: { enabled in
+                                voiceService.speakAnswersAloud = enabled
+                                if !enabled { voiceService.stopSpeaking() }
+                            }
+                        )) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "speaker.wave.2.fill")
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                Text("Speak Answers Aloud")
+                                    .font(.footnote.weight(.semibold))
+                            }
+                        }
+                        .tint(PodLocalTheme.primarySolid)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                        HStack(spacing: 8) {
+                            TextField("Or type a question…", text: $typedQuestion)
+                                .textFieldStyle(.plain)
+                                .font(.subheadline)
+                                .focused($isInputFocused)
+                                .submitLabel(.send)
+                                .onSubmit {
+                                    submitTypedQuestion()
+                                }
+
+                            Button {
+                                submitTypedQuestion()
+                            } label: {
+                                Image(systemName: "arrow.up.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(
+                                        typedQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                            ? Color.secondary.opacity(0.4)
+                                            : PodLocalTheme.primarySolid
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(typedQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || voiceService.isThinking)
+                            .accessibilityLabel("Send typed question")
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 16)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Voice Ask")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") {
+                        voiceService.reset()
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .onDisappear {
+                voiceService.reset()
+            }
+        }
+    }
+
+    private var statusPrompt: String {
+        if voiceService.isThinking {
+            return "Searching episode & grounding answer…"
+        }
+        if voiceService.isListening {
+            return "Listening… Tap to ask"
+        }
+        if voiceService.isSpeaking {
+            return "Speaking answer…"
+        }
+        return "Tap mic to ask hands-free"
+    }
+
+    private func submitTypedQuestion() {
+        let q = typedQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        isInputFocused = false
+        typedQuestion = ""
+        Task {
+            await voiceService.submitQuestion(q, scope: askScope)
         }
     }
 }

@@ -20,11 +20,19 @@ public final class SharedConfigStore: @unchecked Sendable {
         static let skipForwardSeconds = "podlocal.skipForwardSeconds"
         static let providerCustomModels = "podlocal.providerCustomModels"
         static let providerCustomURLs = "podlocal.providerCustomURLs"
+        static let autoSkipSponsors = "podlocal.autoSkipSponsors"
+        static let sponsorSkipDisabledPodcasts = "podlocal.sponsorSkipDisabledPodcasts"
+        static let voiceBoostEnabled = "podlocal.voiceBoostEnabled"
+        static let silenceTrimLevel = "podlocal.silenceTrimLevel"
+        static let totalTimeSavedByTrimSeconds = "podlocal.totalTimeSavedByTrimSeconds"
+        static let absServerURL = "podlocal.absServerURL"
     }
 
     private enum SecretAccounts {
         static let serverToken = "server_bearer_token"
+        static let absToken = "abs_api_token"
         static func aiKey(providerID: String) -> String { "ai_api_key_\(providerID)" }
+        static func privateFeedAuth(feedKey: String) -> String { "private_feed_auth_\(feedKey)" }
     }
 
     public init() {
@@ -164,6 +172,99 @@ public final class SharedConfigStore: @unchecked Sendable {
             return v > 0 ? v : 30
         }
         set { defaults.set(newValue, forKey: Keys.skipForwardSeconds) }
+    }
+
+    // MARK: - v1.3 Sponsor Auto-Skip & Audio Enhancements
+
+    public var autoSkipSponsors: Bool {
+        get {
+            if defaults.object(forKey: Keys.autoSkipSponsors) == nil { return true }
+            return defaults.bool(forKey: Keys.autoSkipSponsors)
+        }
+        set { defaults.set(newValue, forKey: Keys.autoSkipSponsors) }
+    }
+
+    public func isSponsorSkipDisabled(forPodcast podcastTitle: String) -> Bool {
+        let key = podcastTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let set = Set((defaults.stringArray(forKey: Keys.sponsorSkipDisabledPodcasts) ?? []).map { $0.lowercased() })
+        return set.contains(key)
+    }
+
+    public func setSponsorSkipDisabled(_ disabled: Bool, forPodcast podcastTitle: String) {
+        let key = podcastTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return }
+        var set = Set((defaults.stringArray(forKey: Keys.sponsorSkipDisabledPodcasts) ?? []).map { $0.lowercased() })
+        if disabled {
+            set.insert(key)
+        } else {
+            set.remove(key)
+        }
+        defaults.set(Array(set), forKey: Keys.sponsorSkipDisabledPodcasts)
+    }
+
+    public var voiceBoostEnabled: Bool {
+        get { defaults.bool(forKey: Keys.voiceBoostEnabled) }
+        set { defaults.set(newValue, forKey: Keys.voiceBoostEnabled) }
+    }
+
+    public var silenceTrimLevel: String {
+        get {
+            let v = defaults.string(forKey: Keys.silenceTrimLevel) ?? "off"
+            return ["off", "mild", "strong"].contains(v) ? v : "off"
+        }
+        set { defaults.set(newValue, forKey: Keys.silenceTrimLevel) }
+    }
+
+    public var totalTimeSavedByTrimSeconds: Double {
+        get { max(0, defaults.double(forKey: Keys.totalTimeSavedByTrimSeconds)) }
+        set { defaults.set(max(0, newValue), forKey: Keys.totalTimeSavedByTrimSeconds) }
+    }
+
+    // MARK: - v1.3 Audiobookshelf & Private RSS Feed Auth (Keychain-backed)
+
+    public var absServerURL: String {
+        get { defaults.string(forKey: Keys.absServerURL) ?? "" }
+        set { defaults.set(Self.normalizeServerURL(newValue), forKey: Keys.absServerURL) }
+    }
+
+    public var absToken: String {
+        get { KeychainStore.read(account: SecretAccounts.absToken) ?? "" }
+        set { KeychainStore.save(newValue, account: SecretAccounts.absToken) }
+    }
+
+    public var hasABSConfigured: Bool {
+        !absServerURL.isEmpty && !absToken.isEmpty
+    }
+
+    public func privateFeedAuth(for feedURL: String) -> PrivateFeedAuth? {
+        let key = Self.feedAuthKey(feedURL)
+        guard let raw = KeychainStore.read(account: SecretAccounts.privateFeedAuth(feedKey: key)),
+              let data = raw.data(using: .utf8),
+              let auth = try? JSONDecoder().decode(PrivateFeedAuth.self, from: data) else {
+            return nil
+        }
+        return auth
+    }
+
+    public func setPrivateFeedAuth(_ auth: PrivateFeedAuth?, for feedURL: String) {
+        let key = Self.feedAuthKey(feedURL)
+        let account = SecretAccounts.privateFeedAuth(feedKey: key)
+        guard let auth,
+              let data = try? JSONEncoder().encode(auth),
+              let str = String(data: data, encoding: .utf8) else {
+            KeychainStore.delete(account: account)
+            return
+        }
+        KeychainStore.save(str, account: account)
+    }
+
+    private static func feedAuthKey(_ feedURL: String) -> String {
+        var hash: UInt64 = 14695981039346656037
+        for byte in feedURL.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 1099511628211
+        }
+        return String(hash, radix: 16)
     }
 
     // MARK: - Share Extension Queue

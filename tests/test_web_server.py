@@ -349,7 +349,7 @@ class WebServerTestCase(unittest.TestCase):
             save_body = json.dumps(
                 {
                     "provider": "gemini",
-                    "model": "gemini-2.5-flash",
+                    "model": "gemini-3.8-flash",
                     "api_key": secret_key,
                     "target_language": "ja",
                 }
@@ -378,13 +378,13 @@ class WebServerTestCase(unittest.TestCase):
             self.assertEqual(st, 400)
 
             # POST /api/settings/test (mocked connectivity probe)
-            test_body = json.dumps({"provider": "gemini", "model": "gemini-2.5-flash"}).encode("utf-8")
+            test_body = json.dumps({"provider": "gemini", "model": "gemini-3.8-flash"}).encode("utf-8")
             with mock.patch(
                 "podcast_pipeline.config_store.test_llm_connection",
                 return_value={
                     "ok": True,
                     "provider": "gemini",
-                    "model": "gemini-2.5-flash",
+                    "model": "gemini-3.8-flash",
                     "latency_ms": 42,
                     "message": "Connected to Gemini",
                 },

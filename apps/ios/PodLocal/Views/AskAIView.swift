@@ -6,6 +6,7 @@ struct AskAIView: View {
     let fixedEpisode: EpisodeDetail?
 
     @State private var selectedScope: Int = 0 // 0 = This Episode, 1 = All Episodes
+    @State private var askMode: AskAIService.AskMode = .quick
     @State private var question = ""
     @State private var messages: [AskChatMessage] = []
     @State private var isThinking = false
@@ -49,6 +50,13 @@ struct AskAIView: View {
                 "Summarize key ideas across my saved episodes"
             ]
         }
+        if askMode == .compare {
+            return [
+                "Compare how my episodes approach local AI vs. cloud subscriptions",
+                "Where do different speakers agree or disagree on privacy & open-source tools?",
+                "Synthesize the top trade-offs discussed across all \(loaded.count) saved episodes"
+            ]
+        }
         var prompts: [String] = []
         if let first = loaded.first {
             prompts.append("What are the key takeaways from \"\(Self.truncateAtWordBoundary(first.displayTitle, limit: 42))\"?")
@@ -80,6 +88,15 @@ struct AskAIView: View {
                     Picker("Scope", selection: $selectedScope) {
                         Text("This Episode").tag(0)
                         Text("All Episodes (\(appState.allLoadedEpisodeDetails.count))").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                } else {
+                    Picker("Answer Mode", selection: $askMode) {
+                        ForEach(AskAIService.AskMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 16)
@@ -164,6 +181,18 @@ struct AskAIView: View {
                         isComposerFocused = false
                     }
                 }
+            }
+            .onAppear {
+                #if DEBUG
+                if fixedEpisode == nil, appState.previewAskMode == "compare" {
+                    askMode = .compare
+                    appState.previewAskMode = nil
+                    if messages.isEmpty {
+                        question = "Compare how my episodes approach local AI vs. cloud subscriptions"
+                        Task { await sendQuestion() }
+                    }
+                }
+                #endif
             }
         }
     }
@@ -334,6 +363,25 @@ struct AskAIView: View {
                             }
                         }
                     }
+
+                    if let memoURL = researchMemoFileURL(for: msg) {
+                        HStack {
+                            Spacer()
+                            ShareLink(item: memoURL) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "doc.text")
+                                    Text("Export Research Memo (.md)")
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(PodLocalTheme.primary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(PodLocalTheme.bilingualBackground, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.top, 2)
+                    }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -368,6 +416,25 @@ struct AskAIView: View {
         }
     }
 
+    private func researchMemoFileURL(for assistantMsg: AskChatMessage) -> URL? {
+        guard !assistantMsg.isUser else { return nil }
+        let userQuestion: String
+        if let idx = messages.firstIndex(where: { $0.id == assistantMsg.id }), idx > 0, messages[idx - 1].isUser {
+            userQuestion = messages[idx - 1].text
+        } else {
+            userQuestion = "Podcast Library Research"
+        }
+        let md = AskAIService.formatResearchMemoMarkdown(
+            question: userQuestion,
+            answer: assistantMsg.text,
+            citations: assistantMsg.citations
+        )
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("podlocal-research-memo-\(assistantMsg.id.uuidString.prefix(8)).md")
+        try? md.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
     private func sendQuestion() async {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isThinking else { return }
@@ -376,7 +443,8 @@ struct AskAIView: View {
         messages.append(AskChatMessage(isUser: true, text: trimmed))
         isThinking = true
 
-        let response = await AskAIService.ask(question: trimmed, scope: activeScope)
+        let effectiveMode: AskAIService.AskMode = (fixedEpisode == nil) ? askMode : .quick
+        let response = await AskAIService.ask(question: trimmed, scope: activeScope, mode: effectiveMode)
         isThinking = false
 
         let badge = [response.mode, response.provider]

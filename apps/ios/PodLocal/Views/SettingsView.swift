@@ -12,9 +12,11 @@ struct SettingsView: View {
     @State private var defaultSpeed: Float = SharedConfigStore.shared.defaultPlaybackRate
     @State private var skipBackSec: Double = SharedConfigStore.shared.skipBackwardSeconds
     @State private var skipForwardSec: Double = SharedConfigStore.shared.skipForwardSeconds
+    @State private var autoSkipSponsors: Bool = SharedConfigStore.shared.autoSkipSponsors
 
     @State private var showOPMLImporter = false
     @State private var showClearDownloadsConfirm = false
+    @State private var navigateToABS = false
 
     private let speedOptions: [Float] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
     private let skipBackOptions: [Double] = [10, 15, 30]
@@ -97,6 +99,23 @@ struct SettingsView: View {
                         SharedConfigStore.shared.skipForwardSeconds = val
                         appState.notifySettingsChanged()
                     }
+
+                    Toggle(isOn: $autoSkipSponsors) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Auto-Skip AI Sponsor Segments")
+                            Text("Jumps over detected ad reads with a 1-tap Undo banner")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(PodLocalTheme.primary)
+                    .onChange(of: autoSkipSponsors) { _, enabled in
+                        SharedConfigStore.shared.autoSkipSponsors = enabled
+                        let podcastTitle = appState.activeEpisodeDetail?.podcastTitle ?? ""
+                        appState.player.autoSkipSponsorsEnabled = enabled
+                            && !SharedConfigStore.shared.isSponsorSkipDisabled(forPodcast: podcastTitle)
+                        appState.notifySettingsChanged()
+                    }
                 }
 
                 // 4. Reading & Bilingual Translation
@@ -137,12 +156,29 @@ struct SettingsView: View {
                     Button {
                         showOPMLImporter = true
                     } label: {
-                        Label("Import Subscriptions (OPML)", systemImage: "square.and.arrow.down")
-                            .foregroundStyle(PodLocalTheme.primary)
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.and.arrow.down")
+                            Text("Import Subscriptions (OPML)")
+                        }
+                        .foregroundStyle(PodLocalTheme.primary)
+                    }
+
+                    NavigationLink {
+                        StudyDeckView()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "rectangle.on.rectangle.angled")
+                                .foregroundStyle(PodLocalTheme.primary)
+                            Text("Anki Study Deck")
+                            Spacer()
+                            Text("\(appState.studyCards.count) card\(appState.studyCards.count == 1 ? "" : "s")")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
 
-                // 6. Optional Mac / NAS Companion Server (Tucked cleanly into sub-screen!)
+                // 6. Optional Integrations (Companion Server + Audiobookshelf)
                 Section {
                     NavigationLink {
                         CompanionServerView()
@@ -170,8 +206,36 @@ struct SettingsView: View {
                         }
                         .padding(.vertical, 2)
                     }
+
+                    NavigationLink {
+                        AudiobookshelfSettingsView()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "books.vertical")
+                                .foregroundStyle(PodLocalTheme.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Audiobookshelf")
+                                    .font(.subheadline.weight(.medium))
+                                Text("Connect self-hosted podcast server")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            let absReady = SharedConfigStore.shared.hasABSConfigured
+                            Text(absReady ? "Configured" : "Off")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    (absReady ? PodLocalTheme.adaptiveSuccess : Color.secondary).opacity(0.14),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(absReady ? PodLocalTheme.adaptiveSuccess : .secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
                 } header: {
-                    Text("Desktop Sync (Optional)")
+                    Text("Integrations (Optional)")
                 }
 
                 // 7. About & Open Source
@@ -196,7 +260,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2")
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -209,6 +273,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .navigationDestination(isPresented: $navigateToABS) {
+                AudiobookshelfSettingsView()
+            }
             .sheet(item: $editingPreset) { preset in
                 ProviderSetupSheet(
                     preset: preset,
@@ -265,10 +332,15 @@ struct SettingsView: View {
                 defaultSpeed = SharedConfigStore.shared.defaultPlaybackRate
                 skipBackSec = SharedConfigStore.shared.skipBackwardSeconds
                 skipForwardSec = SharedConfigStore.shared.skipForwardSeconds
+                autoSkipSponsors = SharedConfigStore.shared.autoSkipSponsors
                 #if DEBUG
                 if let previewID = appState.previewProviderSheetID {
                     editingPreset = AIProviderPreset.preset(for: previewID)
                     appState.previewProviderSheetID = nil
+                }
+                if appState.previewOpenABS {
+                    navigateToABS = true
+                    appState.previewOpenABS = false
                 }
                 #endif
             }
@@ -367,6 +439,287 @@ struct SettingsView: View {
 }
 
 // MARK: - Optional Mac / NAS Companion Server Sub-Screen
+
+private struct StudyDeckView: View {
+    @Environment(AppState.self) private var appState
+
+    private var exportURL: URL? {
+        guard !appState.studyCards.isEmpty else { return nil }
+        let tsv = EpisodeExporter.exportStudyCardsToAnkiTSV(appState.studyCards)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("podlocal-anki-study-deck.tsv")
+        try? tsv.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    var body: some View {
+        List {
+            if appState.studyCards.isEmpty {
+                ContentUnavailableView(
+                    "No Study Cards Yet",
+                    systemImage: "rectangle.on.rectangle.angled",
+                    description: Text("Turn on Shadowing inside any episode's Transcript and tap + Anki on a sentence to save flashcards here.")
+                )
+                .listRowBackground(Color.clear)
+            } else {
+                ForEach(appState.studyCards) { card in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(card.speaker)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(PodLocalTheme.primary)
+                            Text("· \(card.time)")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        Text(card.front)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !card.back.isEmpty {
+                            Text(card.back)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        Text(card.episodeTitle)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .onDelete { offsets in
+                    for idx in offsets {
+                        appState.deleteStudyCard(id: appState.studyCards[idx].id)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Anki Study Deck")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let fileURL = exportURL {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: fileURL) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.and.arrow.up")
+                            Text("Export .tsv")
+                        }
+                        .font(.subheadline.weight(.medium))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct AudiobookshelfSettingsView: View {
+    @Environment(AppState.self) private var appState
+
+    @State private var serverURL: String = SharedConfigStore.shared.absServerURL
+    @State private var apiToken: String = SharedConfigStore.shared.absToken
+    @State private var isTesting = false
+    @State private var statusMessage: String?
+    @State private var connectionOK = false
+    @State private var libraries: [ABSLibrary] = []
+    @State private var selectedLibraryID: String?
+    @State private var episodes: [ABSEpisodeItem] = []
+    @State private var isLoadingEpisodes = false
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("https://abs.example.com or http://192.168.1.20:13378", text: $serverURL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+
+                SecureField("Audiobookshelf API Token (Keychain)", text: $apiToken)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                HStack {
+                    Button {
+                        testAndLoadLibraries()
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isTesting {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Image(systemName: "antenna.radiowaves.left.and.right")
+                            }
+                            Text("Test & Load Libraries")
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .disabled(
+                        isTesting
+                            || serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    )
+
+                    Spacer()
+
+                    if !serverURL.isEmpty || !apiToken.isEmpty {
+                        Button("Disconnect", role: .destructive) {
+                            serverURL = ""
+                            apiToken = ""
+                            SharedConfigStore.shared.absServerURL = ""
+                            SharedConfigStore.shared.absToken = ""
+                            libraries = []
+                            episodes = []
+                            selectedLibraryID = nil
+                            statusMessage = nil
+                            connectionOK = false
+                            appState.notifySettingsChanged()
+                        }
+                        .font(.footnote)
+                    }
+                }
+
+                if let statusMessage {
+                    HStack(spacing: 6) {
+                        Image(systemName: connectionOK ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                        Text(statusMessage)
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(connectionOK ? PodLocalTheme.adaptiveSuccess : .red)
+                }
+            } header: {
+                Text("Audiobookshelf Server")
+            } footer: {
+                Text("Connect your self-hosted Audiobookshelf server to browse podcast libraries, stream with Bearer auth, and import episodes for PodLocal AI notes. Your token stays in iOS Keychain.")
+            }
+
+            if !libraries.isEmpty {
+                Section("Podcast Libraries (\(libraries.count))") {
+                    ForEach(libraries) { lib in
+                        Button {
+                            selectedLibraryID = lib.id
+                            loadEpisodes(libraryID: lib.id)
+                        } label: {
+                            HStack {
+                                Image(systemName: "folder.fill")
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                Text(lib.name)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                if selectedLibraryID == lib.id {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(PodLocalTheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if isLoadingEpisodes {
+                Section("Episodes") {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Loading Audiobookshelf episodes…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else if !episodes.isEmpty {
+                Section("Episodes (\(episodes.count))") {
+                    ForEach(episodes) { ep in
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(ep.podcastTitle)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                    .lineLimit(1)
+                                Text(ep.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(2)
+                                if ep.durationSeconds > 0 {
+                                    Text(TimeFormatting.formatSeconds(ep.durationSeconds))
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button("Import") {
+                                PodLocalHaptics.impact(.light)
+                                _ = appState.importABSEpisode(ep)
+                            }
+                            .font(.caption.weight(.semibold))
+                            .buttonStyle(.borderedProminent)
+                            .tint(PodLocalTheme.primarySolid)
+                            .controlSize(.small)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Audiobookshelf")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
+    }
+
+    private func testAndLoadLibraries() {
+        let normalized = SharedConfigStore.normalizeServerURL(serverURL)
+        serverURL = normalized
+        SharedConfigStore.shared.absServerURL = normalized
+        SharedConfigStore.shared.absToken = apiToken
+        appState.notifySettingsChanged()
+
+        isTesting = true
+        statusMessage = nil
+
+        Task {
+            defer { isTesting = false }
+            do {
+                let config = try await AudiobookshelfClient.testConnection(baseURL: normalized, token: apiToken)
+                let libs = try await AudiobookshelfClient.fetchPodcastLibraries(baseURL: normalized, token: apiToken)
+                connectionOK = true
+                libraries = libs
+                let displayUser = config.username ?? "Connected"
+                statusMessage = "Signed in as \(displayUser) · \(libs.count) podcast librar\(libs.count == 1 ? "y" : "ies")"
+                if let first = libs.first {
+                    selectedLibraryID = first.id
+                    loadEpisodes(libraryID: first.id)
+                }
+            } catch {
+                connectionOK = false
+                statusMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func loadEpisodes(libraryID: String) {
+        let normalized = SharedConfigStore.normalizeServerURL(serverURL)
+        isLoadingEpisodes = true
+        Task {
+            defer { isLoadingEpisodes = false }
+            do {
+                episodes = try await AudiobookshelfClient.fetchLibraryEpisodes(
+                    baseURL: normalized,
+                    token: apiToken,
+                    libraryID: libraryID
+                )
+            } catch {
+                statusMessage = "Failed to load episodes: \(error.localizedDescription)"
+            }
+        }
+    }
+}
 
 private struct CompanionServerView: View {
     @Environment(AppState.self) private var appState

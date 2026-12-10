@@ -18,9 +18,14 @@ struct LibraryView: View {
     @State private var activeFilter: LibraryFilter = .all
     @State private var showAddURLSheet = false
     @State private var showOPMLImporter = false
+    @State private var showAudioFileImporter = false
+    @State private var addSheetMode: Int = 0 // 0 = URL / RSS, 1 = Local Audio, 2 = Companion Server
     @State private var customURL = ""
     @State private var customTitle = ""
     @State private var customShownotes = ""
+    @State private var showPrivateFeedAuth = false
+    @State private var privateFeedUsername = ""
+    @State private var privateFeedPassword = ""
     @State private var isSubmittingURL = false
     @State private var routedEpisodeCard: EpisodeSummaryCard?
     @State private var previewInboxEpisode: RSSEpisode?
@@ -69,13 +74,18 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        @Bindable var bindableState = appState
+
         NavigationStack {
             List {
-                // Status / Onboarding Banner
+                // Status / Onboarding Banner + Quick Actions (Morning Briefing & Resources Vault)
                 Section {
-                    statusHeaderCard
-                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                        .listRowBackground(Color.clear)
+                    VStack(spacing: 10) {
+                        statusHeaderCard
+                        quickInsightsRow
+                    }
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                    .listRowBackground(Color.clear)
                 }
 
                 // Subscriptions Shelf
@@ -339,9 +349,15 @@ struct LibraryView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
                         Button {
+                            addSheetMode = 0
                             showAddURLSheet = true
                         } label: {
                             Label("Add Podcast URL or RSS", systemImage: "link.badge.plus")
+                        }
+                        Button {
+                            showAudioFileImporter = true
+                        } label: {
+                            Label("Import Local Audio (MP3 / M4A / WAV)", systemImage: "waveform.badge.plus")
                         }
                         Button {
                             showOPMLImporter = true
@@ -352,11 +368,17 @@ struct LibraryView: View {
                         Image(systemName: "plus.circle.fill")
                             .font(.title3)
                     }
-                    .accessibilityLabel("Add Podcast or Import OPML")
+                    .accessibilityLabel("Add Podcast, Audio File, or Import OPML")
                 }
             }
             .sheet(isPresented: $showAddURLSheet) {
                 addURLSheet
+            }
+            .sheet(isPresented: $bindableState.showMorningBriefingSheet) {
+                MorningBriefingView()
+            }
+            .sheet(isPresented: $bindableState.showResourcesVaultSheet) {
+                ResourcesVaultView()
             }
             .sheet(item: $previewInboxEpisode) { ep in
                 RSSEpisodeDetailSheet(
@@ -368,6 +390,13 @@ struct LibraryView: View {
                     }
                 )
                 .environment(appState)
+            }
+            .fileImporter(
+                isPresented: $showAudioFileImporter,
+                allowedContentTypes: [.audio, .mp3, .mpeg4Audio, .wav],
+                allowsMultipleSelection: false
+            ) { result in
+                handleLocalAudioImportResult(result)
             }
             .fileImporter(
                 isPresented: $showOPMLImporter,
@@ -716,6 +745,88 @@ struct LibraryView: View {
         appState.navigateToEpisodeID = nil
     }
 
+    private func handleLocalAudioImportResult(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let fileURL = urls.first else { return }
+            Task {
+                let access = fileURL.startAccessingSecurityScopedResource()
+                defer {
+                    if access { fileURL.stopAccessingSecurityScopedResource() }
+                }
+                do {
+                    _ = try await appState.importLocalAudioFile(from: fileURL)
+                    showAddURLSheet = false
+                } catch {
+                    appState.showBanner("Audio import failed: \(error.localizedDescription)")
+                }
+            }
+        case .failure(let error):
+            appState.showBanner("Audio import cancelled: \(error.localizedDescription)")
+        }
+    }
+
+    private var quickInsightsRow: some View {
+        let resourceCount = appState.allMentionedResources.count
+        return HStack(spacing: 10) {
+            Button {
+                PodLocalHaptics.impact(.light)
+                appState.showMorningBriefingSheet = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "sun.max.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.orange)
+                        .frame(width: 28, height: 28)
+                        .background(Color.orange.opacity(0.14), in: Circle())
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Morning Briefing")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text("2-min daily digest")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                PodLocalHaptics.impact(.light)
+                appState.showResourcesVaultSheet = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "books.vertical.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PodLocalTheme.primary)
+                        .frame(width: 28, height: 28)
+                        .background(PodLocalTheme.bilingualBackground, in: Circle())
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Resources Vault")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text("\(resourceCount) book\(resourceCount == 1 ? "" : "s") & tool\(resourceCount == 1 ? "" : "s")")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private func handleOPMLImportResult(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
@@ -800,78 +911,145 @@ struct LibraryView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Paste Apple Podcasts, RSS feed, or audio URL", text: $customURL, axis: .vertical)
-                        .lineLimit(2...4)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-
-                    TextField("Optional Episode Title", text: $customTitle)
-
-                    TextField("Optional Shownotes or Transcript", text: $customShownotes, axis: .vertical)
-                        .lineLimit(2...5)
-                } header: {
-                    Text("Podcast Link or RSS Feed")
-                } footer: {
-                    Text("Apple Podcasts links and RSS feeds are resolved automatically with real artwork, shownotes, and playable audio.")
-                }
-
-                Section {
-                    Button {
-                        Task {
-                            isSubmittingURL = true
-                            let detail = await appState.resolveAndSaveURL(
-                                url: customURL,
-                                title: customTitle,
-                                shownotes: customShownotes
-                            )
-                            isSubmittingURL = false
-                            customURL = ""
-                            customTitle = ""
-                            customShownotes = ""
-                            showAddURLSheet = false
-                            if SharedConfigStore.shared.isActiveAIReady {
-                                await appState.generateAINotesOnDevice(for: detail.episodeID)
-                            } else {
-                                appState.showBanner("Saved \"\(detail.displayTitle)\"! Add a free Gemini or Groq key in Settings for AI notes.")
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if isSubmittingURL {
-                                ProgressView()
-                                    .padding(.trailing, 6)
-                            }
-                            Label("Save & Analyze on iPhone", systemImage: "sparkles")
-                                .fontWeight(.semibold)
-                            Spacer()
+                    Picker("Source", selection: $addSheetMode) {
+                        Text("URL / RSS").tag(0)
+                        Text("Local Audio").tag(1)
+                        if SharedConfigStore.shared.hasServerConfigured {
+                            Text("Server").tag(2)
                         }
                     }
-                    .disabled(customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingURL)
+                    .pickerStyle(.segmented)
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 2, trailing: 0))
 
-                    if SharedConfigStore.shared.hasServerConfigured {
+                if addSheetMode == 1 {
+                    Section {
                         Button {
-                            Task {
-                                isSubmittingURL = true
-                                let ok = await appState.submitURLToServer(customURL)
-                                isSubmittingURL = false
-                                if ok {
-                                    customURL = ""
-                                    customTitle = ""
-                                    customShownotes = ""
-                                    showAddURLSheet = false
-                                }
-                            }
+                            showAudioFileImporter = true
                         } label: {
-                            HStack {
+                            HStack(spacing: 8) {
                                 Spacer()
-                                Label("Send to Companion Server", systemImage: "server.rack")
+                                Image(systemName: "waveform.badge.plus")
+                                Text("Choose MP3, M4A, or WAV from Files")
                                     .fontWeight(.semibold)
                                 Spacer()
                             }
                         }
-                        .disabled(customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingURL)
+                        .foregroundStyle(PodLocalTheme.primary)
+                    } header: {
+                        Text("Import Audio File")
+                    } footer: {
+                        Text("Imported audio is saved privately on your iPhone (excluded from iCloud backup) for offline listening, clipping, and AI notes.")
+                    }
+                } else {
+                    Section {
+                        TextField("Paste Apple Podcasts, RSS feed, or audio URL", text: $customURL, axis: .vertical)
+                            .lineLimit(2...4)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+
+                        if addSheetMode == 0 {
+                            TextField("Optional Episode Title", text: $customTitle)
+
+                            TextField("Optional Shownotes or Transcript", text: $customShownotes, axis: .vertical)
+                                .lineLimit(2...5)
+
+                            DisclosureGroup("Private Feed Login (Patreon / Member RSS)", isExpanded: $showPrivateFeedAuth) {
+                                TextField("Username", text: $privateFeedUsername)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                SecureField("Password or Feed Token", text: $privateFeedPassword)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            }
+                            .font(.subheadline)
+                        }
+                    } header: {
+                        Text(addSheetMode == 2 ? "Companion Server URL" : "Podcast Link or RSS Feed")
+                    } footer: {
+                        Text(
+                            addSheetMode == 2
+                                ? "Queues full local transcription on your connected Mac/NAS Companion Server."
+                                : "Apple Podcasts links, public RSS feeds, and private member feeds are resolved automatically. Credentials are stored in iOS Keychain."
+                        )
+                    }
+
+                    Section {
+                        if addSheetMode == 2 {
+                            Button {
+                                Task {
+                                    isSubmittingURL = true
+                                    let ok = await appState.submitURLToServer(customURL)
+                                    isSubmittingURL = false
+                                    if ok {
+                                        customURL = ""
+                                        customTitle = ""
+                                        customShownotes = ""
+                                        showAddURLSheet = false
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Spacer()
+                                    if isSubmittingURL {
+                                        ProgressView()
+                                            .padding(.trailing, 4)
+                                    }
+                                    Image(systemName: "server.rack")
+                                    Text("Send to Companion Server")
+                                        .fontWeight(.semibold)
+                                    Spacer()
+                                }
+                            }
+                            .disabled(customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingURL)
+                        } else {
+                            Button {
+                                Task {
+                                    isSubmittingURL = true
+                                    let trimmedURL = customURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    let trimmedUser = privateFeedUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    if !trimmedUser.isEmpty || !privateFeedPassword.isEmpty {
+                                        SharedConfigStore.shared.setPrivateFeedAuth(
+                                            PrivateFeedAuth(username: trimmedUser, password: privateFeedPassword),
+                                            for: trimmedURL
+                                        )
+                                    }
+                                    let detail = await appState.resolveAndSaveURL(
+                                        url: trimmedURL,
+                                        title: customTitle,
+                                        shownotes: customShownotes
+                                    )
+                                    isSubmittingURL = false
+                                    customURL = ""
+                                    customTitle = ""
+                                    customShownotes = ""
+                                    privateFeedUsername = ""
+                                    privateFeedPassword = ""
+                                    showPrivateFeedAuth = false
+                                    showAddURLSheet = false
+                                    if SharedConfigStore.shared.isActiveAIReady {
+                                        await appState.generateAINotesOnDevice(for: detail.episodeID)
+                                    } else {
+                                        appState.showBanner("Saved \"\(detail.displayTitle)\"! Add a free Gemini or Groq key in Settings for AI notes.")
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Spacer()
+                                    if isSubmittingURL {
+                                        ProgressView()
+                                            .padding(.trailing, 4)
+                                    }
+                                    Image(systemName: "sparkles")
+                                    Text("Save & Analyze on iPhone")
+                                        .fontWeight(.semibold)
+                                    Spacer()
+                                }
+                            }
+                            .disabled(customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingURL)
+                        }
                     }
                 }
             }

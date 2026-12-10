@@ -47,6 +47,25 @@ final class LocalLibraryStore: @unchecked Sendable {
         rootDir.appendingPathComponent("playback_progress.json")
     }
 
+    private var studyCardsFile: URL {
+        rootDir.appendingPathComponent("study_cards.json")
+    }
+
+    private var morningBriefingFile: URL {
+        rootDir.appendingPathComponent("morning_briefing.json")
+    }
+
+    var importsDir: URL {
+        var dir = rootDir.appendingPathComponent("Imports", isDirectory: true)
+        if !fm.fileExists(atPath: dir.path) {
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? dir.setResourceValues(values)
+        return dir
+    }
+
     // MARK: - Saved Standalone Episodes
 
     func loadAllSavedEpisodes() -> [EpisodeDetail] {
@@ -141,6 +160,38 @@ final class LocalLibraryStore: @unchecked Sendable {
     func saveProgress(_ progressByEpisode: [String: EpisodeProgress]) {
         if let data = try? encoder.encode(progressByEpisode) {
             try? data.write(to: playbackProgressFile, options: .atomic)
+        }
+    }
+
+    // MARK: - Opt-In Study Cards (Anki Deck)
+
+    func loadStudyCards() -> [SavedStudyCard] {
+        guard let data = try? Data(contentsOf: studyCardsFile),
+              let decoded = try? decoder.decode([SavedStudyCard].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    func saveStudyCards(_ cards: [SavedStudyCard]) {
+        if let data = try? encoder.encode(cards) {
+            try? data.write(to: studyCardsFile, options: .atomic)
+        }
+    }
+
+    // MARK: - Morning Briefing Cache
+
+    func loadMorningBriefing() -> MorningBriefingDigest? {
+        guard let data = try? Data(contentsOf: morningBriefingFile),
+              let decoded = try? decoder.decode(MorningBriefingDigest.self, from: data) else {
+            return nil
+        }
+        return decoded
+    }
+
+    func saveMorningBriefing(_ digest: MorningBriefingDigest) {
+        if let data = try? encoder.encode(digest) {
+            try? data.write(to: morningBriefingFile, options: .atomic)
         }
     }
 

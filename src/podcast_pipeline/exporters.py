@@ -363,6 +363,19 @@ def export_obsidian(
             hl_blocks.append(_obsidian_callout_lines("quote", " — ".join(title_parts), hl_lines))
         sections.append("\n\n".join(hl_blocks))
 
+    # Mentioned Books, Papers & Tools (v1.3 Resources Vault)
+    resources = norm.get("resources") or []
+    if resources:
+        res_lines: List[str] = ["## Mentioned Books, Papers & Tools", ""]
+        for res in resources:
+            cat = str(res.get("category") or "Link").strip()
+            title_wiki = f"[[{_md_table_cell(res['title'])}]]"
+            ts_part = f" (`{res['time']}`)" if res.get("time") else ""
+            ctx_part = f" — {res['context']}" if res.get("context") else ""
+            url_part = f" · [Link]({res['url']})" if res.get("url") else ""
+            res_lines.append(f"- **{cat}:** {title_wiki}{ts_part}{ctx_part}{url_part}")
+        sections.append("\n".join(res_lines))
+
     # Mindmap (nested bullets)
     mindmap = norm.get("mindmap") or []
     if mindmap:
@@ -1333,6 +1346,18 @@ def export_clean_markdown(
             hl_blocks.append(block)
         sections.append("\n\n".join(hl_blocks))
 
+    # Mentioned Books, Papers & Tools (Clean GFM, no wikilinks)
+    resources = norm.get("resources") or []
+    if resources:
+        res_lines = ["## Mentioned Books, Papers & Tools", ""]
+        for res in resources:
+            cat = str(res.get("category") or "Link").strip()
+            title_part = f"[{res['title']}]({res['url']})" if res.get("url") else f"**{res['title']}**"
+            ts_part = f" (`{res['time']}`)" if res.get("time") else ""
+            ctx_part = f" — {res['context']}" if res.get("context") else ""
+            res_lines.append(f"- **{cat}:** {title_part}{ts_part}{ctx_part}")
+        sections.append("\n".join(res_lines))
+
     # Mindmap
     mindmap = norm.get("mindmap") or []
     if mindmap:
@@ -1481,6 +1506,16 @@ def export_logseq(
             lines.append(f"  - `{hl['time']}`{spk} {_single_line(hl['text'])}")
             if bilingual and hl.get("translation"):
                 lines.append(f"    - *{_single_line(hl['translation'])}*")
+
+    # Mentioned Books, Papers & Tools
+    if norm.get("resources"):
+        lines.append("- ## Mentioned Books, Papers & Tools")
+        for res in norm["resources"]:
+            cat = _single_line(res.get("category") or "Link")
+            ts_part = f" `{res['time']}`" if res.get("time") else ""
+            ctx_part = f" — {_single_line(res['context'])}" if res.get("context") else ""
+            url_part = f" ({res['url']})" if res.get("url") else ""
+            lines.append(f"  - **{cat}:** [[{_single_line(res['title'])}]]{ts_part}{ctx_part}{url_part}")
 
     # Mindmap
     if norm.get("mindmap"):

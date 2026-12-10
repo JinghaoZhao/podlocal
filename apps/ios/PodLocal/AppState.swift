@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Observation
 
@@ -20,6 +21,15 @@ final class AppState {
     // Daily-driver Up Next Queue & Listening Progress
     var upNextQueue: [QueueItem] = []
     var playbackProgressByEpisode: [String: EpisodeProgress] = [:]
+
+    // v1.3 Blue-Ocean State (Sponsor Skip, Study Deck, Morning Briefing, Sheets)
+    var lastSkippedSponsor: (segment: SponsorSegment, previousTime: Double)?
+    var studyCards: [SavedStudyCard] = []
+    var morningBriefing: MorningBriefingDigest?
+    var isGeneratingBriefing = false
+    var showMorningBriefingSheet = false
+    var showResourcesVaultSheet = false
+    var showVoiceAskSheet = false
 
     var activeJobs: [PipelineJob] = []
     var pendingSharedItems: [PendingSharedItem] = []
@@ -50,6 +60,8 @@ final class AppState {
     var previewReaderSection: String?
     var previewPlayerMode: String?
     var previewDiscoverCountry: String?
+    var previewAskMode: String?
+    var previewOpenABS = false
     #endif
 
     // In-memory caches to avoid synchronous main-thread disk I/O during rebuildEpisodeList()
@@ -62,6 +74,8 @@ final class AppState {
         subscriptions = LocalLibraryStore.shared.loadSubscriptions()
         upNextQueue = LocalLibraryStore.shared.loadQueue()
         playbackProgressByEpisode = LocalLibraryStore.shared.loadProgress()
+        studyCards = LocalLibraryStore.shared.loadStudyCards()
+        morningBriefing = LocalLibraryStore.shared.loadMorningBriefing()
 
         loadBundledDemoData()
         loadLocalSavedEpisodes()
@@ -96,6 +110,229 @@ final class AppState {
         player.onNextTrackCommand = { [weak self] in
             self?.advanceToNextQueuedEpisode()
         }
+
+        player.onSponsorSkipped = { [weak self] segment, previousTime in
+            guard let self else { return }
+            self.lastSkippedSponsor = (segment, previousTime)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(6))
+                if self?.lastSkippedSponsor?.segment.id == segment.id {
+                    self?.lastSkippedSponsor = nil
+                }
+            }
+        }
+    }
+
+    // MARK: - v1.3 Sponsor Skip Undo, Study Cards, Resources, Briefing, Local Import & ABS
+
+    func undoLastSponsorSkip() {
+        guard let skipped = lastSkippedSponsor else { return }
+        lastSkippedSponsor = nil
+        player.undoSponsorSkip(to: skipped.previousTime, keepSkippedID: skipped.segment.id)
+        showBanner("Returned to \(TimeFormatting.formatSeconds(skipped.previousTime))")
+    }
+
+    func saveStudyCard(from turn: TranscriptTurn, episodeID: String) {
+        let epTitle = episodeDetails[episodeID]?.displayTitle ?? activeEpisodeDetail?.displayTitle ?? "Podcast"
+        if studyCards.contains(where: { $0.episodeID == episodeID && $0.front == turn.text }) {
+            showBanner("Already in your Anki Study Deck")
+            return
+        }
+        let card = SavedStudyCard(
+            episodeID: episodeID,
+            episodeTitle: epTitle,
+            front: turn.text,
+            back: turn.translation ?? "",
+            speaker: turn.speaker,
+            time: turn.time
+        )
+        studyCards.insert(card, at: 0)
+        LocalLibraryStore.shared.saveStudyCards(studyCards)
+        showBanner("Added to Anki Study Deck (\(studyCards.count))")
+    }
+
+    func deleteStudyCard(id: UUID) {
+        studyCards.removeAll { $0.id == id }
+        LocalLibraryStore.shared.saveStudyCards(studyCards)
+    }
+
+    struct VaultResourceEntry: Identifiable, Hashable {
+        var id: String { "\(episodeID)|\(resource.id)" }
+        let episodeID: String
+        let episodeTitle: String
+        let podcastTitle: String
+        let resource: MentionedResource
+    }
+
+    var allMentionedResources: [VaultResourceEntry] {
+        var entries: [VaultResourceEntry] = []
+        for ep in allLoadedEpisodeDetails {
+            for res in ep.notes.resources {
+                entries.append(
+                    VaultResourceEntry(
+                        episodeID: ep.episodeID,
+                        episodeTitle: ep.displayTitle,
+                        podcastTitle: ep.podcastTitle,
+                        resource: res
+                    )
+                )
+            }
+        }
+        return entries
+    }
+
+    func refreshMorningBriefing() async {
+        guard !isGeneratingBriefing else { return }
+        isGeneratingBriefing = true
+        defer { isGeneratingBriefing = false }
+
+        if !subscriptions.isEmpty && inboxEpisodes.isEmpty {
+            await refreshSubscriptionsInbox()
+        }
+        let digest = await AISynthesisService.generateMorningBriefing(
+            libraryEpisodes: allLoadedEpisodeDetails,
+            inboxEpisodes: inboxEpisodes
+        )
+        morningBriefing = digest
+        LocalLibraryStore.shared.saveMorningBriefing(digest)
+    }
+
+    func playMorningBriefingOrFirstEpisode() {
+        if let firstPick = morningBriefing?.mustListen.first {
+            playBriefingPick(firstPick)
+            return
+        }
+        if let firstCard = episodes.first, let detail = episodeDetails[firstCard.episodeID] {
+            playEpisode(detail)
+        }
+    }
+
+    func playBriefingPick(_ pick: BriefingPick) {
+        if let detail = episodeDetails[pick.episodeID] {
+            playEpisode(detail)
+            return
+        }
+        if let inboxEp = inboxEpisodes.first(where: { $0.id == pick.episodeID }) {
+            playRSSEpisode(inboxEp)
+            return
+        }
+        if let raw = pick.audioURL, let url = URL(string: raw) {
+            let track = NowPlayingTrack(
+                id: pick.episodeID,
+                title: pick.title,
+                podcastTitle: pick.podcastTitle,
+                artworkURL: nil,
+                audioURL: url,
+                authHeaders: [:],
+                fallbackDuration: 0
+            )
+            player.play(track: track)
+        }
+    }
+
+    func importLocalAudioFile(from sourceURL: URL) async throws -> EpisodeDetail {
+        let fm = FileManager.default
+        let ext = sourceURL.pathExtension.isEmpty ? "mp3" : sourceURL.pathExtension.lowercased()
+        let baseTitle = sourceURL.deletingPathExtension().lastPathComponent
+            .replacingOccurrences(of: "_", with: " ")
+            .replacingOccurrences(of: "-", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let epID = "local-\(UUID().uuidString.prefix(10).lowercased())"
+        var destURL = LocalLibraryStore.shared.importsDir.appendingPathComponent("\(epID).\(ext)")
+
+        if fm.fileExists(atPath: destURL.path) {
+            try fm.removeItem(at: destURL)
+        }
+        try fm.copyItem(at: sourceURL, to: destURL)
+
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? destURL.setResourceValues(values)
+
+        let asset = AVURLAsset(url: destURL)
+        let durationSec: Double
+        if let cm = try? await asset.load(.duration), cm.seconds.isFinite && cm.seconds > 0 {
+            durationSec = cm.seconds
+        } else {
+            durationSec = 0
+        }
+
+        let detail = EpisodeDetail(
+            episodeID: epID,
+            isDemo: false,
+            status: "saved",
+            hasAudio: true,
+            audioURL: destURL.absoluteString,
+            metadata: EpisodeMetadata(
+                sourcePlatform: "local_audio",
+                episodeID: epID,
+                podcast: PodcastMeta(title: "Imported Audio"),
+                episode: EpisodeMeta(
+                    title: baseTitle.isEmpty ? "Imported Audio" : baseTitle,
+                    durationSeconds: durationSec > 0 ? durationSec : nil,
+                    durationFormatted: durationSec > 0 ? TimeFormatting.formatSeconds(durationSec) : nil
+                ),
+                audio: AudioMeta(url: destURL.absoluteString, measuredDurationSeconds: durationSec)
+            ),
+            notes: EpisodeNotes(targetLanguage: SharedConfigStore.shared.targetLanguage),
+            availableExports: ["obsidian", "notion", "readwise", "anki", "srt"]
+        )
+        persistLocalEpisode(detail)
+        showBanner("Imported \"\(detail.displayTitle)\" for offline listening")
+        return detail
+    }
+
+    @discardableResult
+    func importABSEpisode(_ item: ABSEpisodeItem) -> EpisodeDetail {
+        let epID = stableLocalID(prefix: "abs", raw: item.id)
+        let detail = EpisodeDetail(
+            episodeID: epID,
+            isDemo: false,
+            status: "saved",
+            hasAudio: true,
+            audioURL: item.streamPath,
+            metadata: EpisodeMetadata(
+                sourcePlatform: "audiobookshelf",
+                episodeID: epID,
+                podcast: PodcastMeta(
+                    title: item.podcastTitle,
+                    author: item.author,
+                    description: item.description,
+                    coverURL: item.coverURL
+                ),
+                episode: EpisodeMeta(
+                    title: item.title,
+                    pubDateUTC: item.publishedAt,
+                    durationSeconds: item.durationSeconds > 0 ? item.durationSeconds : nil,
+                    durationFormatted: item.durationSeconds > 0 ? TimeFormatting.formatSeconds(item.durationSeconds) : nil,
+                    coverURL: item.coverURL,
+                    shownotes: item.description.isEmpty ? nil : item.description
+                ),
+                audio: AudioMeta(url: item.streamPath, measuredDurationSeconds: item.durationSeconds)
+            ),
+            notes: EpisodeNotes(
+                targetLanguage: SharedConfigStore.shared.targetLanguage,
+                summary: item.description.isEmpty ? nil : BilingualText(text: String(item.description.prefix(360)))
+            ),
+            availableExports: ["obsidian", "notion", "readwise", "anki", "srt"]
+        )
+        persistLocalEpisode(detail)
+        showBanner("Imported \"\(item.title)\" from Audiobookshelf")
+        return detail
+    }
+
+    func buildPermanentArchive(for detail: EpisodeDetail) throws -> PermanentArchiveService.ArchiveResult {
+        let localAudio: URL?
+        if let dl = downloads.localFileURL(for: detail.episodeID) {
+            localAudio = dl
+        } else if let raw = detail.audioURL, raw.hasPrefix("file://"), let fileURL = URL(string: raw) {
+            localAudio = fileURL
+        } else if let wav = Bundle.main.url(forResource: detail.episodeID, withExtension: "wav") {
+            localAudio = wav
+        } else {
+            localAudio = nil
+        }
+        return try PermanentArchiveService.buildArchive(for: detail, localAudioURL: localAudio)
     }
 
     // MARK: - Demo & On-Device Library Persistence (Zero Main-Thread Disk Jank)
@@ -114,9 +351,55 @@ final class AppState {
             if let epURL = Bundle.main.url(forResource: card.episodeID, withExtension: "json"),
                let data = try? Data(contentsOf: epURL),
                let detail = try? JSONDecoder().decode(EpisodeDetail.self, from: data) {
-                episodeDetails[card.episodeID] = mergeUserClips(into: detail)
+                let enriched = enrichDemoEpisodeIfNeeded(detail)
+                episodeDetails[card.episodeID] = mergeUserClips(into: enriched)
             }
         }
+    }
+
+    private func enrichDemoEpisodeIfNeeded(_ detail: EpisodeDetail) -> EpisodeDetail {
+        guard detail.isDemo else { return detail }
+        var resources = detail.notes.resources
+        var sponsors = detail.notes.sponsorSegments
+
+        if resources.isEmpty {
+            if detail.episodeID.contains("apple-silicon") {
+                resources = [
+                    MentionedResource(title: "Apple MLX Framework", category: "tool", context: "Drives 75× real-time 8-bit Qwen3-ASR inference on Apple Silicon unified memory.", time: "00:29:20", start: 1760, url: "https://github.com/ml-explore/mlx"),
+                    MentionedResource(title: "Senko CoreML Diarization", category: "tool", context: "Zero-token Pyannote segmentation + CAM++ speaker embeddings on Apple Neural Engine.", time: "00:14:05", start: 845, url: "https://github.com/narcotic-sh/senko"),
+                    MentionedResource(title: "Qwen3-ASR Technical Report", category: "paper", context: "Multilingual speech recognition architecture excelling at English & Mandarin code-switching.", time: "00:31:15", start: 1875),
+                    MentionedResource(title: "Obsidian Local Vaults", category: "tool", context: "Plain Markdown personal knowledge management with bidirectional [[wikilinks]].", time: "00:43:00", start: 2580, url: "https://obsidian.md")
+                ]
+            } else {
+                resources = [
+                    MentionedResource(title: "Ollama Local LLM Runner", category: "tool", context: "本地零订阅运行开源大模型的轻量引擎，用于自动生成播客结构化笔记。", time: "00:12:00", start: 720, url: "https://ollama.com"),
+                    MentionedResource(title: "Building a Second Brain", category: "book", context: "探讨如何把播客精华沉淀到长期可检索的本地 Obsidian 知识库。", time: "00:28:10", start: 1690)
+                ]
+            }
+        }
+
+        if sponsors.isEmpty && detail.episodeID.contains("apple-silicon") {
+            sponsors = [
+                SponsorSegment(id: "demo-sponsor-1", start: 6.0, end: 11.0, label: "Sample Mid-Roll Sponsor")
+            ]
+        }
+
+        let updatedNotes = EpisodeNotes(
+            isBilingual: detail.notes.isBilingual,
+            targetLanguage: detail.notes.targetLanguage,
+            speakers: detail.notes.speakers,
+            summary: detail.notes.summary,
+            takeaways: detail.notes.takeaways,
+            qas: detail.notes.qas,
+            keywords: detail.notes.keywords,
+            highlights: detail.notes.highlights,
+            mindmap: detail.notes.mindmap,
+            chapters: detail.notes.chapters,
+            sponsorSegments: sponsors,
+            resources: resources,
+            synthesisSource: detail.notes.synthesisSource ?? "existing_transcript"
+        )
+        return detail.withUpdatedNotes(updatedNotes)
     }
 
     private func loadLocalSavedEpisodes() {
@@ -977,6 +1260,8 @@ final class AppState {
             highlights: combined,
             mindmap: detail.notes.mindmap,
             chapters: detail.notes.chapters,
+            sponsorSegments: detail.notes.sponsorSegments,
+            resources: detail.notes.resources,
             synthesisSource: detail.notes.synthesisSource
         )
         return detail.withUpdatedNotes(updatedNotes)
@@ -1063,6 +1348,10 @@ final class AppState {
         let merged = mergeUserClips(into: detail)
         episodeDetails[detail.episodeID] = merged
         activeEpisodeDetail = merged
+        lastSkippedSponsor = nil
+
+        // Sync Sponsor Auto-Skip segments & per-show opt-out into AudioPlayerEngine
+        player.configureSponsors(merged.notes.sponsorSegments, podcastTitle: merged.podcastTitle)
 
         // Reset played status when user intentionally replays a finished episode
         if playbackProgressByEpisode[detail.episodeID]?.isPlayed == true && seekTo == nil {
@@ -1076,7 +1365,7 @@ final class AppState {
             showBanner("Demo Audio Preview (24s) · Stream any real podcast from Discover for full-length seeking")
         }
 
-        // 1. Offline downloaded file ALWAYS wins first!
+        // 1. Offline downloaded file OR imported local file ALWAYS wins first!
         if let downloadedURL = downloads.localFileURL(for: detail.episodeID) {
             let track = NowPlayingTrack(
                 id: detail.episodeID,
@@ -1084,6 +1373,20 @@ final class AppState {
                 podcastTitle: detail.podcastTitle,
                 artworkURL: detail.metadata.episode?.coverURL ?? detail.metadata.podcast?.coverURL,
                 audioURL: downloadedURL,
+                authHeaders: [:],
+                fallbackDuration: detail.durationSeconds
+            )
+            player.play(track: track, seekTo: effectiveSeek)
+            return
+        }
+
+        if let raw = detail.audioURL, raw.hasPrefix("file://"), let localFileURL = URL(string: raw) {
+            let track = NowPlayingTrack(
+                id: detail.episodeID,
+                title: detail.displayTitle,
+                podcastTitle: detail.podcastTitle,
+                artworkURL: detail.metadata.episode?.coverURL ?? detail.metadata.podcast?.coverURL,
+                audioURL: localFileURL,
                 authHeaders: [:],
                 fallbackDuration: detail.durationSeconds
             )
@@ -1106,16 +1409,23 @@ final class AppState {
             return
         }
 
-        // 3. Direct remote HTTP stream
+        // 3. Direct remote HTTP stream (including Audiobookshelf Bearer auth when applicable)
         if let raw = detail.audioURL, let directURL = URL(string: raw),
            raw.hasPrefix("http://") || raw.hasPrefix("https://") {
+            var headers: [String: String] = [:]
+            if detail.metadata.sourcePlatform == "audiobookshelf" {
+                let token = SharedConfigStore.shared.absToken
+                if !token.isEmpty {
+                    headers["Authorization"] = "Bearer \(token)"
+                }
+            }
             let track = NowPlayingTrack(
                 id: detail.episodeID,
                 title: detail.displayTitle,
                 podcastTitle: detail.podcastTitle,
                 artworkURL: detail.metadata.episode?.coverURL ?? detail.metadata.podcast?.coverURL,
                 audioURL: directURL,
-                authHeaders: [:],
+                authHeaders: headers,
                 fallbackDuration: detail.durationSeconds
             )
             player.play(track: track, seekTo: effectiveSeek)
@@ -1290,6 +1600,18 @@ final class AppState {
                 showBanner("Companion Server settings imported.")
                 Task { await syncWithServer() }
             }
+        case "briefing":
+            selectedTab = 0
+            showMorningBriefingSheet = true
+        case "clip":
+            if player.currentTrack != nil {
+                _ = captureCurrentMomentHighlight()
+            } else {
+                playMorningBriefingOrFirstEpisode()
+            }
+        case "voice-ask":
+            showNowPlayingSheet = true
+            showVoiceAskSheet = true
         default:
             break
         }
@@ -1388,6 +1710,55 @@ final class AppState {
             }
             previewPlayerMode = "queue"
             showNowPlayingSheet = true
+        case "player-speed":
+            selectedTab = 0
+            stageDemoPlayback()
+            previewPlayerMode = "speed"
+            showNowPlayingSheet = true
+        case "player-voice-ask":
+            selectedTab = 0
+            stageDemoPlayback()
+            previewPlayerMode = "voice-ask"
+            showNowPlayingSheet = true
+        case "player-sponsor-toast":
+            selectedTab = 0
+            stageDemoPlayback()
+            if let seg = firstDemo?.notes.sponsorSegments.first {
+                lastSkippedSponsor = (seg, 5.0)
+            }
+            previewPlayerMode = "player"
+            showNowPlayingSheet = true
+        case "briefing":
+            selectedTab = 0
+            if morningBriefing == nil {
+                morningBriefing = MorningBriefingDigest(
+                    headline: "Local AI Audio & On-Device Inference Lead Today's Queue",
+                    mustListen: episodes.prefix(2).map { ep in
+                        BriefingPick(
+                            episodeID: ep.episodeID,
+                            title: ep.title,
+                            podcastTitle: ep.podcastTitle,
+                            reason: ep.oneLineSummary ?? "High-signal technical episode ready in your library.",
+                            durationFormatted: ep.durationFormatted
+                        )
+                    },
+                    crossShowThemes: [
+                        "Apple Silicon unified memory unlocks 75× local speech transcription",
+                        "Zero-lock-in Markdown & Obsidian knowledge workflows beat SaaS paywalls"
+                    ],
+                    skipOrSkim: []
+                )
+            }
+            showMorningBriefingSheet = true
+        case "resources":
+            selectedTab = 0
+            showResourcesVaultSheet = true
+        case "ask-compare":
+            selectedTab = 2
+            previewAskMode = "compare"
+        case "settings-abs":
+            selectedTab = 3
+            previewOpenABS = true
         default:
             break
         }

@@ -19,6 +19,30 @@ struct NowPlayingTrack: Equatable {
 @Observable
 @MainActor
 final class AudioPlayerEngine {
+    enum SilenceTrimLevel: String, CaseIterable, Identifiable {
+        case off = "off"
+        case mild = "mild"
+        case strong = "strong"
+
+        var id: String { rawValue }
+
+        var displayLabel: String {
+            switch self {
+            case .off: return "Off"
+            case .mild: return "Mild"
+            case .strong: return "Strong"
+            }
+        }
+
+        var rateMultiplier: Float {
+            switch self {
+            case .off: return 1.0
+            case .mild: return 1.06
+            case .strong: return 1.13
+            }
+        }
+    }
+
     static let speedOptions: [Float] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
 
     var currentTrack: NowPlayingTrack?
@@ -36,10 +60,23 @@ final class AudioPlayerEngine {
     var sleepTimerRemaining: TimeInterval?
     var sleepAtEndOfEpisode: Bool = false
 
-    // Queue, Progress & Lock Screen Callbacks (wired by AppState)
+    // v1.3 Sponsor Auto-Skip, Shadowing A-B Loop, Voice Boost & Smart Silence Trim
+    var activeSponsorSegments: [SponsorSegment] = []
+    var autoSkipSponsorsEnabled: Bool
+    var loopRange: (start: Double, end: Double)? = nil
+    var voiceBoostEnabled: Bool
+    var silenceTrimLevel: SilenceTrimLevel
+    var totalTimeSavedByTrimSeconds: Double
+
+    // Queue, Progress, Sponsor & Lock Screen Callbacks (wired by AppState)
     @ObservationIgnored var onPlaybackDidFinish: ((_ episodeID: String, _ stoppedBySleepTimer: Bool) -> Void)?
     @ObservationIgnored var onProgressUpdate: ((_ episodeID: String, _ currentTime: Double, _ duration: Double) -> Void)?
     @ObservationIgnored var onNextTrackCommand: (() -> Void)?
+    @ObservationIgnored var onSponsorSkipped: ((_ segment: SponsorSegment, _ previousTime: Double) -> Void)?
+
+    @ObservationIgnored private var skippedSponsorIDs: Set<String> = []
+    @ObservationIgnored private var lastObservedTime: Double = 0
+    @ObservationIgnored private var lastSavedTrimTotal: Double = 0
 
     @ObservationIgnored nonisolated(unsafe) private var player: AVPlayer?
     @ObservationIgnored nonisolated(unsafe) private var timeObserverToken: Any?
@@ -65,6 +102,11 @@ final class AudioPlayerEngine {
         self.playbackRate = config.defaultPlaybackRate
         self.skipBackwardSeconds = config.skipBackwardSeconds
         self.skipForwardSeconds = config.skipForwardSeconds
+        self.autoSkipSponsorsEnabled = config.autoSkipSponsors
+        self.voiceBoostEnabled = config.voiceBoostEnabled
+        self.silenceTrimLevel = SilenceTrimLevel(rawValue: config.silenceTrimLevel) ?? .off
+        self.totalTimeSavedByTrimSeconds = config.totalTimeSavedByTrimSeconds
+        self.lastSavedTrimTotal = config.totalTimeSavedByTrimSeconds
         configureRemoteCommands()
         configureAudioSessionNotifications()
     }
@@ -113,6 +155,26 @@ final class AudioPlayerEngine {
         return TimeFormatting.formatSeconds(remaining)
     }
 
+    var isLoopingTurn: Bool {
+        loopRange != nil
+    }
+
+    /// Effective rate applying Smart Silence Trim compression on top of base speed.
+    var effectivePlaybackRate: Float {
+        min(max(playbackRate * silenceTrimLevel.rateMultiplier, 0.5), 3.0)
+    }
+
+    var formattedTimeSavedByTrim: String {
+        let total = Int(max(0, totalTimeSavedByTrimSeconds).rounded())
+        let h = total / 3600
+        let m = (total % 3600) / 60
+        let s = total % 60
+        if h > 0 {
+            return "\(h)h \(m)m"
+        }
+        return String(format: "%dm %02ds", m, s)
+    }
+
     // MARK: - Playback Control
 
     func play(track: NowPlayingTrack, seekTo: Double? = nil) {
@@ -135,6 +197,9 @@ final class AudioPlayerEngine {
         isBuffering = !track.audioURL.isFileURL
         duration = (track.fallbackDuration.isFinite && track.fallbackDuration > 0) ? track.fallbackDuration : 0
         lastSavedTick = -10
+        lastObservedTime = 0
+        skippedSponsorIDs.removeAll()
+        loopRange = nil
 
         let asset: AVURLAsset
         if !track.authHeaders.isEmpty && !track.audioURL.isFileURL {
@@ -147,9 +212,10 @@ final class AudioPlayerEngine {
         }
 
         let item = AVPlayerItem(asset: asset)
+        applyVoiceBoostToItem(item)
         let newPlayer = AVPlayer(playerItem: item)
         newPlayer.automaticallyWaitsToMinimizeStalling = true
-        newPlayer.defaultRate = playbackRate
+        newPlayer.defaultRate = effectivePlaybackRate
         player = newPlayer
 
         attachObservers(to: newPlayer, item: item)
@@ -191,7 +257,7 @@ final class AudioPlayerEngine {
             currentTime = 0
         }
 
-        player.defaultRate = playbackRate
+        player.defaultRate = effectivePlaybackRate
         player.play()
         isPlaying = true
         updateNowPlayingInfo()
@@ -289,11 +355,60 @@ final class AudioPlayerEngine {
         if persistAsDefault {
             SharedConfigStore.shared.defaultPlaybackRate = rounded
         }
-        player?.defaultRate = rounded
+        player?.defaultRate = effectivePlaybackRate
         if isPlaying && player?.timeControlStatus == .playing {
-            player?.rate = rounded
+            player?.rate = effectivePlaybackRate
         }
         updateNowPlayingInfo()
+    }
+
+    // MARK: - v1.3 Audio Enhancements, Sponsor Auto-Skip & A-B Loop
+
+    func setVoiceBoostEnabled(_ enabled: Bool) {
+        voiceBoostEnabled = enabled
+        SharedConfigStore.shared.voiceBoostEnabled = enabled
+        if let item = player?.currentItem {
+            applyVoiceBoostToItem(item)
+        }
+        configureAudioSession()
+    }
+
+    func setSilenceTrimLevel(_ level: SilenceTrimLevel) {
+        silenceTrimLevel = level
+        SharedConfigStore.shared.silenceTrimLevel = level.rawValue
+        let targetRate = effectivePlaybackRate
+        player?.defaultRate = targetRate
+        if isPlaying && player?.timeControlStatus == .playing {
+            player?.rate = targetRate
+        }
+        updateNowPlayingInfo()
+    }
+
+    func configureSponsors(_ segments: [SponsorSegment], podcastTitle: String) {
+        activeSponsorSegments = segments
+        let cfg = SharedConfigStore.shared
+        autoSkipSponsorsEnabled = cfg.autoSkipSponsors && !cfg.isSponsorSkipDisabled(forPodcast: podcastTitle)
+    }
+
+    func refreshSponsorSkipSetting(forPodcast podcastTitle: String) {
+        let cfg = SharedConfigStore.shared
+        autoSkipSponsorsEnabled = cfg.autoSkipSponsors && !cfg.isSponsorSkipDisabled(forPodcast: podcastTitle)
+    }
+
+    func undoSponsorSkip(to previousTime: Double, keepSkippedID: String? = nil) {
+        if let keepSkippedID {
+            skippedSponsorIDs.insert(keepSkippedID)
+        }
+        seek(to: previousTime)
+    }
+
+    func clearLoopRange() {
+        loopRange = nil
+    }
+
+    private func applyVoiceBoostToItem(_ item: AVPlayerItem) {
+        // Spectral preserves vocal formants crisply across speed changes; timeDomain keeps default natural warmth.
+        item.audioTimePitchAlgorithm = voiceBoostEnabled ? .spectral : .timeDomain
     }
 
     func stop() {
@@ -309,6 +424,9 @@ final class AudioPlayerEngine {
         currentTime = 0
         duration = 0
         errorMessage = nil
+        activeSponsorSegments = []
+        skippedSponsorIDs.removeAll()
+        loopRange = nil
         #if canImport(UIKit)
         currentNowPlayingArtwork = nil
         currentArtworkURLString = nil
@@ -421,7 +539,8 @@ final class AudioPlayerEngine {
     private func configureAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .spokenAudio, options: [.allowAirPlay, .allowBluetoothA2DP])
+            let mode: AVAudioSession.Mode = voiceBoostEnabled ? .voicePrompt : .spokenAudio
+            try session.setCategory(.playback, mode: mode, options: [.allowAirPlay, .allowBluetoothA2DP])
             try session.setActive(true)
         } catch {
             errorMessage = "Audio session error: \(error.localizedDescription)"
@@ -482,7 +601,41 @@ final class AudioPlayerEngine {
                 guard let self else { return }
                 let sec = cmTime.seconds
                 if sec.isFinite && sec >= 0 {
+                    let delta = sec - self.lastObservedTime
+                    self.lastObservedTime = sec
                     self.currentTime = sec
+
+                    // Track Smart Silence Trim time saved cleanly
+                    if self.isPlaying && self.silenceTrimLevel != .off && delta > 0 && delta < 2.0 {
+                        let eff = Double(self.effectivePlaybackRate)
+                        let base = Double(self.playbackRate)
+                        if eff > base && base > 0 {
+                            let saved = delta * ((eff - base) / eff)
+                            self.totalTimeSavedByTrimSeconds += saved
+                        }
+                    }
+
+                    // Opt-in Shadowing Sentence A-B Loop
+                    if let loop = self.loopRange, self.isPlaying, sec >= loop.end {
+                        self.seek(to: loop.start)
+                        return
+                    }
+
+                    // Non-Destructive AI Sponsor Auto-Skip
+                    if self.autoSkipSponsorsEnabled,
+                       self.isPlaying,
+                       self.loopRange == nil,
+                       !self.activeSponsorSegments.isEmpty,
+                       let sponsor = self.activeSponsorSegments.first(where: { seg in
+                           sec >= seg.start && sec < seg.end - 1.5 && !self.skippedSponsorIDs.contains(seg.id)
+                       }) {
+                        self.skippedSponsorIDs.insert(sponsor.id)
+                        let previousTime = sec
+                        self.seek(to: sponsor.end)
+                        self.onSponsorSkipped?(sponsor, previousTime)
+                        return
+                    }
+
                     if abs(sec - self.lastSavedTick) >= 5 {
                         self.lastSavedTick = sec
                         self.persistCurrentTime()
@@ -613,6 +766,10 @@ final class AudioPlayerEngine {
     private func persistCurrentTime() {
         guard let trackID = currentTrack?.id else { return }
         SharedConfigStore.shared.savePlaybackPosition(currentTime, for: trackID)
+        if abs(totalTimeSavedByTrimSeconds - lastSavedTrimTotal) >= 1.0 {
+            lastSavedTrimTotal = totalTimeSavedByTrimSeconds
+            SharedConfigStore.shared.totalTimeSavedByTrimSeconds = totalTimeSavedByTrimSeconds
+        }
         onProgressUpdate?(trackID, currentTime, duration)
     }
 
@@ -753,8 +910,8 @@ final class AudioPlayerEngine {
             MPMediaItemPropertyTitle: track.title,
             MPMediaItemPropertyArtist: track.podcastTitle,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(playbackRate) : 0.0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(playbackRate)
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(effectivePlaybackRate) : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(effectivePlaybackRate)
         ]
         if duration.isFinite && duration > 0 {
             info[MPMediaItemPropertyPlaybackDuration] = duration

@@ -200,9 +200,9 @@ class TestSynthesizeEngine(unittest.TestCase):
             self.assertIsNone(cfg.api_key)
 
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant"}, clear=True):
-            cfg = resolve_llm_config("anthropic:claude-sonnet-4-20250514")
+            cfg = resolve_llm_config("anthropic:claude-sonnet-5-5")
             self.assertEqual(cfg.provider, "anthropic")
-            self.assertEqual(cfg.model, "claude-sonnet-4-20250514")
+            self.assertEqual(cfg.model, "claude-sonnet-5-5")
 
         with self.assertRaises(SynthesisError):
             resolve_llm_config("unknown:model")
@@ -232,7 +232,7 @@ class TestSynthesizeEngine(unittest.TestCase):
         with patch("podcast_pipeline.synthesize.urlopen", side_effect=fake_urlopen):
             oa_cfg = LLMConfig(
                 provider="openai",
-                model="gpt-4o-mini",
+                model="gpt-6.2-sol",
                 base_url="https://api.openai.com/v1/chat/completions",
                 api_key="sk-123",
             )
@@ -242,7 +242,7 @@ class TestSynthesizeEngine(unittest.TestCase):
 
             ant_cfg = LLMConfig(
                 provider="anthropic",
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-5-5",
                 base_url="https://api.anthropic.com/v1/messages",
                 api_key="sk-ant",
             )
@@ -468,7 +468,7 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(a_tr.command, "transcribe")
         self.assertEqual(a_tr.num_speakers, 2)
 
-        a_syn = parser.parse_args(["synthesize", "episodes/ep1", "--llm", "anthropic:claude-sonnet-4-20250514", "--bilingual"])
+        a_syn = parser.parse_args(["synthesize", "episodes/ep1", "--llm", "anthropic:claude-sonnet-5-5", "--bilingual"])
         self.assertEqual(a_syn.command, "synthesize")
         self.assertTrue(a_syn.bilingual)
 

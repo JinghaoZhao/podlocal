@@ -396,12 +396,16 @@ public struct EpisodeNotes: Codable, Sendable {
     public let highlights: [EpisodeHighlight]
     public let mindmap: [MindmapPart]
     public let chapters: [EpisodeChapter]
+    public let sponsorSegments: [SponsorSegment]
+    public let resources: [MentionedResource]
     public let synthesisSource: String?
 
     enum CodingKeys: String, CodingKey {
         case isBilingual = "is_bilingual"
         case targetLanguage = "target_language"
         case speakers, summary, takeaways, qas, keywords, highlights, mindmap, chapters
+        case sponsorSegments = "sponsor_segments"
+        case resources
         case synthesisSource = "synthesis_source"
     }
 
@@ -416,6 +420,8 @@ public struct EpisodeNotes: Codable, Sendable {
         highlights: [EpisodeHighlight] = [],
         mindmap: [MindmapPart] = [],
         chapters: [EpisodeChapter] = [],
+        sponsorSegments: [SponsorSegment] = [],
+        resources: [MentionedResource] = [],
         synthesisSource: String? = nil
     ) {
         self.isBilingual = isBilingual
@@ -428,6 +434,8 @@ public struct EpisodeNotes: Codable, Sendable {
         self.highlights = highlights
         self.mindmap = mindmap
         self.chapters = chapters
+        self.sponsorSegments = sponsorSegments
+        self.resources = resources
         self.synthesisSource = synthesisSource
     }
 
@@ -443,6 +451,8 @@ public struct EpisodeNotes: Codable, Sendable {
         highlights = (try? c.decode([EpisodeHighlight].self, forKey: .highlights)) ?? []
         mindmap = (try? c.decode([MindmapPart].self, forKey: .mindmap)) ?? []
         chapters = (try? c.decode([EpisodeChapter].self, forKey: .chapters)) ?? []
+        sponsorSegments = (try? c.decode([SponsorSegment].self, forKey: .sponsorSegments)) ?? []
+        resources = (try? c.decode([MentionedResource].self, forKey: .resources)) ?? []
         synthesisSource = try? c.decode(String.self, forKey: .synthesisSource)
     }
 
@@ -1364,6 +1374,211 @@ public enum DownloadState: Equatable, Sendable {
     case downloading(progress: Double)
     case downloaded(fileSizeBytes: Int64)
     case failed(String)
+}
+
+// MARK: - v1.3 Blue-Ocean Feature Models (Sponsors, Resources Vault, Study Cards, Briefing, Private RSS, ABS)
+
+public struct SponsorSegment: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let start: Double
+    public let end: Double
+    public let label: String
+
+    public init(id: String? = nil, start: Double, end: Double, label: String = "Sponsor") {
+        let resolvedID = (id?.isEmpty == false) ? id! : "sponsor-\(Int(start))-\(Int(end))"
+        self.id = resolvedID
+        self.start = start
+        self.end = end
+        self.label = label.isEmpty ? "Sponsor" : label
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let s = (try? c.decode(Double.self, forKey: .start)) ?? 0
+        let e = (try? c.decode(Double.self, forKey: .end)) ?? s
+        let lbl = (try? c.decode(String.self, forKey: .label)) ?? "Sponsor"
+        let rawID = try? c.decode(String.self, forKey: .id)
+        self.init(id: rawID, start: s, end: e, label: lbl)
+    }
+
+    public var durationSeconds: Double {
+        max(0, end - start)
+    }
+
+    public var durationFormatted: String {
+        TimeFormatting.formatSeconds(durationSeconds)
+    }
+}
+
+public struct MentionedResource: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let category: String // "book", "paper", "tool", "person", "link"
+    public let context: String
+    public let time: String?
+    public let start: Double?
+    public let url: String?
+
+    public init(
+        id: String? = nil,
+        title: String,
+        category: String = "tool",
+        context: String = "",
+        time: String? = nil,
+        start: Double? = nil,
+        url: String? = nil
+    ) {
+        self.id = (id?.isEmpty == false) ? id! : "\(category.lowercased())-\(title.lowercased())"
+        self.title = title
+        self.category = category.lowercased()
+        self.context = context
+        self.time = time
+        self.start = start
+        self.url = url
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let t = (try? c.decode(String.self, forKey: .title)) ?? "Resource"
+        let cat = (try? c.decode(String.self, forKey: .category)) ?? "tool"
+        let ctx = (try? c.decode(String.self, forKey: .context)) ?? ""
+        let tm = try? c.decode(String.self, forKey: .time)
+        let st = try? c.decode(Double.self, forKey: .start)
+        let link = try? c.decode(String.self, forKey: .url)
+        let rawID = try? c.decode(String.self, forKey: .id)
+        self.init(id: rawID, title: t, category: cat, context: ctx, time: tm, start: st, url: link)
+    }
+
+    public var iconName: String {
+        switch category.lowercased() {
+        case "book": return "book.closed.fill"
+        case "paper": return "doc.text.magnifyingglass"
+        case "tool": return "wrench.and.screwdriver.fill"
+        case "person": return "person.fill"
+        default: return "link"
+        }
+    }
+
+    public var displayCategory: String {
+        switch category.lowercased() {
+        case "book": return "Book"
+        case "paper": return "Paper"
+        case "tool": return "Tool"
+        case "person": return "Person"
+        default: return "Link"
+        }
+    }
+}
+
+public struct SavedStudyCard: Codable, Identifiable, Hashable, Sendable {
+    public let id: UUID
+    public let episodeID: String
+    public let episodeTitle: String
+    public let front: String
+    public let back: String
+    public let speaker: String
+    public let time: String
+    public let createdAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        episodeID: String,
+        episodeTitle: String,
+        front: String,
+        back: String,
+        speaker: String,
+        time: String,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.episodeID = episodeID
+        self.episodeTitle = episodeTitle
+        self.front = front
+        self.back = back
+        self.speaker = speaker
+        self.time = time
+        self.createdAt = createdAt
+    }
+}
+
+public struct BriefingPick: Codable, Identifiable, Hashable, Sendable {
+    public var id: String { "\(episodeID)-\(title.prefix(32))" }
+    public let episodeID: String
+    public let title: String
+    public let podcastTitle: String
+    public let reason: String
+    public let durationFormatted: String?
+    public let isRSSInbox: Bool
+    public let audioURL: String?
+
+    public init(
+        episodeID: String,
+        title: String,
+        podcastTitle: String,
+        reason: String,
+        durationFormatted: String? = nil,
+        isRSSInbox: Bool = false,
+        audioURL: String? = nil
+    ) {
+        self.episodeID = episodeID
+        self.title = title
+        self.podcastTitle = podcastTitle
+        self.reason = reason
+        self.durationFormatted = durationFormatted
+        self.isRSSInbox = isRSSInbox
+        self.audioURL = audioURL
+    }
+}
+
+public struct MorningBriefingDigest: Codable, Sendable {
+    public let generatedAt: Date
+    public let headline: String
+    public let mustListen: [BriefingPick]
+    public let crossShowThemes: [String]
+    public let skipOrSkim: [BriefingPick]
+
+    public init(
+        generatedAt: Date = Date(),
+        headline: String,
+        mustListen: [BriefingPick],
+        crossShowThemes: [String],
+        skipOrSkim: [BriefingPick]
+    ) {
+        self.generatedAt = generatedAt
+        self.headline = headline
+        self.mustListen = mustListen
+        self.crossShowThemes = crossShowThemes
+        self.skipOrSkim = skipOrSkim
+    }
+}
+
+public struct PrivateFeedAuth: Codable, Hashable, Sendable {
+    public let username: String
+    public let password: String
+
+    public init(username: String, password: String) {
+        self.username = username
+        self.password = password
+    }
+
+    public var basicAuthHeaderValue: String? {
+        let trimmedUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedUser.isEmpty || !password.isEmpty else { return nil }
+        let raw = "\(trimmedUser):\(password)"
+        return "Basic \(Data(raw.utf8).base64EncodedString())"
+    }
+}
+
+public struct ABSConnectionConfig: Codable, Hashable, Sendable {
+    public let serverURL: String
+    public let isConnected: Bool
+    public let username: String?
+
+    public init(serverURL: String, isConnected: Bool = false, username: String? = nil) {
+        self.serverURL = serverURL
+        self.isConnected = isConnected
+        self.username = username
+    }
 }
 
 // MARK: - Formatting Helpers

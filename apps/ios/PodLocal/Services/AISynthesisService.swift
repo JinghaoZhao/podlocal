@@ -285,10 +285,18 @@ enum AISynthesisService {
           ],
           "chapters": [
             { "title": "Chapter Title", "title_zh": null, "time": "00:00", "start": 0, "summary": "1-sentence chapter recap", "summary_zh": null }
+          ],
+          "sponsor_segments": [
+            { "start": 0, "end": 0, "label": "Sponsor Name" }
+          ],
+          "resources": [
+            { "title": "Book, Paper, or Tool Name", "category": "book", "context": "Why it was mentioned", "time": "00:00", "start": 0, "url": null }
           ]
         }
         Requirements:
         - Produce 4-6 crisp takeaways, 3-5 Q&As, 5-8 glossary keywords, 3-5 highlights, 2-3 mindmap parts, and 3-6 logical chapters.
+        - Extract any clearly mentioned books, research papers, software tools, or notable websites into `resources` (category: "book", "paper", "tool", "person", or "link"). Leave `[]` if none.
+        - Extract any clear ad reads / sponsor reads with start/end seconds into `sponsor_segments`. Leave `[]` if none.
         - \(bilingualRule)
         - Stay strictly faithful to the provided material; do not invent facts.
         """
@@ -328,7 +336,145 @@ enum AISynthesisService {
             highlights: decoded.highlights,
             mindmap: decoded.mindmap,
             chapters: mergedChapters,
+            sponsorSegments: decoded.sponsorSegments.filter { $0.end > $0.start + 3 },
+            resources: decoded.resources,
             synthesisSource: synthesisSource
+        )
+    }
+
+    // MARK: - 2b. Morning Briefing Cross-Subscription Daily Digest
+
+    static func generateMorningBriefing(
+        libraryEpisodes: [EpisodeDetail],
+        inboxEpisodes: [RSSEpisode]
+    ) async -> MorningBriefingDigest {
+        // Build compact source pool across latest inbox + library
+        var pool: [(id: String, title: String, show: String, summary: String, dur: String?, isInbox: Bool, audio: String?)] = []
+        for ep in inboxEpisodes.prefix(8) {
+            pool.append((ep.id, ep.title, ep.showTitle, ep.summary, ep.durationFormatted, true, ep.audioURL))
+        }
+        for detail in libraryEpisodes.prefix(6) {
+            let sum = detail.notes.summary?.text ?? detail.metadata.podcast?.description ?? ""
+            pool.append((detail.episodeID, detail.displayTitle, detail.podcastTitle, String(sum.prefix(320)), detail.durationFormatted, false, detail.audioURL))
+        }
+
+        guard !pool.isEmpty else {
+            return MorningBriefingDigest(
+                headline: "Your Morning Briefing is Ready to Personalize",
+                mustListen: [],
+                crossShowThemes: ["Subscribe to shows in Discover to receive daily cross-show briefings."],
+                skipOrSkim: []
+            )
+        }
+
+        let cfg = SharedConfigStore.shared
+        let preset = AIProviderPreset.preset(for: cfg.aiProviderID)
+        let baseURL = cfg.customBaseURL(for: preset.id)
+        let model = cfg.customModel(for: preset.id)
+        let apiKey = cfg.aiAPIKey(for: preset.id)
+
+        if !baseURL.isEmpty && (!preset.requiresAPIKey || !apiKey.isEmpty) {
+            let listing = pool.enumerated().map { idx, item in
+                "[\(idx)] ID=\(item.id) | Show=\(item.show) | Title=\(item.title) | Dur=\(item.dur ?? "N/A") | Summary=\(item.summary)"
+            }.joined(separator: "\n")
+
+            let sys = """
+            You are a sharp podcast editor creating a 3-minute Morning Briefing across the user's podcasts.
+            Return ONLY raw JSON:
+            {
+              "headline": "Punchy 1-sentence theme for today's queue",
+              "must_listen": [
+                { "index": 0, "reason": "1-sentence high-signal reason to listen" }
+              ],
+              "cross_show_themes": ["Theme connecting multiple shows"],
+              "skip_or_skim": [
+                { "index": 1, "reason": "1-sentence takeaway so the user can safely skip or skim" }
+              ]
+            }
+            Pick up to 3 must_listen items, 2-4 cross_show_themes, and up to 3 skip_or_skim items.
+            """
+
+            if let reply = try? await callChatCompletion(
+                preset: preset,
+                baseURL: baseURL,
+                model: model,
+                apiKey: apiKey,
+                systemPrompt: sys,
+                userPrompt: listing,
+                maxTokens: 1200
+            ) {
+                let jsonStr = extractJSONObject(from: reply)
+                if let data = jsonStr.data(using: .utf8),
+                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    let headline = (obj["headline"] as? String) ?? "Today's Podcast Briefing"
+                    let themes = (obj["cross_show_themes"] as? [String]) ?? []
+
+                    func parsePicks(_ raw: Any?) -> [BriefingPick] {
+                        guard let arr = raw as? [[String: Any]] else { return [] }
+                        return arr.compactMap { row in
+                            guard let idx = row["index"] as? Int, idx >= 0, idx < pool.count else { return nil }
+                            let item = pool[idx]
+                            let reason = (row["reason"] as? String) ?? item.summary
+                            return BriefingPick(
+                                episodeID: item.id,
+                                title: item.title,
+                                podcastTitle: item.show,
+                                reason: reason,
+                                durationFormatted: item.dur,
+                                isRSSInbox: item.isInbox,
+                                audioURL: item.audio
+                            )
+                        }
+                    }
+
+                    let must = parsePicks(obj["must_listen"])
+                    let skim = parsePicks(obj["skip_or_skim"])
+                    if !must.isEmpty || !skim.isEmpty {
+                        return MorningBriefingDigest(
+                            headline: headline,
+                            mustListen: must,
+                            crossShowThemes: themes,
+                            skipOrSkim: skim
+                        )
+                    }
+                }
+            }
+        }
+
+        // Instant zero-key offline briefing fallback
+        let topPicks = pool.prefix(3).map { item in
+            BriefingPick(
+                episodeID: item.id,
+                title: item.title,
+                podcastTitle: item.show,
+                reason: item.summary.isEmpty ? "Fresh episode ready in your library." : String(item.summary.prefix(150)),
+                durationFormatted: item.dur,
+                isRSSInbox: item.isInbox,
+                audioURL: item.audio
+            )
+        }
+        let skimPicks = pool.dropFirst(3).prefix(3).map { item in
+            BriefingPick(
+                episodeID: item.id,
+                title: item.title,
+                podcastTitle: item.show,
+                reason: item.summary.isEmpty ? "Queue for later or skim the AI notes." : String(item.summary.prefix(130)),
+                durationFormatted: item.dur,
+                isRSSInbox: item.isInbox,
+                audioURL: item.audio
+            )
+        }
+        let uniqueShows = Array(Set(pool.map(\.show))).prefix(3)
+        let themes = [
+            "Covering \(pool.count) recent episodes across \(uniqueShows.joined(separator: ", "))",
+            "Connect a free Gemini or Groq key in Settings to synthesize AI cross-show trends."
+        ]
+
+        return MorningBriefingDigest(
+            headline: "Today's \(pool.count)-Episode Briefing",
+            mustListen: Array(topPicks),
+            crossShowThemes: themes,
+            skipOrSkim: Array(skimPicks)
         )
     }
 

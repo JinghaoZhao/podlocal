@@ -139,6 +139,55 @@ enum EpisodeExporter {
                 lines.append("")
             }
         }
+        if !d.notes.resources.isEmpty {
+            lines.append("## Mentioned Books, Papers & Tools")
+            for res in d.notes.resources {
+                let ts = res.time.map { " [\($0)]" } ?? ""
+                let link = res.url.map { " (\($0))" } ?? ""
+                let ctx = res.context.isEmpty ? "" : " — \(res.context)"
+                lines.append("- **[\(res.displayCategory)] [[\(res.title)]]**\(ts)\(ctx)\(link)")
+            }
+            lines.append("")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func exportStudyCardsToAnkiTSV(_ cards: [SavedStudyCard]) -> String {
+        var lines = [
+            "#separator:tab",
+            "#html:false",
+            "#deck:PodLocal::Shadowing"
+        ]
+        func clean(_ s: String) -> String {
+            s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
+        }
+        for card in cards {
+            let meta = "\(card.episodeTitle) [\(card.time)]"
+            let back = card.back.isEmpty ? meta : "\(card.back) — \(meta)"
+            lines.append("\(clean(card.front))\t\(clean(back))\tpodlocal shadowing")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func exportResourcesVaultToObsidian(
+        _ items: [(episodeTitle: String, podcastTitle: String, resource: MentionedResource)]
+    ) -> String {
+        var lines = [
+            "---",
+            "title: \"PodLocal Books, Papers & Tools Vault\"",
+            "tags: [podcast, resources, podlocal]",
+            "---",
+            "",
+            "# Mentioned Books, Papers & Tools",
+            ""
+        ]
+        for entry in items {
+            let r = entry.resource
+            let ts = r.time.map { " @ \($0)" } ?? ""
+            let urlPart = r.url.map { " — \($0)" } ?? ""
+            let ctx = r.context.isEmpty ? "" : " — \(r.context)"
+            lines.append("- **[\(r.displayCategory)] [[\(r.title)]]**\(ctx) (*\(entry.podcastTitle)* · \(entry.episodeTitle)\(ts))\(urlPart)")
+        }
         return lines.joined(separator: "\n")
     }
 

@@ -43,8 +43,8 @@ DEFAULT_PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "podwise
 DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
-DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
-DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-20250514"
+DEFAULT_OPENAI_MODEL = "gpt-6.2-sol"
+DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5"
 DEFAULT_OLLAMA_MODEL = "qwen3:8b"
 DEFAULT_MAX_TRANSCRIPT_CHARS = 48_000
 DEFAULT_TURN_BATCH_CHARS = 12_000
@@ -52,11 +52,11 @@ DEFAULT_TURN_BATCH_SIZE = 28
 
 _PREFERRED_OLLAMA_PREFIXES = (
     "qwen3",
+    "gemma4",
+    "llama4",
+    "deepseek-r1",
     "qwen2.5",
     "llama3.3",
-    "llama3.2",
-    "llama3.1",
-    "gemma3",
     "deepseek",
     "mistral",
 )
@@ -218,9 +218,9 @@ def resolve_llm_config(
             "  1. Web UI Settings: open PodLocal -> Settings (⚙️) to pick Ollama, Gemini Free Tier, DeepSeek, or OpenRouter\n"
             "  2. Local Ollama (100% free & private): run `ollama serve && ollama pull qwen3:8b`, "
             "then pass `--llm ollama:qwen3:8b`\n"
-            "  3. OpenAI-compatible API (Gemini / DeepSeek / OpenRouter / OpenAI / LM Studio): "
-            "export `OPENAI_API_KEY` (or `GEMINI_API_KEY` / `DEEPSEEK_API_KEY`), then pass `--llm openai:gpt-4o-mini`\n"
-            "  4. Anthropic Claude: export `ANTHROPIC_API_KEY`, then pass `--llm anthropic:claude-sonnet-4-20250514`"
+            "  3. OpenAI-compatible API (Gemini / DeepSeek / OpenRouter / Groq / OpenAI / LM Studio): "
+            "export `OPENAI_API_KEY` (or `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` / `GROQ_API_KEY`), then pass `--llm openai:gpt-6.2-sol`\n"
+            "  4. Anthropic Claude: export `ANTHROPIC_API_KEY`, then pass `--llm anthropic:claude-sonnet-5-5`"
         )
 
     if ":" in spec:
@@ -835,6 +835,75 @@ def normalize_notes_for_ui(
     else:
         norm_target_lang = None
 
+    # Optional v1.3 Sponsor Segments: [{start, end, label}]
+    sponsor_segments_out: List[Dict[str, Any]] = []
+    for seg in (src.get("sponsor_segments") or src.get("sponsorSegments") or []):
+        if not isinstance(seg, dict):
+            continue
+        s_start = parse_seconds(seg.get("start"))
+        s_end = parse_seconds(seg.get("end"))
+        if s_start is None or s_end is None or s_end <= s_start:
+            continue
+        label = _first_str(seg, ("label", "title", "sponsor", "name")) or "Sponsor"
+        sponsor_segments_out.append(
+            {
+                "start": round(max(0.0, float(s_start)), 3),
+                "end": round(float(s_end), 3),
+                "label": label,
+            }
+        )
+    sponsor_segments_out.sort(key=lambda item: item["start"])
+
+    # Optional v1.3 Mentioned Resources (Books, Papers, Tools, Links)
+    _resource_cat_map = {
+        "book": "Book",
+        "books": "Book",
+        "paper": "Paper",
+        "papers": "Paper",
+        "research": "Paper",
+        "tool": "Tool",
+        "tools": "Tool",
+        "app": "Tool",
+        "software": "Tool",
+        "repo": "Tool",
+        "project": "Tool",
+        "link": "Link",
+        "links": "Link",
+        "website": "Link",
+        "article": "Article",
+        "blog": "Article",
+        "podcast": "Podcast",
+        "video": "Video",
+    }
+    resources_out: List[Dict[str, Any]] = []
+    for res in (src.get("resources") or src.get("mentioned_resources") or []):
+        if not isinstance(res, dict):
+            continue
+        r_title = _first_str(res, ("title", "name"))
+        if not r_title:
+            continue
+        raw_cat = _first_str(res, ("category", "type", "kind")) or "Link"
+        r_cat = _resource_cat_map.get(raw_cat.lower(), raw_cat)
+        r_ctx = _first_str(res, ("context", "description", "note", "reason"))
+        raw_ts = res.get("start")
+        if raw_ts is None:
+            raw_ts = res.get("start_seconds")
+        if raw_ts is None:
+            raw_ts = res.get("time") if res.get("time") is not None else res.get("timestamp")
+        r_secs = parse_seconds(raw_ts) or 0.0
+        raw_url = _first_str(res, ("url", "link", "href"))
+        r_url = raw_url if raw_url.startswith(("http://", "https://")) else None
+        resources_out.append(
+            {
+                "title": r_title,
+                "category": r_cat,
+                "context": r_ctx,
+                "time": format_hhmmss(r_secs),
+                "start": round(max(0.0, float(r_secs)), 3),
+                "url": r_url,
+            }
+        )
+
     return {
         "schema_version": str(src.get("schema_version") or "1.0"),
         "episode_id": episode_id,
@@ -851,6 +920,8 @@ def normalize_notes_for_ui(
         "highlights": highlights_out,
         "mindmap": mindmap_out,
         "chapters": chapters_out,
+        "sponsor_segments": sponsor_segments_out,
+        "resources": resources_out,
     }
 
 
@@ -1152,6 +1223,15 @@ def synthesize_notes(
         + spec_text
     )
 
+    v13_extras_directive = (
+        "Also include two optional structured arrays when relevant (or empty `[]` if none appear):\n"
+        '- `"sponsor_segments"`: `[{"start": <seconds>, "end": <seconds>, "label": "<Sponsor / Ad Read>"}]` '
+        "for any clear sponsor/ad reads detected in the transcript.\n"
+        '- `"resources"`: `[{"title": "<Book/Paper/Tool/Link>", "category": "Book|Paper|Tool|Link", '
+        '"context": "<1-sentence why mentioned>", "time": "HH:MM:SS", "start": <seconds>, "url": "<https://... or null>"}]` '
+        "for specific books, research papers, software tools, or URLs explicitly discussed."
+    )
+
     if not needs_chunking:
         if verbose:
             print(
@@ -1160,6 +1240,7 @@ def synthesize_notes(
             )
         user_prompt = (
             f"Mode requirement: {mode_directive}\n\n"
+            f"Optional v1.3 metadata:\n{v13_extras_directive}\n\n"
             f"Episode metadata:\n```json\n{json.dumps(compact_meta, ensure_ascii=False, indent=2)}\n```\n\n"
             f"Shownotes:\n{shownotes_clipped or '(none)'}\n\n"
             f"Transcript ({len(raw_turns)} turns):\n{formatted_full}\n\n"
@@ -1205,9 +1286,10 @@ def synthesize_notes(
     sampled = _sample_turns_for_overview(raw_turns, max_chars=max_transcript_chars)
     overview_prompt = (
         f"Mode requirement: {mode_directive}\n"
+        f"Optional v1.3 metadata:\n{v13_extras_directive}\n"
         "Because this episode is long, generate the global structured notes and chapter outline now: "
         "`schema_version`, `episode_id`, `is_bilingual`, `target_language`, `speaker_map`, `summary`, `takeaways`, "
-        "`qas`, `keywords`, `highlights`, `mindmap`, and `chapters` (with `title`, `title_zh`, "
+        "`qas`, `keywords`, `highlights`, `mindmap`, `sponsor_segments`, `resources`, and `chapters` (with `title`, `title_zh`, "
         "`time`, `start`, `summary`, `summary_zh`, and `turns: []` — full turns will be merged in Pass 2).\n\n"
         f"Episode metadata:\n```json\n{json.dumps(compact_meta, ensure_ascii=False, indent=2)}\n```\n\n"
         f"Shownotes:\n{shownotes_clipped or '(none)'}\n\n"
