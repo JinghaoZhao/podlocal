@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PodLocal — Escucha una vez. Recuerda siempre.</title>
-  <meta name="description" content="PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone: convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo, sin suscripción mensual." />
+  <title>PodLocal: Escucha una vez. Recuerda siempre.</title>
+  <meta name="description" content="PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone que convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo sin suscripción." />
   <meta name="author" content="Mad Vincent" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-  <meta name="theme-color" content="#06070c" />
+  <meta name="theme-color" content="#07111c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="PodLocal" />
@@ -28,15 +28,15 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="PodLocal" />
   <meta property="og:url" content="https://podlocal.madvincent.app/es/" />
-  <meta property="og:title" content="PodLocal — Escucha una vez. Recuerda siempre." />
-  <meta property="og:description" content="PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone: convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo, sin suscripción mensual." />
+  <meta property="og:title" content="PodLocal: Escucha una vez. Recuerda siempre." />
+  <meta property="og:description" content="PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone que convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo sin suscripción." />
   <meta property="og:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
-  <meta property="og:image:alt" content="PodLocal — App gratuita y privada de notas de podcast para Mac y iPhone" />
+  <meta property="og:image:alt" content="PodLocal app gratuita y privada de notas de podcast para Mac y iPhone" />
   <meta property="og:locale" content="es_ES" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="PodLocal — Escucha una vez. Recuerda siempre." />
-  <meta name="twitter:description" content="PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone: convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo, sin suscripción mensual." />
+  <meta name="twitter:title" content="PodLocal: Escucha una vez. Recuerda siempre." />
+  <meta name="twitter:description" content="PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone que convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo sin suscripción." />
   <meta name="twitter:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
 
   <link rel="manifest" href="../manifest.json" />
@@ -45,7 +45,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../css/site.css" />
 
   <script type="application/ld+json">
@@ -57,7 +57,7 @@
       "@id": "https://podlocal.madvincent.app/es/#website",
       "url": "https://podlocal.madvincent.app/es/",
       "name": "PodLocal",
-      "description": "PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone: convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo, sin suscripción mensual.",
+      "description": "PodLocal es tu compañero gratuito y privado de podcasts para Mac y iPhone que convierte episodios largos en ideas clave, subtítulos bilingües y respuestas con marca de tiempo sin suscripción.",
       "inLanguage": "es"
     },
     {
@@ -159,7 +159,7 @@
     <header class="nav-header">
       <div class="nav-inner">
         <a class="brand" href="./">
-          <img src="../icon.svg" alt="" width="24" height="24" />
+          <img src="../icon.svg" alt="" width="26" height="26" />
           <span>PodLocal</span>
         </a>
 
@@ -172,11 +172,11 @@
         <div class="nav-right">
           <button
             type="button"
-            class="pill-btn"
+            class="nav-control"
             data-audio-toggle
             aria-pressed="false"
             data-label-off="Sonido"
-            data-label-on="Activo"
+            data-label-on="Sonido activo"
           >
             <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
             <span data-audio-label>Sonido</span>
@@ -185,7 +185,7 @@
           <div class="lang-menu">
             <button
               type="button"
-              class="pill-btn"
+              class="nav-control"
               data-lang-trigger
               aria-haspopup="true"
               aria-expanded="false"
@@ -195,18 +195,18 @@
               <span aria-hidden="true">▾</span>
             </button>
             <div class="lang-dropdown" role="menu">
-              <a class="lang-option" href="../" hreflang="en" lang="en" data-set-lang="en"><span>English</span><small>EN</small></a>
-              <a class="lang-option" href="../zh/" hreflang="zh-CN" lang="zh-CN" data-set-lang="zh"><span>简体中文</span><small>中文</small></a>
-              <a class="lang-option" href="../ja/" hreflang="ja" lang="ja" data-set-lang="ja"><span>日本語</span><small>日本語</small></a>
-              <a class="lang-option" href="../ko/" hreflang="ko" lang="ko" data-set-lang="ko"><span>한국어</span><small>한국어</small></a>
-              <a class="lang-option is-current" href="../es/" hreflang="es" lang="es" data-set-lang="es" aria-current="page"><span>Español</span><small>ES</small></a>
-              <a class="lang-option" href="../fr/" hreflang="fr" lang="fr" data-set-lang="fr"><span>Français</span><small>FR</small></a>
-              <a class="lang-option" href="../de/" hreflang="de" lang="de" data-set-lang="de"><span>Deutsch</span><small>DE</small></a>
-              <a class="lang-option" href="../pt/" hreflang="pt" lang="pt" data-set-lang="pt"><span>Português</span><small>PT</small></a>
+              <a class="lang-option" href="../" hreflang="en" lang="en" data-set-lang="en">English</a>
+              <a class="lang-option" href="../zh/" hreflang="zh-CN" lang="zh-CN" data-set-lang="zh">简体中文</a>
+              <a class="lang-option" href="../ja/" hreflang="ja" lang="ja" data-set-lang="ja">日本語</a>
+              <a class="lang-option" href="../ko/" hreflang="ko" lang="ko" data-set-lang="ko">한국어</a>
+              <a class="lang-option is-current" href="../es/" hreflang="es" lang="es" data-set-lang="es" aria-current="page">Español</a>
+              <a class="lang-option" href="../fr/" hreflang="fr" lang="fr" data-set-lang="fr">Français</a>
+              <a class="lang-option" href="../de/" hreflang="de" lang="de" data-set-lang="de">Deutsch</a>
+              <a class="lang-option" href="../pt/" hreflang="pt" lang="pt" data-set-lang="pt">Português</a>
             </div>
           </div>
 
-          <a class="cta-btn" href="#start">Descargar gratis</a>
+          <a class="nav-cta" href="#start">Descargar</a>
         </div>
       </div>
     </header>
@@ -214,24 +214,18 @@
     <main>
       <section class="hero" id="top">
         <div class="container">
-          <div class="hero-copy">
-            <p class="eyebrow">Gratis para siempre · Privado · Mac y iPhone</p>
-            <h1 class="hero-title">Escucha una vez. <span class="accent-text">Recuerda siempre.</span></h1>
-            <p class="hero-sub">Convierte cualquier podcast en ideas claras, subtítulos bilingües y respuestas al instante — en privado en tu Mac y iPhone, sin cuotas mensuales.</p>
-            <div class="hero-actions">
-              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Descargar para Mac</a>
-              <a class="btn-secondary" href="#start">App para iPhone</a>
-            </div>
+          <div class="hero-inner">
+            <h1 class="hero-title">Escucha una vez. Recuerda siempre.</h1>
+            <p class="hero-sub">Convierte cualquier podcast en ideas claras, subtítulos bilingües y respuestas al instante en tu Mac y iPhone, gratis para siempre.</p>
+            <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases" target="_blank" rel="noopener noreferrer">Descargar para Mac</a>
           </div>
         </div>
-        <a class="scroll-cue" href="#story">Desliza para explorar</a>
       </section>
 
       <section class="story-section" id="story" aria-label="Experiencia del producto">
         <div class="container">
           <article class="beat reveal">
             <div class="beat-copy">
-              <p class="beat-kicker">01 · Sin olvidar nada</p>
               <h2 class="beat-title">Dos horas de charla, guardadas en menos de un minuto.</h2>
               <p class="beat-body">Las mejores conversaciones no deberían esfumarse al día siguiente. Desde Apple Podcasts, Spotify o YouTube, PodLocal extrae ideas clave, capítulos y un mapa visual en tu propio dispositivo.</p>
             </div>
@@ -251,23 +245,22 @@
 
           <article class="beat is-reversed reveal">
             <div class="beat-copy">
-              <p class="beat-kicker">02 · Podcasts sin fronteras</p>
               <h2 class="beat-title">Sigue podcasts en otros idiomas sin perder el hilo.</h2>
               <p class="beat-body">Lee lado a lado en nueve idiomas, capta cada matiz en inglés, japonés o chino y convierte frases valiosas en tarjetas de Anki con un toque.</p>
             </div>
             <div class="beat-visual">
-              <div class="glass-card">
-                <div class="lang-pills" role="group" aria-label="Elegir idioma">
-                  <button type="button" class="lang-pill is-active" aria-pressed="true" data-lang-pick="en" data-lang-code="en" data-trans="Most people listen to two hours of great conversation and forget it by morning. Keep the three minutes that change how you think.">English</button>
-                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="zh" data-lang-code="zh-CN" data-trans="大多数人听了两小时精彩对谈，第二天早晨就忘了。真正值得留下的，是那改变你思考方式的三分钟。">中文</button>
-                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="fr" data-lang-code="fr" data-trans="On écoute deux heures de grande conversation pour presque tout oublier le lendemain. Gardez les trois minutes qui changent votre regard.">Français</button>
-                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="pt" data-lang-code="pt" data-trans="A maioria ouve duas horas de uma ótima conversa e esquece na manhã seguinte. Guarde os três minutos que mudam sua forma de pensar.">Português</button>
-                  <button type="button" class="lang-pill" aria-pressed="false" data-lang-pick="none" data-lang-code="" data-trans="">Solo original</button>
+              <div class="studio-panel">
+                <div class="segmented-bar" role="tablist" aria-label="Elegir idioma">
+                  <button type="button" role="tab" class="seg-tab is-active" aria-selected="true" aria-pressed="true" data-lang-pick="en" data-lang-code="en" data-trans="Most people listen to two hours of great conversation and forget it by morning. Keep the three minutes that change how you think.">English</button>
+                  <button type="button" role="tab" class="seg-tab" aria-selected="false" aria-pressed="false" data-lang-pick="zh" data-lang-code="zh-CN" data-trans="大多数人听了两小时精彩对谈，第二天早晨就忘了。真正值得留下的，是那改变你思考方式的三分钟。">中文</button>
+                  <button type="button" role="tab" class="seg-tab" aria-selected="false" aria-pressed="false" data-lang-pick="fr" data-lang-code="fr" data-trans="On écoute deux heures de grande conversation pour presque tout oublier le lendemain. Gardez les trois minutes qui changent votre regard.">Français</button>
+                  <button type="button" role="tab" class="seg-tab" aria-selected="false" aria-pressed="false" data-lang-pick="pt" data-lang-code="pt" data-trans="A maioria ouve duas horas de uma ótima conversa e esquece na manhã seguinte. Guarde os três minutos que mudam sua forma de pensar.">Português</button>
+                  <button type="button" role="tab" class="seg-tab" aria-selected="false" aria-pressed="false" data-lang-pick="none" data-lang-code="" data-trans="">Original</button>
                 </div>
-                <div class="quote-card">
+                <div class="panel-body">
                   <p class="quote-orig" lang="es">La mayoría escucha dos horas de gran conversación y las olvida al amanecer. Guarda los tres minutos que cambian tu forma de pensar.</p>
                   <p class="quote-trans" id="bilingual-trans" lang="en">Most people listen to two hours of great conversation and forget it by morning. Keep the three minutes that change how you think.</p>
-                  <button type="button" class="ts-btn" data-ts="12:40">[12:40]</button>
+                  <button type="button" class="ts-btn" data-ts="12:40">12:40</button>
                 </div>
               </div>
             </div>
@@ -275,25 +268,24 @@
 
           <article class="beat reveal">
             <div class="beat-copy">
-              <p class="beat-kicker">03 · Recuerdo instantáneo</p>
               <h2 class="beat-title">Pregunta a tu biblioteca. Salta al segundo exacto.</h2>
               <p class="beat-body">¿Recuerdas un gran consejo del mes pasado pero no en qué episodio fue? Pregunta con tus palabras y pulsa la marca de tiempo para volver directo a esa voz.</p>
             </div>
             <div class="beat-visual">
-              <div class="glass-card">
-                <div class="ask-pills" role="group" aria-label="Pregunta a tu biblioteca. Salta al segundo exacto.">
-                  <button type="button" class="ask-pill is-active" aria-pressed="true" data-ask-pick="0">¿Tres hábitos diarios?</button>
-                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="1">¿Cómo evitar el agotamiento?</button>
-                  <button type="button" class="ask-pill" aria-pressed="false" data-ask-pick="2">Resumen en 30 segundos</button>
+              <div class="studio-panel">
+                <div class="segmented-bar" role="tablist" aria-label="Pregunta a tu biblioteca. Salta al segundo exacto.">
+                  <button type="button" role="tab" class="seg-tab is-active" aria-selected="true" aria-pressed="true" data-ask-pick="0">Tres hábitos</button>
+                  <button type="button" role="tab" class="seg-tab" aria-selected="false" aria-pressed="false" data-ask-pick="1">Evitar desgaste</button>
+                  <button type="button" role="tab" class="seg-tab" aria-selected="false" aria-pressed="false" data-ask-pick="2">Resumen breve</button>
                 </div>
-                <div class="ask-card">
+                <div class="panel-body">
                   <p class="ask-answer" id="ask-answer">Protege las dos primeras horas tranquilas de la mañana, guarda tres ideas justo al terminar de escuchar y camina 20 minutos sin el teléfono.</p>
                   <div class="ask-cites" id="ask-cites">
-                    <button type="button" class="ts-btn" data-ts="12:40">[12:40] Tres ideas clave</button>
-                    <button type="button" class="ts-btn" data-ts="27:15">[27:15] Enfoque matutino</button>
+                    <button type="button" class="ts-btn" data-ts="12:40">12:40 Tres ideas clave</button>
+                    <button type="button" class="ts-btn" data-ts="27:15">27:15 Enfoque matutino</button>
                   </div>
                 </div>
-                <script type="application/json" id="ask-data">[{"pill": "¿Tres hábitos diarios?", "answer": "Protege las dos primeras horas tranquilas de la mañana, guarda tres ideas justo al terminar de escuchar y camina 20 minutos sin el teléfono.", "cites": [{"time": "12:40", "label": "[12:40] Tres ideas clave"}, {"time": "27:15", "label": "[27:15] Enfoque matutino"}]}, {"pill": "¿Cómo evitar el agotamiento?", "answer": "El agotamiento rara vez nace del esfuerzo, sino de la atención fragmentada sin una meta clara. Define un logro importante antes del mediodía.", "cites": [{"time": "34:12", "label": "[34:12] Atención fragmentada"}, {"time": "38:50", "label": "[38:50] Meta clara"}]}, {"pill": "Resumen en 30 segundos", "answer": "No necesitas más podcasts: necesitas una forma serena de conservar las ideas que ya te inspiraron para que crezcan contigo.", "cites": [{"time": "04:15", "label": "[04:15] Idea central"}, {"time": "52:30", "label": "[52:30] Conclusión"}]}]</script>
+                <script type="application/json" id="ask-data">[{"pill": "Tres hábitos", "answer": "Protege las dos primeras horas tranquilas de la mañana, guarda tres ideas justo al terminar de escuchar y camina 20 minutos sin el teléfono.", "cites": [{"time": "12:40", "label": "12:40 Tres ideas clave"}, {"time": "27:15", "label": "27:15 Enfoque matutino"}]}, {"pill": "Evitar desgaste", "answer": "El agotamiento rara vez nace del esfuerzo, sino de la atención fragmentada sin una meta clara. Define un logro importante antes del mediodía.", "cites": [{"time": "34:12", "label": "34:12 Atención fragmentada"}, {"time": "38:50", "label": "38:50 Meta clara"}]}, {"pill": "Resumen breve", "answer": "No necesitas más podcasts. Necesitas una forma serena de conservar las ideas que ya te inspiraron para que crezcan contigo.", "cites": [{"time": "04:15", "label": "04:15 Idea central"}, {"time": "52:30", "label": "52:30 Conclusión"}]}]</script>
               </div>
             </div>
           </article>
@@ -321,8 +313,8 @@
                 <tr>
                   <th scope="row">Precio mensual</th>
                   <td class="col-us">$0 para siempre</td>
-                  <td>$15–$20 / mes</td>
-                  <td>$10–$39 / mes</td>
+                  <td>$15 a $20 / mes</td>
+                  <td>$10 a $39 / mes</td>
                 </tr>
                 <tr>
                   <th scope="row">Privacidad</th>

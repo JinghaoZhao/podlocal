@@ -152,13 +152,13 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorldPosition);
   float ndotv = clamp(dot(N, V), 0.0, 1.0);
 
-  // Studio palette: obsidian-indigo core, acoustic iris, warm studio gold
-  vec3 coreObsidian = vec3(0.035, 0.042, 0.095);
-  vec3 coreIndigo   = vec3(0.115, 0.095, 0.255);
-  vec3 irisPrimary  = vec3(0.486, 0.361, 1.000); // #7C5CFF
-  vec3 irisSilk     = vec3(0.706, 0.635, 1.000); // #B4A2FF
-  vec3 studioGold   = vec3(0.961, 0.718, 0.192); // #F5B731
-  vec3 goldHighlight = vec3(1.000, 0.905, 0.675);
+  // Bespoke acoustic studio palette: deep marine ink, brushed brass, sunlit sea-glass
+  vec3 coreObsidian = vec3(0.028, 0.068, 0.118); // #07111E deep marine ink
+  vec3 coreIndigo   = vec3(0.055, 0.145, 0.220); // #0E2538 acoustic slate blue
+  vec3 irisPrimary  = vec3(0.322, 0.722, 0.690); // #52B8B0 sea-glass teal
+  vec3 irisSilk     = vec3(0.680, 0.895, 0.875); // #ADE4DF sunlit sea-glass
+  vec3 studioGold   = vec3(0.910, 0.722, 0.400); // #E8B866 brushed studio brass
+  vec3 goldHighlight = vec3(1.000, 0.945, 0.840); // #FFF1D6 champagne specular
 
   // Subtle subsurface obsidian-indigo core gradient
   float depthMix = smoothstep(-0.12, 0.14, vDisplacement);
@@ -256,9 +256,9 @@ varying vec3 vWorldPos;
 void main() {
   vec3 V = normalize(cameraPosition - vWorldPos);
   float rim = pow(clamp(1.0 - abs(dot(normalize(vNormal), V)), 0.0, 1.0), 3.4);
-  vec3 iris = vec3(0.486, 0.361, 1.000);
-  vec3 gold = vec3(0.961, 0.718, 0.192);
-  vec3 col = mix(iris, gold, 0.28 + uScroll * 0.38);
+  vec3 iris = vec3(0.322, 0.722, 0.690);
+  vec3 gold = vec3(0.910, 0.722, 0.400);
+  vec3 col = mix(iris, gold, 0.42 + uScroll * 0.36);
   float alpha = rim * (0.19 + uPulse * 0.14);
   gl_FragColor = vec4(col, alpha);
 }
@@ -325,8 +325,8 @@ void main() {
   float halo = smoothstep(0.5, 0.0, r) * 0.42;
   float mask = clamp(core + halo, 0.0, 1.0);
 
-  vec3 irisMote = vec3(0.706, 0.635, 1.000); // #B4A2FF
-  vec3 goldMote = vec3(0.980, 0.784, 0.330); // warm studio gold
+  vec3 irisMote = vec3(0.620, 0.865, 0.850); // sunlit sea-glass
+  vec3 goldMote = vec3(0.945, 0.765, 0.435); // brushed studio brass
   vec3 col = mix(irisMote, goldMote, vWarmth);
 
   gl_FragColor = vec4(col, mask * vAlpha);
@@ -427,10 +427,10 @@ export class AcousticSculpture {
     this.scene.add(this.rig);
 
     // Subtle studio lights for the metallic-glass acoustic needles
-    const ambient = new THREE.AmbientLight(0xd8d2ff, 0.72);
-    const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+    const ambient = new THREE.AmbientLight(0xd2e8f2, 0.72);
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.38);
     keyLight.position.set(5, 4, 6);
-    const rimLight = new THREE.DirectionalLight(0x8a6eff, 1.1);
+    const rimLight = new THREE.DirectionalLight(0x52b8b0, 1.05);
     rimLight.position.set(-5, -3, 3);
     this.scene.add(ambient, keyLight, rimLight);
   }
@@ -487,9 +487,9 @@ export class AcousticSculpture {
       vertexShader: HALO_VERTEX_SHADER,
       fragmentShader: HALO_FRAGMENT_SHADER,
       uniforms: {
-        uColorA: { value: new THREE.Color('#F5B731') },
-        uColorB: { value: new THREE.Color('#FFE6A8') },
-        uOpacity: { value: 0.62 },
+        uColorA: { value: new THREE.Color('#E8B866') },
+        uColorB: { value: new THREE.Color('#FFF0CF') },
+        uOpacity: { value: 0.64 },
         uTime: { value: 0 },
         uPulse: { value: 0 },
       },
@@ -507,9 +507,9 @@ export class AcousticSculpture {
       vertexShader: HALO_VERTEX_SHADER,
       fragmentShader: HALO_FRAGMENT_SHADER,
       uniforms: {
-        uColorA: { value: new THREE.Color('#7C5CFF') },
-        uColorB: { value: new THREE.Color('#C8BCFF') },
-        uOpacity: { value: 0.48 },
+        uColorA: { value: new THREE.Color('#52B8B0') },
+        uColorB: { value: new THREE.Color('#C4EFEA') },
+        uOpacity: { value: 0.46 },
         uTime: { value: 0 },
         uPulse: { value: 0 },
       },
@@ -532,7 +532,7 @@ export class AcousticSculpture {
       metalness: 0.65,
       transparent: true,
       opacity: 0.58,
-      emissive: new THREE.Color('#2A1F5E'),
+      emissive: new THREE.Color('#133348'),
       emissiveIntensity: 0.45,
     });
 
@@ -543,8 +543,8 @@ export class AcousticSculpture {
     this.rig.add(this.needleGroup);
 
     this._dummy = new THREE.Object3D();
-    const irisColor = new THREE.Color('#9D86FF');
-    const goldColor = new THREE.Color('#F5B731');
+    const irisColor = new THREE.Color('#78CFC7');
+    const goldColor = new THREE.Color('#E8B866');
     const tempColor = new THREE.Color();
 
     for (let i = 0; i < this.needleCount; i++) {
@@ -701,17 +701,17 @@ export class AcousticSculpture {
     }
 
     const kf = [
-      // Act 1 Hero: Right side negative space
-      { p: 0.0, x: 2.08, y: 0.06, z: 0.0, scale: 1.0 },
-      // Act 2 Beat 1 (text left, phone right): recede gently left-back
-      { p: 0.24, x: -2.35, y: 0.14, z: -1.15, scale: 0.78 },
-      // Act 2 Beat 2 (reversed: card left, text right): glide softly to right
-      { p: 0.44, x: 2.42, y: -0.06, z: -1.1, scale: 0.80 },
-      // Act 2 Beat 3 (text left, ask card right): glide softly to left
-      { p: 0.64, x: -2.38, y: -0.1, z: -1.18, scale: 0.80 },
-      // Act 3 & 4 Compare / Download / FAQ: serene centered golden constellation
-      { p: 0.86, x: 0.0, y: -0.22, z: -2.1, scale: 0.72 },
-      { p: 1.0, x: 0.0, y: -0.34, z: -2.35, scale: 0.68 },
+      // Act 1 Hero: Monumental centered living sculpture behind full-width display typography
+      { p: 0.0, x: 0.0, y: 0.08, z: -0.35, scale: 1.06 },
+      // Act 2 Beat 1 (text left, phone right): glide gently left-back
+      { p: 0.24, x: -2.42, y: 0.12, z: -1.25, scale: 0.78 },
+      // Act 2 Beat 2 (reversed: studio panel left, text right): glide softly to right
+      { p: 0.46, x: 2.48, y: -0.06, z: -1.18, scale: 0.80 },
+      // Act 2 Beat 3 (text left, ask panel right): glide softly to left
+      { p: 0.68, x: -2.42, y: -0.1, z: -1.25, scale: 0.80 },
+      // Act 3 & 4 Compare / Download / FAQ: serene centered golden memory constellation
+      { p: 0.88, x: 0.0, y: -0.24, z: -2.2, scale: 0.70 },
+      { p: 1.0, x: 0.0, y: -0.36, z: -2.45, scale: 0.66 },
     ];
     return this._interpKeyframes(kf, s);
   }

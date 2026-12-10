@@ -82,6 +82,7 @@ function initBilingualDemo() {
     pills.forEach((btn) => {
       const active = btn === pill;
       btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 
@@ -147,6 +148,7 @@ function initAskDemo() {
       pills.forEach((btn) => {
         const active = btn === pill;
         btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
       renderItem(index);
@@ -214,6 +216,16 @@ function initScrollReveal() {
   targets.forEach((el) => observer.observe(el));
 }
 
+function initHeaderScroll() {
+  const header = document.querySelector('.nav-header');
+  if (!header) return;
+  const sync = () => {
+    header.classList.toggle('is-scrolled', window.scrollY > 24);
+  };
+  sync();
+  window.addEventListener('scroll', sync, { passive: true });
+}
+
 function initLanguageMenu() {
   const menu = document.querySelector('.lang-menu');
   const trigger = document.querySelector('[data-lang-trigger]');
@@ -253,6 +265,7 @@ function initLanguageMenu() {
 
 function boot() {
   initScene();
+  initHeaderScroll();
   initAudioToggle();
   initLanguageMenu();
   initCanvasTapRipple();

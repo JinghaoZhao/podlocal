@@ -4,8 +4,8 @@
   "description": "Open-source, local-first AI podcast client with 75× RT Apple Silicon transcription, 9-language bilingual notes, Ask AI citations & 11 PKM exports.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#06070c",
-  "theme_color": "#5B3DF5",
+  "background_color": "#07111c",
+  "theme_color": "#07111c",
   "icons": [
     {
       "src": "./icon.svg",
