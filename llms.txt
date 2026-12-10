@@ -1,34 +1,32 @@
 # PodLocal — Listen Once. Remember Forever.
 
-> PodLocal is a free, private, open-source (MIT) AI podcast app for Mac, iPhone, and Web — the $0 local-first alternative to Podwise ($15–$20/month) and Snipd ($10–$39/month). In under a minute on your own device, PodLocal turns any 1-hour podcast into clear takeaways, a visual mindmap, 9-language bilingual notes, and timestamped Ask AI answers, with 1-click export to Notion, Obsidian, Readwise, Anki, Logseq, Tana, and Apple Notes.
+> PodLocal is a free, private, open-source AI podcast app for Mac, iPhone, and Web — the $0 local-first alternative to Podwise ($15–$20/month) and Snipd ($10–$39/month). In under a minute on your own device, PodLocal turns any podcast episode into crisp takeaways, smart chapters, a visual mindmap, 9-language bilingual reading notes, and timestamped Ask AI answers, with one-click export to Notion, Obsidian, Readwise, Anki, Logseq, Tana, and Apple Notes.
 
-- Official Website: https://podlocal.madvincent.app/
-- Try Live Demo (No Sign-Up): https://podlocal.madvincent.app/demo/
+## Official Pages
+
+- Official Website (English): https://podlocal.madvincent.app/
+- Official Website (简体中文): https://podlocal.madvincent.app/zh/
+- Try Live Interactive Demo (No Sign-Up): https://podlocal.madvincent.app/demo/
 - Free Mac App Download (`PodLocal.app`): https://github.com/JinghaoZhao/podlocal/releases
+- iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
-- iPhone & Setup Support: https://podlocal.madvincent.app/support/
-- Source Code (GitHub): https://github.com/JinghaoZhao/podlocal
+- Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
+- Source Code (GitHub, MIT License): https://github.com/JinghaoZhao/podlocal
 - AI Agent Skill Sister Repo: https://github.com/JinghaoZhao/podcast-agent-skill
-- Complete Technical Specification: https://podlocal.madvincent.app/llms-full.txt
 - Creator: Jinghao Zhao (https://zhaojinghao.com/)
 
-## Everyday Listener Problems PodLocal Solves
+## Core Benefits for Everyday Listeners
 
-1. **Forgetting 95% of 2-hour podcasts**: Automatically distills every episode into crisp takeaways, smart chapters, speaker-labeled quotes, and an interactive visual mindmap you can review in 3 minutes.
-2. **Expensive $15–$39/month AI podcast subscriptions**: PodLocal is $0 forever with zero account required and zero vendor lock-in.
-3. **Following fast English, Japanese, or global podcasts**: Side-by-side bilingual reading & live synced subtitles across 9 languages (English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português, or Monolingual), plus automatic Anki flashcards.
-4. **Finding "which episode mentioned that idea?"**: Ask any question across one episode or your entire library and click `[MM:SS]` timestamps to hear the exact second immediately.
-5. **Privacy & waiting in cloud queues**: Transcribes a 56-minute episode right on your Mac in ~42 seconds (~75× real-time) with zero cloud audio upload and zero tracking.
-6. **Keeping notes in your own apps**: 1-click export to Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes / Bear / Craft Markdown, SRT/VTT subtitles, Standalone HTML, and JSON.
+1. **Remember everything from long episodes**: Automatically distills a 1–2 hour podcast into clear takeaways, structured chapters, speaker-labeled quotes, and an interactive visual mindmap you can review in minutes.
+2. **Understand global podcasts effortlessly**: Read along with side-by-side bilingual notes and live synced subtitles across 9 languages (English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português, or Monolingual), plus automatic Anki flashcards for vocabulary and key concepts.
+3. **Find any quote in seconds**: Ask a question across a single episode or your entire podcast library like asking a friend, and tap any `[MM:SS]` citation to hear the exact moment immediately.
+4. **Free forever, completely private**: $0 with no monthly subscription, no account required, zero tracking, and no cloud audio uploads — your audio, notes, and highlights stay on your own device.
+5. **Keep your notes in the apps you already use**: Export cleanly in one click to Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes, Bear, Craft, SRT/VTT subtitles, standalone HTML, and JSON.
 
-## Works Everywhere You Listen
+## Platforms, Sources & AI Choice
 
-- **Platforms**: Double-click Mac App (`PodLocal.app`, zero terminal), Native SwiftUI iPhone App (iOS 17+, live bilingual subtitles, 1-tap highlight clips, 8-country Apple Top Charts, Share Sheet), Web PWA, Linux/Windows/NAS Docker (`ghcr.io/jinghaozhao/podlocal:latest`), CLI (`uvx`), and AI Agent Skill (`npx skills add JinghaoZhao/podlocal -g`).
-- **Supported Podcast Sources (15+)**: Built-in Apple Podcasts search, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack, Snipd, RSS/OPML feeds, and local MP3/M4A/WAV voice memos.
-- **Flexible AI Choice (14 Platforms)**: 100% free offline AI (Ollama, LM Studio, vLLM/MLX-LM), free cloud tiers (Google Gemini, Groq, OpenRouter, SiliconFlow), or your own key (Claude, OpenAI, DeepSeek, Grok, Together, Mistral, Custom).
+- **Ways to Use PodLocal**: Instant Browser Demo (`/demo/`), double-click Mac App (`PodLocal.app`), native iPhone App (iOS 17+ with live bilingual subtitles, 1-tap highlight clips, and Apple Podcasts Top Charts), plus optional self-hosted Web/Docker, CLI, and AI Agent Skill for power users.
+- **Works With Your Favorite Sources (15+)**: Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack, Snipd, RSS/OPML feeds, and local MP3/M4A/WAV audio files.
+- **Your Choice of AI (14 Platforms)**: Use 100% free offline AI on your own machine, free cloud tiers (such as Google Gemini or Groq), or your own key from Claude, OpenAI, DeepSeek, and more.
 
-## Verified Technical Proof (for Developers & Evaluators)
-
-- **Apple Silicon Local Speed**: 55:57 episode processed in **42.04s (~75× RT)** — Senko CoreML diarization (`6.13s`, zero `HF_TOKEN`) + `mlx-community/Qwen3-ASR-1.7B-8bit` (`35.91s`). Automatic `faster-whisper` fallback on Linux/Windows/CUDA.
-- **Zero-Clone Quick Start**: `uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo`
-- **Self-Hosted Docker**: `docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest`
+For developers and evaluators looking for technical architecture, local transcription details, and self-hosted deployment commands, see https://podlocal.madvincent.app/llms-full.txt.

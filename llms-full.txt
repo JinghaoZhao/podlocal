@@ -1,126 +1,136 @@
-# PodLocal — Complete Technical & Product Reference (llms-full.txt)
+# PodLocal — Complete Product & Technical Reference (llms-full.txt)
 
-Canonical URL: https://podlocal.madvincent.app/
-Live Interactive Demo: https://podlocal.madvincent.app/demo/
-Repository: https://github.com/JinghaoZhao/podlocal
-Sister Skill Repository: https://github.com/JinghaoZhao/podcast-agent-skill
-License: MIT
-Author: Jinghao Zhao (https://zhaojinghao.com/)
-Latest Version: v0.4.0 (Core / Web / macOS / Docker) · v1.4 (Native SwiftUI iOS App)
-
----
-
-## 1. Executive Summary
-
-PodLocal is an open-source, local-first AI podcast client, high-speed transcription engine, and personal knowledge base. It serves as a $0, privacy-preserving alternative to cloud podcast AI subscriptions such as Podwise ($15–$20/month), Snipd, and Castmagic ($10–$39/month).
-
-Unlike cloud tools that require uploading audio to remote servers or DIY scripts that require paid OpenAI Whisper keys and gated Hugging Face tokens (`HF_TOKEN`), PodLocal performs speaker diarization and multilingual transcription completely locally, lets users choose any of 14 local or cloud AI providers for structured note synthesis, and exports permanent plain-text notes to 11 PKM and study tools.
+- Official Website (English): https://podlocal.madvincent.app/
+- Official Website (简体中文): https://podlocal.madvincent.app/zh/
+- Live Interactive Demo (No Sign-Up): https://podlocal.madvincent.app/demo/
+- iPhone & Setup Support: https://podlocal.madvincent.app/support/
+- Privacy Policy: https://podlocal.madvincent.app/privacy/
+- Source Repository (MIT License): https://github.com/JinghaoZhao/podlocal
+- Sister AI Agent Skill Repository: https://github.com/JinghaoZhao/podcast-agent-skill
+- Author: Jinghao Zhao (https://zhaojinghao.com/)
+- Latest Release: v0.4.0 (Core / Web / macOS / Docker) · v1.4 (Native iOS App)
 
 ---
 
-## 2. Verified Apple Silicon & Cross-Platform Performance
+## 1. Product Overview & Everyday Listener Benefits
 
-### Apple Silicon Native (`--asr-backend mlx`, default on macOS arm64)
-- **Benchmark Audio**: 55 minutes 57 seconds real podcast episode (234 speaker turns, 20,940 characters).
-- **Stage 1 — Speaker Diarization (`Senko` CoreML)**:
-  - Model: Pyannote VAD + CAM++ speaker embeddings executing on Apple Neural Engine (ANE).
-  - Speed: **6.13 seconds (~548× real-time)**.
-  - Credentials: **Zero `HF_TOKEN` required**.
-  - Fallback: Automatic pure-MLX Sortformer v2.1 fallback.
-- **Stage 2 — Speech Recognition (`mlx-audio`)**:
-  - Model: `mlx-community/Qwen3-ASR-1.7B-8bit`.
-  - Speed: **35.91 seconds (~93× real-time)**.
-  - Strength: High-accuracy English, Mandarin Chinese, Japanese, Korean, and rapid mid-sentence code-switching.
-- **Combined End-to-End Local Audio Processing**: **42.04 seconds (~75× real-time)** with zero cloud uploads and zero ASR API costs.
+PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowledge library for Mac, iPhone, and Web. It gives everyday listeners a $0, local-first alternative to cloud podcast AI subscriptions such as Podwise ($15–$20/month) and Snipd ($10–$39/month).
 
-### Linux / Windows / Intel Mac / NAS / Docker (`--asr-backend faster-whisper`)
-- Automatically selected outside macOS arm64 via lazy imports (zero Apple-specific dependency errors).
-- Uses `faster-whisper` with `int8` quantization on CPU and `float16` acceleration on NVIDIA CUDA GPUs.
+### What PodLocal Helps Listeners Do
+1. **Listen Once. Remember Forever.**: Turns a 1–2 hour podcast into clear takeaways, smart chapters, speaker-labeled quotes, and a visual mindmap in under a minute on your own device.
+2. **Understand Global Podcasts Effortlessly**: Side-by-side bilingual reading and live synced subtitles across 9 languages (English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português, or Monolingual), plus automatic Anki flashcards for effortless retention.
+3. **Find Any Quote in Seconds**: Ask natural questions across one episode or your entire podcast library. Every answer cites clickable `[MM:SS]` timestamps so you can jump straight to the exact second in the audio.
+4. **Stay 100% Private & Subscription-Free**: $0 forever, no account sign-up, zero analytics or telemetry, and zero forced cloud uploads. Your library, audio, and notes remain on your own hardware.
+5. **Own Your Notes Forever**: Export in one click to plain, open formats compatible with Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes, Bear, Craft, and more — with zero vendor lock-in.
 
 ---
 
-## 3. Comparison: PodLocal vs. Podwise, Snipd & DIY Scripts
+## 2. Honest Comparison: PodLocal vs. Podwise & Snipd
 
-| Dimension | PodLocal (Open Source) | Podwise (SaaS) | Snipd / Castmagic | DIY Whisper Scripts |
-|---|---|---|---|---|
-| Price | $0 (MIT License) | $15–$20/month | $10–$39/month | Paid ASR + LLM API bills |
-| 56-min Transcription | ~42–45s (~75× RT) local on Apple Silicon | Cloud upload + queue | Cloud processing wait | Upload + API polling |
-| Platforms | macOS App, Docker, Web PWA, Native iOS v1.4, CLI, Agent Skill | Cloud web/mobile | Mobile/Cloud | Single-OS CLI |
-| Audio Privacy | 100% on-device / self-hosted | 3rd-party cloud | 3rd-party cloud | 3rd-party API |
-| ASR Keys / HF_TOKEN | None required | Paid account | Paid account | OpenAI key + gated HF_TOKEN |
-| AI Providers | 14 platforms (Free Ollama, Gemini, Groq + Claude, GPT, DeepSeek) | Closed LLM | Closed LLM | Single hardcoded provider |
-| Cited RAG Q&A | Ask Episode (⌘J) + Ask Library (⌘⇧J) w/ [MM:SS] jumps | Paid tier | Paid tier | None |
-| Bilingual Support | 9 target languages or monolingual | Paid tier | Limited | Manual prompting |
-| Exports | 11 open formats | Notion / Readwise | Readwise / Notion | Plain text |
+| Feature | PodLocal | Podwise | Snipd |
+|---|---|---|---|
+| Monthly Price | $0 forever (Open Source, MIT) | $15–$20 / month | $10–$39 / month |
+| Privacy | 100% on-device / self-hosted, zero telemetry | Cloud upload & account required | Cloud upload & account required |
+| Bilingual Reading | 9 languages side-by-side + automatic Anki cards | Paid tier | Limited |
+| Ask Your Library | Single-episode & full-library Q&A with `[MM:SS]` audio jumps | Paid tier | Paid tier |
+| Keep Your Notes | 11 open formats (Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes, Markdown, SRT/VTT, HTML, JSON) | Notion / Readwise | Readwise / Notion |
+| Platforms | Mac App, Native iPhone App, Browser Demo/PWA, plus optional Docker & CLI | Cloud Web & Mobile | Mobile & Cloud |
+| AI Flexibility | 14 choices (free offline local AI, free cloud tiers, or your own API key) | Closed built-in model | Closed built-in model |
 
 ---
 
-## 4. 14 Supported AI Platforms (`⚙️ Settings` / `⌘,`)
+## 3. Ways to Get Started
+
+1. **Try Live in Browser (Zero Install)**: Open https://podlocal.madvincent.app/demo/ to explore bilingual notes, visual mindmaps, synced audio playback, and timestamped Ask AI with no account required.
+2. **Free Mac App**: Download `PodLocal-macOS-AppleSilicon.zip` from https://github.com/JinghaoZhao/podlocal/releases and double-click `PodLocal.app` — no terminal setup needed.
+3. **Native iPhone App**: Works standalone on iOS 17+ with real-time 8-country Apple Podcasts Top Charts, live bilingual subtitles, 1-tap highlight clips, Share Sheet import, iOS Keychain API key storage, and optional LAN/Tailscale sync with a Mac or self-hosted server. Setup guide: https://podlocal.madvincent.app/support/.
+
+---
+
+## 4. Universal Podcast Sources & 11 Open Export Targets
+
+### Supported Podcast Sources (15+)
+- Built-in Apple Podcasts discovery & real-time 8-country Top Charts on iOS
+- RSS / Atom feeds & OPML import (with optional automatic feed watching)
+- Direct episode links: Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack Podcasts, Podbean, Castbox, Transistor.fm, Buzzsprout, Snipd, and web pages with embedded podcast audio
+- Local audio files: `.mp3`, `.m4a`, `.wav`, `.flac`, `.ogg`, `.opus`, `.mp4`
+- One-click browser bookmarklet (`/?add=<url>`)
+
+### 11 Open Export Targets
+1. **Obsidian (`obsidian`)** — YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `target_language`), `[!summary]`/`[!tip]`/`[!quote]` callouts, `[[wiki-links]]` glossary, nested mindmap, and timestamped turns.
+2. **Notion (`notion-md`)** — Podwise-compatible Notion-flavored Markdown (`purple_bg`, `<audio>`, `<toggle>`, `<callout>`, KaTeX `$` & XML `<` escaping, `≤9,000`-char chunks) plus optional direct Notion MCP / REST API sync.
+3. **Readwise (`readwise-csv` / `readwise-api`)** — Official Readwise Highlights CSV with `time_offset` seconds or direct `POST /api/v2/highlights/` sync.
+4. **Logseq (`logseq`)** — Native `property:: value` page properties, `- ` nested outliner blocks, and `collapsed:: true` transcript.
+5. **Anki (`anki`)** — Anki 2.1.54+ self-describing `.tsv` (`#separator:tab`, `#deck:PodLocal::<Show>`) built from glossary terms, Q&As, and bilingual highlights.
+6. **Tana (`tana`)** — Official `%%tana%%` `#podcast` supertag with 2-space indented `Field:: Value` hierarchy.
+7. **Markdown (`markdown`)** — Clean GitHub-Flavored Markdown for Apple Notes, Bear, Craft, Capacities, Heptabase, and Joplin.
+8. **SRT (`srt`)** — Speaker-prefixed `[Speaker]` subtitle cues with optional second-line bilingual subtitles.
+9. **WebVTT (`vtt`)** — WebVTT cues with speaker labels and optional bilingual line.
+10. **Standalone HTML (`html`)** — Single-file zero-CDN Light/Dark offline interactive HTML reader.
+11. **JSON (`json`)** — Structured machine-readable `notes.json` schema.
+
+---
+
+## 5. Flexible AI Choice (14 Supported Platforms)
+
+Users configure their preferred AI provider in Settings (`⚙️ Settings` / `⌘,`):
 
 1. **Ollama (100% Free Local Offline)** — `qwen3:8b`, `gemma4:12b`, `gemma4:26b`, `qwen3:32b`, `deepseek-r1:8b`, `llama4:scout`
 2. **LM Studio (Local)** — OpenAI-compatible local server (`http://localhost:1234/v1`)
 3. **vLLM / MLX-LM / llama.cpp (Local)** — Local high-throughput inference servers
-4. **Google Gemini (Free Tier)** — Huge context window for 2+ hour episodes (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, Gemini 4 series)
-5. **Groq (Ultra-Fast Free Tier)** — LPU inference (`openai/gpt-oss-120b`, `llama-3.3-70b-versatile`) + optional `whisper-large-v3-turbo`
+4. **Google Gemini (Free Tier)** — Large context window for 2+ hour episodes (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, Gemini 4 series)
+5. **Groq (Free Tier)** — Fast LPU inference (`openai/gpt-oss-120b`, `llama-3.3-70b-versatile`) + optional `whisper-large-v3-turbo`
 6. **OpenRouter (450+ Models)** — Unified key across free and frontier models
 7. **SiliconFlow / 硅基流动 (CN Free Tier)** — Mainland China friendly DeepSeek V4 & Qwen3.8 endpoints
 8. **DeepSeek (Low Cost / CN-Friendly)** — `deepseek-flash`, `deepseek-v4-pro`, `deepseek-chat`, `deepseek-reasoner`
 9. **OpenAI** — GPT-6.2 series + optional `gpt-transcribe`
-10. **Anthropic Claude** — Claude 5.5 & 4.6 series for long-form editorial nuance
+10. **Anthropic Claude** — Claude 5.5 & 4.6 series for nuanced long-form editorial summaries
 11. **xAI Grok** — `grok-4.7`, `grok-4.6`, `grok-4.20-reasoning`
 12. **Together AI** — Hosted open-weight Qwen, GPT-OSS, DeepSeek, Llama
 13. **Mistral AI** — EU-hosted Mistral Large / Medium / Small models
-14. **Custom OpenAI-Compatible** — Any enterprise gateway, Azure, or self-hosted proxy
-
-All API keys are persisted locally with `chmod 0600` in `~/.podlocal/config.json` on desktop/server and in the system **iOS Keychain** on iPhone.
+14. **Custom OpenAI-Compatible** — Any enterprise gateway, Azure endpoint, or self-hosted proxy
 
 ---
 
-## 5. Universal Inputs & 11 Open Export Targets
+## 6. Privacy Policy Summary
 
-### Supported Podcast Inputs (15+)
-- Built-in Apple iTunes Podcast Discovery (`podlocal search`) & real-time 8-country Apple Top Charts on iOS
-- RSS / Atom feeds & OPML import with scheduled auto-watch (`podlocal watch`)
-- Direct URLs: Apple Podcasts, Spotify (oEmbed → RSS), Overcast (`overcast.fm/+...`), Pocket Casts (`pca.st/...`), Castro, Substack Podcasts, Podbean, Castbox, Transistor.fm, Buzzsprout, Snipd (`share.snipd.com/...`), YouTube (`yt-dlp`), Xiaoyuzhou / 小宇宙, any web page with JSON-LD `PodcastEpisode` / `<audio>` / `og:audio`
-- Local audio files: `.mp3`, `.m4a`, `.wav`, `.flac`, `.ogg`, `.opus`, `.mp4`
-- 1-Click Browser Bookmarklet (`/?add=<url>`)
-
-### 11 Export Targets (`--export`)
-1. `obsidian` — YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `target_language`), `[!summary]`/`[!tip]`/`[!quote]` callouts, `[[wiki-links]]` glossary, nested Mindmap, timestamped turns.
-2. `notion-md` — Exact Podwise Notion-flavored Markdown (`purple_bg`, `<audio>`, `<toggle>`, `<callout>`, KaTeX `$` & XML `<` escaping, `≤9,000`-char chunks) plus optional direct Notion MCP / REST API sync.
-3. `readwise-csv` / `readwise-api` — Official Readwise Highlights CSV with `time_offset` seconds or direct `POST /api/v2/highlights/` sync.
-4. `logseq` — Native `property:: value` page properties, `- ` nested outliner blocks, `collapsed:: true` transcript.
-5. `anki` — Anki 2.1.54+ self-describing `.tsv` (`#separator:tab`, `#deck:PodLocal::<Show>`) generated from Glossary, Q&As, and Bilingual Highlights.
-6. `tana` — Official `%%tana%%` `#podcast` supertag with 2-space indented `Field:: Value` hierarchy.
-7. `markdown` — Clean GitHub-Flavored Markdown for Bear, Apple Notes, Craft, Capacities, Heptabase, Joplin.
-8. `srt` — Speaker-prefixed `[Speaker]` cues with optional 2nd-line bilingual subtitles.
-9. `vtt` — WebVTT cues with speaker labels and optional bilingual line.
-10. `html` — Single-file zero-CDN Light/Dark offline interactive HTML reader.
-11. `json` — Structured machine-readable `notes.json` schema.
-
----
-
-## 6. Installation & Deployment Methods
-
-1. **macOS Apple Silicon App (Zero Terminal)**: Download `PodLocal-macOS-AppleSilicon.zip` from https://github.com/JinghaoZhao/podlocal/releases and double-click `PodLocal.app`.
-2. **Zero-Clone CLI (`uvx`)**:
-   `uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo`
-3. **Permanent Install (macOS / Linux)**:
-   `git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal && bash install.sh`
-4. **Docker (Linux / Windows / NAS / NVIDIA GPU)**:
-   `docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest`
-   Air-gapped Ollama Compose stack:
-   `docker compose --profile ollama up -d && docker compose exec ollama ollama pull qwen3:8b`
-5. **Native SwiftUI iOS App (`apps/ios/`, v1.4)**:
-   iOS 17.0+, zero external Swift Package Manager dependencies. Works standalone on iPhone with BYO AI keys in iOS Keychain, Apple Podcasts 8-country Top Charts, live bilingual subtitles, 1-tap highlight clips, Share Extension, and optional LAN/Tailscale sync with a Mac or Docker companion server.
-6. **AI Coding Agent Skill**:
-   `npx skills add JinghaoZhao/podlocal -g` (or pure lightweight skill at https://github.com/JinghaoZhao/podcast-agent-skill) for Antigravity, Claude Code, Codex, and Cursor.
-
----
-
-## 7. Privacy Policy Summary
-
-- Zero telemetry, zero analytics, zero tracking cookies, zero PodLocal cloud servers.
+- Zero telemetry, zero analytics, zero tracking cookies, and zero PodLocal cloud servers.
 - Audio, transcripts, bookmarks, and notes stay strictly on the user's device or self-hosted server.
 - Full policy: https://podlocal.madvincent.app/privacy/
 - Support & issue tracker: https://podlocal.madvincent.app/support/
+
+---
+
+## Appendix: Technical Architecture, Benchmarks & Developer Deployment
+
+*This appendix is intended for developers, self-hosters, and technical evaluators.*
+
+### Local Transcription & Speaker Diarization Architecture
+- **Apple Silicon Native (`--asr-backend mlx`, default on macOS arm64)**:
+  - **Measured Benchmark Audio**: 55 minutes 57 seconds real podcast episode (234 speaker turns, 20,940 characters).
+  - **Stage 1 — Speaker Diarization (`Senko` CoreML)**: Pyannote VAD + CAM++ speaker embeddings on Apple Neural Engine (ANE) in **6.13 seconds (~548× real-time)**, with **zero `HF_TOKEN` required** and automatic pure-MLX Sortformer v2.1 fallback.
+  - **Stage 2 — Speech Recognition (`mlx-audio`)**: `mlx-community/Qwen3-ASR-1.7B-8bit` in **35.91 seconds (~93× real-time)**, supporting English, Mandarin Chinese, Japanese, Korean, and rapid mid-sentence code-switching.
+  - **Combined End-to-End Local Processing**: **42.04 seconds (~75× real-time)** with zero cloud uploads and zero ASR API fees.
+- **Cross-Platform Fallback (`--asr-backend faster-whisper`)**:
+  - Automatically selected on Linux, Windows, Intel Mac, NAS, and Docker via lazy imports (zero Apple-specific dependency errors).
+  - Uses `faster-whisper` with `int8` quantization on CPU and `float16` acceleration on NVIDIA CUDA GPUs.
+
+### Credential Storage & Security
+- Desktop/server API keys are stored locally in `~/.podlocal/config.json` with `chmod 0600` file permissions.
+- iOS API keys, private RSS credentials, and self-hosted bearer tokens are stored exclusively in the system **iOS Keychain**.
+
+### Developer, Self-Hosted & AI Agent Deployment
+- **Zero-Clone CLI (`uvx`)**:
+  `uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo`
+- **Permanent Install (macOS / Linux)**:
+  `git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal && bash install.sh`
+- **Docker (Linux / Windows / NAS / NVIDIA GPU)**:
+  `docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest`
+- **Air-Gapped Docker + Ollama Compose Stack**:
+  `docker compose --profile ollama up -d && docker compose exec ollama ollama pull qwen3:8b`
+- **Native SwiftUI iOS App (`apps/ios/`, v1.4)**:
+  iOS 17.0+, zero external Swift Package Manager dependencies.
+- **AI Coding Agent Skill (Antigravity, Claude Code, Codex, Cursor)**:
+  `npx skills add JinghaoZhao/podlocal -g` (or standalone lightweight skill at https://github.com/JinghaoZhao/podcast-agent-skill)
+- **Key Shortcuts & CLI Workflows**:
+  Ask Episode (`⌘J`), Ask Library (`⌘⇧J`), Apple iTunes search (`podlocal search`), scheduled feed auto-watch (`podlocal watch`), and `--export` for all 11 formats.
