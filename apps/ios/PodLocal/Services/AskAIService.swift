@@ -72,22 +72,22 @@ enum AskAIService {
                 return AskResponse(
                     answer: answer,
                     citations: citations,
-                    mode: preset.requiresAPIKey ? "BYO \(preset.name)" : preset.name,
-                    provider: model
+                    mode: preset.name,
+                    provider: preset.displayName(for: model)
                 )
             } catch {
                 let fallback = buildOfflineAnswer(
                     question: cleaned,
                     citations: citations,
-                    note: "(\(preset.name) request failed: \(error.localizedDescription) — showing offline cited passages)"
+                    note: "(\(preset.name) couldn't respond right now: \(error.localizedDescription) — showing matching moments from your library)"
                 )
-                return AskResponse(answer: fallback, citations: citations, mode: "Offline Cited")
+                return AskResponse(answer: fallback, citations: citations, mode: "Instant Search")
             }
         }
 
-        // 3. Offline Cited BM25 Fallback (zero API key, instant!)
+        // 3. Offline Instant Passage Search (zero API key, instant!)
         let offlineAnswer = buildOfflineAnswer(question: cleaned, citations: citations, note: nil)
-        return AskResponse(answer: offlineAnswer, citations: citations, mode: "Offline Cited")
+        return AskResponse(answer: offlineAnswer, citations: citations, mode: "Instant Search")
     }
 
     // MARK: - Local Multilingual BM25-Style Retriever
@@ -254,18 +254,18 @@ enum AskAIService {
 
     private static func buildOfflineAnswer(question: String, citations: [AskCitation], note: String?) -> String {
         guard !citations.isEmpty else {
-            return "No matching passages found yet. Try adding more episodes or connecting your PodLocal server in Settings."
+            return "No matching moments found yet. Save episodes from Discover or generate AI notes to search across your library."
         }
         var lines: [String] = []
         if let note {
             lines.append(note)
         }
-        lines.append("Top grounded moments matching \"\(question)\":")
+        lines.append("Top matching moments for \"\(question)\":")
         for c in citations.prefix(3) {
             let epPrefix = c.episodeTitle.map { "\($0) · " } ?? ""
             lines.append("• [\(epPrefix)\(c.time)] \(c.speaker): \(String(c.snippet.prefix(200)))")
         }
-        lines.append("\nTap any [MM:SS] citation below to jump directly to that moment, or configure a free Gemini/Groq API key in Settings for full AI synthesis.")
+        lines.append("\nTap any timestamp below to jump right to that moment, or add a free Gemini or Groq key in Settings for full AI answers.")
         return lines.joined(separator: "\n")
     }
 

@@ -19,6 +19,22 @@ def main() -> None:
     assert "madvincent.ai.podlocal" in pbx_text
     assert "madvincent.ai.podlocal.shareextension" in pbx_text
     assert "CODE_SIGN_STYLE = Automatic;" in pbx_text
+    assert "MARKETING_VERSION = 1.2;" in pbx_text, "Expected MARKETING_VERSION = 1.2"
+    assert "CURRENT_PROJECT_VERSION = 3;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 3"
+    assert "EpisodeDownloadManager.swift" in pbx_text, "Missing EpisodeDownloadManager.swift in pbxproj"
+    assert "OPMLImportService.swift" in pbx_text, "Missing OPMLImportService.swift in pbxproj"
+    assert "NowPlayingSheet.swift" in pbx_text, "Missing NowPlayingSheet.swift in pbxproj"
+
+    # 1b. Verify zero deprecated 2025 model slugs in PodLocalModels.swift
+    models_text = (IOS_ROOT / "PodLocalShared/Models/PodLocalModels.swift").read_text(encoding="utf-8")
+    deprecated_slugs = [
+        "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash",
+        "gpt-4o-mini", '"gpt-4o"', "gpt-5", "gpt-4.1",
+        "gpt-4o-mini-transcribe", "whisper-1",
+        "claude-3-5-haiku-latest", "claude-3-5-sonnet-latest", "claude-sonnet-4-20250514",
+    ]
+    for slug in deprecated_slugs:
+        assert slug not in models_text, f"Deprecated 2025 model slug found in PodLocalModels.swift: {slug}"
 
     # 2. Verify App Group entitlements parity across Debug/Release + Main/Extension
     for rel in [

@@ -173,7 +173,7 @@ struct AskAIView: View {
             Image(systemName: "key.fill")
                 .foregroundStyle(PodLocalTheme.primary)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Offline Cited Search Active")
+                Text("Instant Offline Search Active")
                     .font(.caption.weight(.bold))
                 Text("Add a free Google Gemini or Groq key in Settings for full AI answers.")
                     .font(.caption2)
@@ -246,14 +246,14 @@ struct AskAIView: View {
     private var activeModeSubtitle: String {
         _ = appState.settingsVersion
         if appState.serverConnected {
-            return "Connected to PodLocal Server · Grounded [MM:SS] RAG"
+            return "Synced with your desktop library · Tap any timestamp to listen"
         }
         let store = SharedConfigStore.shared
         let preset = AIProviderPreset.preset(for: store.aiProviderID)
         if store.isProviderReady(preset.id) {
-            return "Using \(preset.name) (\(store.customModel(for: preset.id))) · Grounded RAG"
+            return "Powered by \(preset.name) (\(preset.displayName(for: store.customModel(for: preset.id))))"
         }
-        return "Instant offline BM25 timestamp search · Zero API key needed"
+        return "Instant offline timestamp search · No API key needed"
     }
 
     private func messageBubble(_ msg: AskChatMessage) -> some View {
@@ -293,8 +293,12 @@ struct AskAIView: View {
                             ForEach(msg.citations.prefix(4)) { citation in
                                 Button {
                                     isComposerFocused = false
+                                    PodLocalHaptics.impact(.light)
                                     Task {
                                         await appState.jumpToCitation(citation)
+                                        if fixedEpisode != nil {
+                                            dismiss()
+                                        }
                                     }
                                 } label: {
                                     VStack(alignment: .leading, spacing: 4) {
@@ -385,7 +389,7 @@ struct AskAIView: View {
                 isUser: false,
                 text: response.answer,
                 citations: response.citations,
-                modeLabel: badge.isEmpty ? "Cited RAG" : badge
+                modeLabel: badge.isEmpty ? "Cited Answer" : badge
             )
         )
     }

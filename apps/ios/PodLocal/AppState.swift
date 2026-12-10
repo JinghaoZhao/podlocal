@@ -5,13 +5,21 @@ import Observation
 @MainActor
 final class AppState {
     let player = AudioPlayerEngine()
+    let downloads = EpisodeDownloadManager.shared
 
     var episodes: [EpisodeSummaryCard] = []
     var episodeDetails: [String: EpisodeDetail] = [:]
     var localSavedEpisodeIDs: Set<String> = []
     var subscriptions: [SubscribedPodcast] = []
+    var inboxEpisodes: [RSSEpisode] = []
+    var isLoadingInbox = false
+
     var userClipsByEpisode: [String: [EpisodeHighlight]] = [:]
     var shownotesByEpisode: [String: String] = [:]
+
+    // Daily-driver Up Next Queue & Listening Progress
+    var upNextQueue: [QueueItem] = []
+    var playbackProgressByEpisode: [String: EpisodeProgress] = [:]
 
     var activeJobs: [PipelineJob] = []
     var pendingSharedItems: [PendingSharedItem] = []
@@ -41,23 +49,56 @@ final class AppState {
     var previewProviderSheetID: String?
     var previewReaderSection: String?
     var previewPlayerMode: String?
+    var previewDiscoverCountry: String?
     #endif
 
+    // In-memory caches to avoid synchronous main-thread disk I/O during rebuildEpisodeList()
+    private var savedEpisodeOrder: [String] = []
+    private var cachedDemoCards: [EpisodeSummaryCard] = []
     private var serverEpisodesCache: [EpisodeSummaryCard] = []
 
     init() {
         userClipsByEpisode = LocalLibraryStore.shared.loadUserClips()
         subscriptions = LocalLibraryStore.shared.loadSubscriptions()
+        upNextQueue = LocalLibraryStore.shared.loadQueue()
+        playbackProgressByEpisode = LocalLibraryStore.shared.loadProgress()
+
         loadBundledDemoData()
         loadLocalSavedEpisodes()
         rebuildEpisodeList()
         reloadPendingSharedItems()
+        wirePlayerCallbacks()
+
         #if DEBUG
         applyDebugPreviewLaunchArgumentsIfNeeded()
         #endif
     }
 
-    // MARK: - Demo & On-Device Library Persistence
+    // MARK: - Player Callback Wiring
+
+    private func wirePlayerCallbacks() {
+        player.setHasNextTrack(!upNextQueue.isEmpty)
+
+        player.onProgressUpdate = { [weak self] episodeID, currentTime, duration in
+            guard let self else { return }
+            self.recordPlaybackProgress(episodeID: episodeID, position: currentTime, duration: duration)
+        }
+
+        player.onPlaybackDidFinish = { [weak self] episodeID, stoppedBySleepTimer in
+            guard let self else { return }
+            let dur = max(self.player.duration, self.episodeDetails[episodeID]?.durationSeconds ?? 0)
+            self.recordPlaybackProgress(episodeID: episodeID, position: dur, duration: dur, forcePlayed: true)
+            if !stoppedBySleepTimer {
+                self.advanceToNextQueuedEpisode()
+            }
+        }
+
+        player.onNextTrackCommand = { [weak self] in
+            self?.advanceToNextQueuedEpisode()
+        }
+    }
+
+    // MARK: - Demo & On-Device Library Persistence (Zero Main-Thread Disk Jank)
 
     func loadBundledDemoData() {
         var loadedCards: [EpisodeSummaryCard] = []
@@ -67,6 +108,7 @@ final class AppState {
            let list = try? JSONDecoder().decode(EpisodeListResponse.self, from: data) {
             loadedCards = list.episodes
         }
+        cachedDemoCards = loadedCards
 
         for card in loadedCards {
             if let epURL = Bundle.main.url(forResource: card.episodeID, withExtension: "json"),
@@ -79,19 +121,14 @@ final class AppState {
 
     private func loadLocalSavedEpisodes() {
         let saved = LocalLibraryStore.shared.loadAllSavedEpisodes()
-        localSavedEpisodeIDs = Set(saved.map(\.episodeID))
+        savedEpisodeOrder = saved.map(\.episodeID)
+        localSavedEpisodeIDs = Set(savedEpisodeOrder)
         for detail in saved {
             episodeDetails[detail.episodeID] = mergeUserClips(into: detail)
+            if let notes = detail.metadata.episode?.shownotes, !notes.isEmpty {
+                shownotesByEpisode[detail.episodeID] = notes
+            }
         }
-    }
-
-    private func demoCards() -> [EpisodeSummaryCard] {
-        guard let indexURL = Bundle.main.url(forResource: "episodes", withExtension: "json"),
-              let data = try? Data(contentsOf: indexURL),
-              let list = try? JSONDecoder().decode(EpisodeListResponse.self, from: data) else {
-            return []
-        }
-        return list.episodes
     }
 
     private func rebuildEpisodeList() {
@@ -103,16 +140,15 @@ final class AppState {
             merged.append(enrichedCard(card))
         }
 
-        // 2. Locally saved standalone episodes (newest first from LocalLibraryStore)
-        let savedDetails = LocalLibraryStore.shared.loadAllSavedEpisodes()
-        for detail in savedDetails where seen.insert(detail.episodeID).inserted {
-            let withClips = mergeUserClips(into: detail)
-            episodeDetails[detail.episodeID] = withClips
-            merged.append(withClips.toSummaryCard())
+        // 2. Locally saved standalone episodes (from in-memory cache, newest first)
+        for id in savedEpisodeOrder where seen.insert(id).inserted {
+            if let detail = episodeDetails[id] {
+                merged.append(detail.toSummaryCard())
+            }
         }
 
         // 3. Bundled rich demo episodes (always available out of the box!)
-        for demo in demoCards() where seen.insert(demo.episodeID).inserted {
+        for demo in cachedDemoCards where seen.insert(demo.episodeID).inserted {
             if let cached = episodeDetails[demo.episodeID] {
                 merged.append(cached.toSummaryCard())
             } else {
@@ -154,6 +190,36 @@ final class AppState {
         episodes.compactMap { episodeDetails[$0.episodeID] }
     }
 
+    struct UnifiedUserClip: Identifiable {
+        var id: String { "\(episodeID)|\(clip.id)" }
+        let episodeID: String
+        let episodeTitle: String
+        let podcastTitle: String
+        let clip: EpisodeHighlight
+    }
+
+    var allUserClips: [UnifiedUserClip] {
+        var items: [UnifiedUserClip] = []
+        for ep in episodes {
+            let clips = userClipsByEpisode[ep.episodeID] ?? []
+            for c in clips {
+                items.append(
+                    UnifiedUserClip(
+                        episodeID: ep.episodeID,
+                        episodeTitle: ep.title,
+                        podcastTitle: ep.podcastTitle,
+                        clip: c
+                    )
+                )
+            }
+        }
+        return items
+    }
+
+    func localID(for ep: RSSEpisode) -> String {
+        stableLocalID(prefix: "rss", raw: ep.id)
+    }
+
     func isLocalEpisode(id: String) -> Bool {
         localSavedEpisodeIDs.contains(id)
     }
@@ -168,6 +234,267 @@ final class AppState {
 
     func notifySettingsChanged() {
         settingsVersion += 1
+    }
+
+    // MARK: - Up Next Queue (Section 3C Contract)
+
+    var totalQueueRemainingSeconds: Double {
+        upNextQueue.reduce(0) { acc, item in
+            let prog = playbackProgressByEpisode[item.episodeID]
+            let rem = prog.map(\.remainingSeconds) ?? item.durationSeconds
+            return acc + max(rem, 0)
+        }
+    }
+
+    func playNext(_ detail: EpisodeDetail) {
+        guard let item = makeQueueItem(from: detail) else {
+            showBanner("This episode does not have playable audio.")
+            return
+        }
+        insertQueueItem(item, atFront: true)
+        showBanner("Playing Next: \(item.title)")
+    }
+
+    func addToQueue(_ detail: EpisodeDetail) {
+        guard let item = makeQueueItem(from: detail) else {
+            showBanner("This episode does not have playable audio.")
+            return
+        }
+        insertQueueItem(item, atFront: false)
+        showBanner("Added to Up Next: \(item.title)")
+    }
+
+    func playNext(_ ep: RSSEpisode) {
+        let saved = saveRSSEpisodeToLibrary(ep, silent: true)
+        guard let item = makeQueueItem(from: saved) else {
+            showBanner("This episode does not have playable audio.")
+            return
+        }
+        insertQueueItem(item, atFront: true)
+        showBanner("Playing Next: \(ep.title)")
+    }
+
+    func addToQueue(_ ep: RSSEpisode) {
+        let saved = saveRSSEpisodeToLibrary(ep, silent: true)
+        guard let item = makeQueueItem(from: saved) else {
+            showBanner("This episode does not have playable audio.")
+            return
+        }
+        insertQueueItem(item, atFront: false)
+        showBanner("Added to Up Next: \(ep.title)")
+    }
+
+    func removeFromQueue(episodeID: String) {
+        upNextQueue.removeAll { $0.episodeID == episodeID }
+        persistQueue()
+    }
+
+    func moveQueueItems(from source: IndexSet, to destination: Int) {
+        var copy = upNextQueue
+        let moving = source.map { copy[$0] }
+        for index in source.sorted(by: >) {
+            copy.remove(at: index)
+        }
+        let adjustedDest = destination - source.filter { $0 < destination }.count
+        let safeDest = min(max(adjustedDest, 0), copy.count)
+        copy.insert(contentsOf: moving, at: safeDest)
+        upNextQueue = copy
+        persistQueue()
+    }
+
+    func clearQueue() {
+        upNextQueue.removeAll()
+        persistQueue()
+    }
+
+    func playQueuedItem(_ item: QueueItem) {
+        removeFromQueue(episodeID: item.episodeID)
+        if let detail = episodeDetails[item.episodeID] {
+            playEpisode(detail)
+            return
+        }
+        if let localURL = downloads.localFileURL(for: item.episodeID) {
+            let track = NowPlayingTrack(
+                id: item.episodeID,
+                title: item.title,
+                podcastTitle: item.podcastTitle,
+                artworkURL: item.artworkURL,
+                audioURL: localURL,
+                authHeaders: [:],
+                fallbackDuration: item.durationSeconds
+            )
+            player.play(track: track)
+            return
+        }
+        if let url = URL(string: item.audioURL) {
+            let track = NowPlayingTrack(
+                id: item.episodeID,
+                title: item.title,
+                podcastTitle: item.podcastTitle,
+                artworkURL: item.artworkURL,
+                audioURL: url,
+                authHeaders: [:],
+                fallbackDuration: item.durationSeconds
+            )
+            player.play(track: track)
+        }
+    }
+
+    func advanceToNextQueuedEpisode() {
+        guard let next = upNextQueue.first else {
+            player.setHasNextTrack(false)
+            return
+        }
+        playQueuedItem(next)
+    }
+
+    private func insertQueueItem(_ item: QueueItem, atFront: Bool) {
+        upNextQueue.removeAll { $0.episodeID == item.episodeID }
+        if atFront {
+            upNextQueue.insert(item, at: 0)
+        } else {
+            upNextQueue.append(item)
+        }
+        persistQueue()
+    }
+
+    private func persistQueue() {
+        LocalLibraryStore.shared.saveQueue(upNextQueue)
+        player.setHasNextTrack(!upNextQueue.isEmpty)
+    }
+
+    private func makeQueueItem(from detail: EpisodeDetail) -> QueueItem? {
+        let resolvedAudio: String?
+        if let wav = Bundle.main.url(forResource: detail.episodeID, withExtension: "wav") {
+            resolvedAudio = wav.absoluteString
+        } else if let local = downloads.localFileURL(for: detail.episodeID) {
+            resolvedAudio = local.absoluteString
+        } else if let raw = detail.audioURL, !raw.isEmpty {
+            resolvedAudio = raw
+        } else if let client = PodLocalAPIClient.fromSharedConfig(),
+                  let serverURL = client.resolvedAudioURL(episodeID: detail.episodeID, rawAudioURL: detail.audioURL) {
+            resolvedAudio = serverURL.absoluteString
+        } else {
+            resolvedAudio = nil
+        }
+
+        guard let audioStr = resolvedAudio else { return nil }
+        return QueueItem(
+            episodeID: detail.episodeID,
+            title: detail.displayTitle,
+            podcastTitle: detail.podcastTitle,
+            artworkURL: detail.metadata.episode?.coverURL ?? detail.metadata.podcast?.coverURL,
+            audioURL: audioStr,
+            durationSeconds: detail.durationSeconds
+        )
+    }
+
+    // MARK: - Listening Progress & Played State (Section 3C Contract)
+
+    func progress(for episodeID: String) -> EpisodeProgress? {
+        playbackProgressByEpisode[episodeID]
+    }
+
+    func markPlayed(_ episodeID: String, isPlayed: Bool) {
+        let knownDuration = playbackProgressByEpisode[episodeID]?.durationSeconds
+            ?? episodeDetails[episodeID]?.durationSeconds
+            ?? 0
+        if isPlayed {
+            playbackProgressByEpisode[episodeID] = EpisodeProgress(
+                positionSeconds: knownDuration,
+                durationSeconds: knownDuration,
+                isPlayed: true,
+                lastPlayedAt: Date()
+            )
+            SharedConfigStore.shared.savePlaybackPosition(knownDuration, for: episodeID)
+        } else {
+            playbackProgressByEpisode[episodeID] = EpisodeProgress(
+                positionSeconds: 0,
+                durationSeconds: knownDuration,
+                isPlayed: false,
+                lastPlayedAt: Date()
+            )
+            SharedConfigStore.shared.savePlaybackPosition(0, for: episodeID)
+        }
+        LocalLibraryStore.shared.saveProgress(playbackProgressByEpisode)
+    }
+
+    private func recordPlaybackProgress(
+        episodeID: String,
+        position: Double,
+        duration: Double,
+        forcePlayed: Bool = false
+    ) {
+        guard position.isFinite, position >= 0 else { return }
+        let knownDur = max(duration, episodeDetails[episodeID]?.durationSeconds ?? 0)
+        let reachedEnd: Bool
+        if forcePlayed {
+            reachedEnd = true
+        } else if knownDur > 30 {
+            reachedEnd = (position / knownDur) >= 0.95 || (knownDur - position) <= 15
+        } else {
+            reachedEnd = false
+        }
+
+        let current = playbackProgressByEpisode[episodeID]
+        let updated = EpisodeProgress(
+            positionSeconds: reachedEnd ? knownDur : position,
+            durationSeconds: knownDur,
+            isPlayed: reachedEnd ? true : (position < 3 ? false : (current?.isPlayed ?? false)),
+            lastPlayedAt: Date()
+        )
+        playbackProgressByEpisode[episodeID] = updated
+        LocalLibraryStore.shared.saveProgress(playbackProgressByEpisode)
+    }
+
+    // MARK: - Offline Downloads (Section 3C Contract)
+
+    func downloadState(for episodeID: String) -> DownloadState {
+        downloads.state(for: episodeID)
+    }
+
+    func startDownload(for detail: EpisodeDetail) {
+        if detail.isDemo {
+            showBanner("Demo audio is already bundled offline.")
+            return
+        }
+        let remoteURL: URL?
+        var headers: [String: String] = [:]
+        if let raw = detail.audioURL, let direct = URL(string: raw),
+           raw.hasPrefix("http://") || raw.hasPrefix("https://") {
+            remoteURL = direct
+        } else if let client = PodLocalAPIClient.fromSharedConfig(),
+                  let serverURL = client.resolvedAudioURL(episodeID: detail.episodeID, rawAudioURL: detail.audioURL) {
+            remoteURL = serverURL
+            headers = client.audioAuthHeaders
+        } else {
+            remoteURL = nil
+        }
+
+        guard let remoteURL else {
+            showBanner("No downloadable audio URL available for this episode.")
+            return
+        }
+        downloads.download(episodeID: detail.episodeID, from: remoteURL, authHeaders: headers)
+    }
+
+    func startDownload(for ep: RSSEpisode) {
+        let saved = saveRSSEpisodeToLibrary(ep, silent: true)
+        startDownload(for: saved)
+    }
+
+    func cancelDownload(for episodeID: String) {
+        downloads.cancelDownload(for: episodeID)
+    }
+
+    func removeDownload(for episodeID: String) {
+        downloads.deleteDownload(for: episodeID)
+        showBanner("Removed offline download")
+    }
+
+    func clearAllDownloads() {
+        downloads.clearAllDownloads()
+        showBanner("Cleared all offline downloads")
     }
 
     // MARK: - Server Sync
@@ -225,13 +552,14 @@ final class AppState {
         return nil
     }
 
-    // MARK: - Standalone RSS & On-Device AI Pipeline
+    // MARK: - Standalone RSS, Smart URL Import & On-Device AI Pipeline
 
     @discardableResult
-    func saveRSSEpisodeToLibrary(_ ep: RSSEpisode) -> EpisodeDetail {
-        let epID = stableLocalID(prefix: "rss", raw: ep.id)
-        if !ep.summary.isEmpty {
-            shownotesByEpisode[epID] = ep.summary
+    func saveRSSEpisodeToLibrary(_ ep: RSSEpisode, silent: Bool = false) -> EpisodeDetail {
+        let epID = localID(for: ep)
+        let richNotes = ep.shownotes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !richNotes.isEmpty {
+            shownotesByEpisode[epID] = richNotes
         }
 
         if let existing = episodeDetails[epID] {
@@ -260,7 +588,8 @@ final class AppState {
                     pubDateUTC: ep.published,
                     durationSeconds: ep.durationSeconds > 0 ? ep.durationSeconds : nil,
                     durationFormatted: ep.durationFormatted,
-                    coverURL: ep.artworkURL
+                    coverURL: ep.artworkURL,
+                    shownotes: richNotes.isEmpty ? nil : richNotes
                 ),
                 audio: AudioMeta(
                     url: ep.audioURL,
@@ -278,13 +607,59 @@ final class AppState {
         )
 
         persistLocalEpisode(detail)
-        showBanner("Saved \"\(ep.title)\" to Library")
+        if !silent {
+            showBanner("Saved \"\(ep.title)\" to Library")
+        }
         return detail
+    }
+
+    /// Smart URL resolver for Add Podcast: detects Apple Podcasts show URLs & RSS feeds for real audio/shownotes!
+    func resolveAndSaveURL(url rawURL: String, title: String? = nil, shownotes: String? = nil) async -> EpisodeDetail {
+        let cleaned = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        consumeMatchingPendingSharedItem(url: cleaned)
+
+        // 1. Apple Podcasts show link -> iTunes Lookup -> latest RSS episode + subscribe
+        if cleaned.lowercased().contains("podcasts.apple.com"),
+           let show = try? await PodcastDiscoveryService.lookupApplePodcast(fromURL: cleaned),
+           let feedURL = show.feedUrl,
+           let preview = try? await PodcastDiscoveryService.fetchFeedEpisodes(
+               feedURL: feedURL,
+               fallbackShowTitle: show.collectionName,
+               fallbackArtwork: show.bestArtworkURL,
+               limit: 1
+           ),
+           let latest = preview.episodes.first {
+            if !isSubscribed(feedURL: feedURL) {
+                toggleSubscription(for: show)
+            }
+            return saveRSSEpisodeToLibrary(latest)
+        }
+
+        // 2. Direct RSS / XML feed URL -> import latest episode + subscribe
+        if let preview = try? await PodcastDiscoveryService.fetchFeedEpisodes(feedURL: cleaned, limit: 1),
+           let latest = preview.episodes.first {
+            let sub = SubscribedPodcast(
+                collectionID: abs(cleaned.hashValue),
+                title: preview.title.isEmpty ? "Podcast" : preview.title,
+                author: "RSS Feed",
+                feedURL: cleaned,
+                artworkURL: preview.artworkURL
+            )
+            if !subscriptions.contains(where: { $0.feedURL == cleaned }) {
+                subscriptions.insert(sub, at: 0)
+                LocalLibraryStore.shared.saveSubscriptions(subscriptions)
+            }
+            return saveRSSEpisodeToLibrary(latest)
+        }
+
+        // 3. Fallback: direct episode URL or MP3 link
+        return saveURLEpisodeToLibrary(url: cleaned, title: title, shownotes: shownotes)
     }
 
     @discardableResult
     func saveURLEpisodeToLibrary(url: String, title: String? = nil, shownotes: String? = nil) -> EpisodeDetail {
         let cleanedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        consumeMatchingPendingSharedItem(url: cleanedURL)
         let epID = stableLocalID(prefix: "url", raw: cleanedURL)
         let fallbackTitle = (title?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
             ?? URL(string: cleanedURL)?.lastPathComponent.replacingOccurrences(of: "-", with: " ").capitalized
@@ -310,7 +685,7 @@ final class AppState {
                 episodeID: epID,
                 canonicalURL: cleanedURL,
                 podcast: PodcastMeta(title: hostName, description: cleanNotes.isEmpty ? nil : cleanNotes),
-                episode: EpisodeMeta(title: fallbackTitle)
+                episode: EpisodeMeta(title: fallbackTitle, shownotes: cleanNotes.isEmpty ? nil : cleanNotes)
             ),
             notes: EpisodeNotes(
                 targetLanguage: SharedConfigStore.shared.targetLanguage,
@@ -342,7 +717,7 @@ final class AppState {
             notes: active.notes,
             availableExports: active.availableExports.isEmpty ? ["obsidian", "notion", "readwise", "anki", "srt"] : active.availableExports
         )
-        if let desc = persisted.metadata.podcast?.description, !desc.isEmpty {
+        if let desc = persisted.metadata.episode?.shownotes ?? persisted.metadata.podcast?.description, !desc.isEmpty {
             shownotesByEpisode[persisted.episodeID] = desc
         }
         persistLocalEpisode(persisted)
@@ -369,14 +744,18 @@ final class AppState {
         }
 
         let sourceNotes = shownotes
+            ?? current.metadata.episode?.shownotes
             ?? shownotesByEpisode[episodeID]
             ?? current.metadata.podcast?.description
             ?? current.notes.summary?.text
 
+        let localAudio = downloads.localFileURL(for: episodeID)
+
         do {
             let generatedNotes = try await AISynthesisService.synthesizePodwiseNotes(
                 for: current,
-                shownotesText: sourceNotes
+                shownotesText: sourceNotes,
+                localAudioFileURL: localAudio
             ) { [weak self] step in
                 Task { @MainActor [weak self] in
                     self?.generationStatusByEpisode[episodeID] = step
@@ -388,6 +767,9 @@ final class AppState {
 
             if !merged.isDemo {
                 LocalLibraryStore.shared.saveEpisode(updated)
+                if !localSavedEpisodeIDs.contains(episodeID) {
+                    savedEpisodeOrder.insert(episodeID, at: 0)
+                }
                 localSavedEpisodeIDs.insert(episodeID)
             }
             episodeDetails[episodeID] = merged
@@ -404,7 +786,10 @@ final class AppState {
     func deleteLocalEpisode(id: String) {
         guard localSavedEpisodeIDs.contains(id) else { return }
         LocalLibraryStore.shared.deleteEpisode(id: id)
+        downloads.deleteDownload(for: id)
+        removeFromQueue(episodeID: id)
         localSavedEpisodeIDs.remove(id)
+        savedEpisodeOrder.removeAll { $0 == id }
         episodeDetails.removeValue(forKey: id)
         if activeEpisodeDetail?.episodeID == id {
             activeEpisodeDetail = nil
@@ -414,13 +799,16 @@ final class AppState {
 
     private func persistLocalEpisode(_ detail: EpisodeDetail) {
         LocalLibraryStore.shared.saveEpisode(detail)
+        if !localSavedEpisodeIDs.contains(detail.episodeID) {
+            savedEpisodeOrder.insert(detail.episodeID, at: 0)
+        }
         localSavedEpisodeIDs.insert(detail.episodeID)
         let merged = mergeUserClips(into: detail)
         episodeDetails[detail.episodeID] = merged
         rebuildEpisodeList()
     }
 
-    // MARK: - Subscriptions
+    // MARK: - Subscriptions, Inbox & OPML Import
 
     func isSubscribed(feedURL: String?) -> Bool {
         guard let feedURL, !feedURL.isEmpty else { return false }
@@ -448,12 +836,46 @@ final class AppState {
             subscriptions.insert(sub, at: 0)
             LocalLibraryStore.shared.saveSubscriptions(subscriptions)
             showBanner("Subscribed to \(sub.title)")
+            Task { await refreshSubscriptionsInbox() }
         }
     }
 
     func removeSubscription(feedURL: String) {
         subscriptions.removeAll { $0.feedURL == feedURL }
         LocalLibraryStore.shared.saveSubscriptions(subscriptions)
+        showBanner("Unsubscribed")
+    }
+
+    func refreshSubscriptionsInbox() async {
+        guard !subscriptions.isEmpty else {
+            inboxEpisodes = []
+            return
+        }
+        isLoadingInbox = true
+        defer { isLoadingInbox = false }
+        inboxEpisodes = await PodcastDiscoveryService.fetchSubscriptionsInbox(subscriptions: subscriptions, perShowLimit: 3)
+    }
+
+    @discardableResult
+    func importOPML(from data: Data) throws -> Int {
+        let parsed = try OPMLImportService.parse(data: data)
+        var existingURLs = Set(subscriptions.map { $0.feedURL.lowercased() })
+        var added = 0
+        for show in parsed {
+            let key = show.feedURL.lowercased()
+            if existingURLs.insert(key).inserted {
+                subscriptions.append(show)
+                added += 1
+            }
+        }
+        if added > 0 {
+            LocalLibraryStore.shared.saveSubscriptions(subscriptions)
+            showBanner("Imported \(added) podcast subscription\(added == 1 ? "" : "s")")
+            Task { await refreshSubscriptionsInbox() }
+        } else {
+            showBanner("All feeds in this OPML file are already subscribed.")
+        }
+        return added
     }
 
     // MARK: - User Highlight Clips (Synced Across Player & Reader!)
@@ -554,7 +976,8 @@ final class AppState {
             keywords: detail.notes.keywords,
             highlights: combined,
             mindmap: detail.notes.mindmap,
-            chapters: detail.notes.chapters
+            chapters: detail.notes.chapters,
+            synthesisSource: detail.notes.synthesisSource
         )
         return detail.withUpdatedNotes(updatedNotes)
     }
@@ -578,13 +1001,97 @@ final class AppState {
         return turns.last(where: { $0.start <= time }) ?? turns.first
     }
 
-    // MARK: - Playback Helpers
+    // MARK: - Shownotes & Demo Honesty (Section 3C Contract)
+
+    func isActiveTrackDemoPreview() -> Bool {
+        guard let active = activeEpisodeDetail else {
+            return player.currentTrack?.id.hasPrefix("demo-") ?? false
+        }
+        return active.isDemo
+    }
+
+    func activeEpisodeShownotes() -> String? {
+        guard let detail = activeEpisodeDetail ?? (player.currentTrack.flatMap { episodeDetails[$0.id] }) else {
+            return nil
+        }
+
+        if let stored = detail.metadata.episode?.shownotes?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !stored.isEmpty {
+            return stored
+        }
+        if let cached = shownotesByEpisode[detail.episodeID]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !cached.isEmpty {
+            return cached
+        }
+
+        var sections: [String] = []
+        if let summary = detail.notes.summary?.text.trimmingCharacters(in: .whitespacesAndNewlines),
+           !summary.isEmpty {
+            sections.append(summary)
+        } else if let desc = detail.metadata.podcast?.description?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !desc.isEmpty {
+            sections.append(desc)
+        }
+
+        if !detail.notes.chapters.isEmpty {
+            var chapterLines: [String] = ["Chapters & Timestamps"]
+            for ch in detail.notes.chapters {
+                let ts = ch.time ?? TimeFormatting.formatSeconds(ch.start ?? 0)
+                chapterLines.append("\(ts) — \(ch.title)")
+                if let chSum = ch.summary, !chSum.isEmpty {
+                    chapterLines.append(chSum)
+                }
+            }
+            sections.append(chapterLines.joined(separator: "\n"))
+        }
+
+        if !detail.notes.speakers.isEmpty {
+            sections.append("Speakers: \(detail.notes.speakers.joined(separator: ", "))")
+        }
+
+        if let link = detail.metadata.canonicalURL, !link.isEmpty {
+            sections.append("Episode Link: \(link)")
+        }
+
+        let combined = sections.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return combined.isEmpty ? nil : combined
+    }
+
+    // MARK: - Offline-First Playback Helpers
 
     func playEpisode(_ detail: EpisodeDetail, seekTo: Double? = nil) {
         let merged = mergeUserClips(into: detail)
         episodeDetails[detail.episodeID] = merged
         activeEpisodeDetail = merged
 
+        // Reset played status when user intentionally replays a finished episode
+        if playbackProgressByEpisode[detail.episodeID]?.isPlayed == true && seekTo == nil {
+            markPlayed(detail.episodeID, isPlayed: false)
+        }
+
+        // Demo WAV preview honesty: if user seeks past the 24s demo audio preview, wrap gracefully + inform
+        var effectiveSeek = seekTo
+        if detail.isDemo, let requested = seekTo, requested > 22.0 {
+            effectiveSeek = 12.0
+            showBanner("Demo Audio Preview (24s) · Stream any real podcast from Discover for full-length seeking")
+        }
+
+        // 1. Offline downloaded file ALWAYS wins first!
+        if let downloadedURL = downloads.localFileURL(for: detail.episodeID) {
+            let track = NowPlayingTrack(
+                id: detail.episodeID,
+                title: detail.displayTitle,
+                podcastTitle: detail.podcastTitle,
+                artworkURL: detail.metadata.episode?.coverURL ?? detail.metadata.podcast?.coverURL,
+                audioURL: downloadedURL,
+                authHeaders: [:],
+                fallbackDuration: detail.durationSeconds
+            )
+            player.play(track: track, seekTo: effectiveSeek)
+            return
+        }
+
+        // 2. Bundled demo audio
         if let localWav = Bundle.main.url(forResource: detail.episodeID, withExtension: "wav") {
             let track = NowPlayingTrack(
                 id: detail.episodeID,
@@ -595,10 +1102,11 @@ final class AppState {
                 authHeaders: [:],
                 fallbackDuration: detail.durationSeconds
             )
-            player.play(track: track, seekTo: seekTo)
+            player.play(track: track, seekTo: effectiveSeek)
             return
         }
 
+        // 3. Direct remote HTTP stream
         if let raw = detail.audioURL, let directURL = URL(string: raw),
            raw.hasPrefix("http://") || raw.hasPrefix("https://") {
             let track = NowPlayingTrack(
@@ -610,10 +1118,11 @@ final class AppState {
                 authHeaders: [:],
                 fallbackDuration: detail.durationSeconds
             )
-            player.play(track: track, seekTo: seekTo)
+            player.play(track: track, seekTo: effectiveSeek)
             return
         }
 
+        // 4. Optional self-hosted companion server stream
         if let client = PodLocalAPIClient.fromSharedConfig(),
            let remoteURL = client.resolvedAudioURL(episodeID: detail.episodeID, rawAudioURL: detail.audioURL) {
             let track = NowPlayingTrack(
@@ -625,63 +1134,83 @@ final class AppState {
                 authHeaders: client.audioAuthHeaders,
                 fallbackDuration: detail.durationSeconds
             )
-            player.play(track: track, seekTo: seekTo)
+            player.play(track: track, seekTo: effectiveSeek)
             return
         }
 
         showBanner("No playable audio URL available for this episode.")
     }
 
-    func playRSSEpisode(_ ep: RSSEpisode) {
-        guard let raw = ep.audioURL, let url = URL(string: raw) else {
-            showBanner("This RSS item does not include a playable audio enclosure.")
+    func playRSSEpisode(_ ep: RSSEpisode, seekTo: Double? = nil) {
+        let localEpID = localID(for: ep)
+        let richNotes = ep.shownotes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !richNotes.isEmpty {
+            shownotesByEpisode[localEpID] = richNotes
+        }
+
+        if let saved = episodeDetails[localEpID] {
+            playEpisode(saved, seekTo: seekTo)
             return
         }
-        let localID = stableLocalID(prefix: "rss", raw: ep.id)
-        if let saved = episodeDetails[localID] {
-            activeEpisodeDetail = saved
+
+        let audioURL: URL?
+        if let local = downloads.localFileURL(for: localEpID) {
+            audioURL = local
+        } else if let raw = ep.audioURL, let remote = URL(string: raw) {
+            audioURL = remote
         } else {
-            activeEpisodeDetail = EpisodeDetail(
-                episodeID: localID,
-                isDemo: false,
-                status: "streaming",
-                hasAudio: true,
-                audioURL: raw,
-                metadata: EpisodeMetadata(
-                    sourcePlatform: "rss",
-                    episodeID: localID,
-                    canonicalURL: ep.linkURL ?? raw,
-                    podcast: PodcastMeta(title: ep.showTitle, description: ep.summary, coverURL: ep.artworkURL),
-                    episode: EpisodeMeta(
-                        title: ep.title,
-                        pubDateUTC: ep.published,
-                        durationSeconds: ep.durationSeconds,
-                        durationFormatted: ep.durationFormatted,
-                        coverURL: ep.artworkURL
-                    )
-                ),
-                notes: EpisodeNotes(summary: ep.summary.isEmpty ? nil : BilingualText(text: ep.summary))
-            )
+            audioURL = nil
         }
+
+        guard let playableURL = audioURL else {
+            showBanner("This episode does not include a playable audio file.")
+            return
+        }
+
+        activeEpisodeDetail = EpisodeDetail(
+            episodeID: localEpID,
+            isDemo: false,
+            status: "streaming",
+            hasAudio: true,
+            audioURL: ep.audioURL,
+            metadata: EpisodeMetadata(
+                sourcePlatform: "rss",
+                episodeID: localEpID,
+                canonicalURL: ep.linkURL ?? ep.audioURL,
+                podcast: PodcastMeta(title: ep.showTitle, description: ep.summary, coverURL: ep.artworkURL),
+                episode: EpisodeMeta(
+                    title: ep.title,
+                    pubDateUTC: ep.published,
+                    durationSeconds: ep.durationSeconds,
+                    durationFormatted: ep.durationFormatted,
+                    coverURL: ep.artworkURL,
+                    shownotes: richNotes.isEmpty ? nil : richNotes
+                )
+            ),
+            notes: EpisodeNotes(summary: ep.summary.isEmpty ? nil : BilingualText(text: ep.summary))
+        )
+
         let track = NowPlayingTrack(
-            id: localID,
+            id: localEpID,
             title: ep.title,
             podcastTitle: ep.showTitle,
             artworkURL: ep.artworkURL,
-            audioURL: url,
+            audioURL: playableURL,
             authHeaders: [:],
             fallbackDuration: ep.durationSeconds
         )
-        player.play(track: track)
+        player.play(track: track, seekTo: seekTo)
     }
 
     func jumpToCitation(_ citation: AskCitation) async {
         guard let epID = citation.episodeID else {
             player.seek(to: citation.start)
+            showBanner("Jumped to \(citation.time)")
             return
         }
         if let detail = await loadDetail(for: epID) {
             playEpisode(detail, seekTo: citation.start)
+            showBanner("Jumped to \(citation.time)")
         }
     }
 
@@ -691,13 +1220,14 @@ final class AppState {
         let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         guard let client = PodLocalAPIClient.fromSharedConfig() else {
-            showBanner("Configure your Mac/NAS/Docker PodLocal Server URL in Settings to run local MLX jobs.")
+            showBanner("Connect a Mac/NAS Companion Server in Settings to transcribe remotely.")
             return false
         }
         do {
             let job = try await client.createJob(url: trimmed, backend: backend, llm: llm)
             activeJobs.insert(job, at: 0)
-            showBanner("Queued on your PodLocal server (Job \(job.id.prefix(6)))")
+            consumeMatchingPendingSharedItem(url: trimmed)
+            showBanner("Queued on your Companion Server (Job \(job.id.prefix(6)))")
             return true
         } catch {
             showBanner("Server job failed: \(error.localizedDescription)")
@@ -712,6 +1242,16 @@ final class AppState {
     func dismissSharedItem(_ item: PendingSharedItem) {
         SharedConfigStore.shared.removeSharedItem(id: item.id)
         reloadPendingSharedItems()
+    }
+
+    private func consumeMatchingPendingSharedItem(url: String) {
+        let matches = pendingSharedItems.filter { $0.url == url }
+        for item in matches {
+            SharedConfigStore.shared.removeSharedItem(id: item.id)
+        }
+        if !matches.isEmpty {
+            reloadPendingSharedItems()
+        }
     }
 
     func showBanner(_ message: String) {
@@ -747,7 +1287,7 @@ final class AppState {
                 }
                 selectedTab = 3
                 notifySettingsChanged()
-                showBanner("Connected server settings imported.")
+                showBanner("Companion Server settings imported.")
                 Task { await syncWithServer() }
             }
         default:
@@ -767,6 +1307,9 @@ final class AppState {
     #if DEBUG
     private func applyDebugPreviewLaunchArgumentsIfNeeded() {
         let args = ProcessInfo.processInfo.arguments
+        if let cIdx = args.firstIndex(of: "--preview-country"), cIdx + 1 < args.count {
+            previewDiscoverCountry = args[cIdx + 1].lowercased()
+        }
         guard let idx = args.firstIndex(of: "--preview-screen"), idx + 1 < args.count else {
             return
         }
@@ -778,6 +1321,11 @@ final class AppState {
             playEpisode(demo, seekTo: seconds)
             player.pause()
             player.currentTime = seconds
+            playbackProgressByEpisode[demo.episodeID] = EpisodeProgress(
+                positionSeconds: 1120,
+                durationSeconds: demo.durationSeconds,
+                isPlayed: false
+            )
         }
 
         switch target {
@@ -813,6 +1361,11 @@ final class AppState {
             stageDemoPlayback()
             previewPlayerMode = "player"
             showNowPlayingSheet = true
+        case "player-shownotes":
+            selectedTab = 0
+            stageDemoPlayback()
+            previewPlayerMode = "shownotes"
+            showNowPlayingSheet = true
         case "player-transcript":
             selectedTab = 0
             stageDemoPlayback()
@@ -822,6 +1375,18 @@ final class AppState {
             selectedTab = 0
             stageDemoPlayback()
             previewPlayerMode = "chapters"
+            showNowPlayingSheet = true
+        case "player-queue":
+            selectedTab = 0
+            stageDemoPlayback()
+            if upNextQueue.isEmpty {
+                for card in episodes.dropFirst() {
+                    if let d = episodeDetails[card.episodeID], let item = makeQueueItem(from: d) {
+                        upNextQueue.append(item)
+                    }
+                }
+            }
+            previewPlayerMode = "queue"
             showNowPlayingSheet = true
         default:
             break

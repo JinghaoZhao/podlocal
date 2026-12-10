@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
@@ -12,12 +13,8 @@ struct SettingsView: View {
     @State private var skipBackSec: Double = SharedConfigStore.shared.skipBackwardSeconds
     @State private var skipForwardSec: Double = SharedConfigStore.shared.skipForwardSeconds
 
-    @State private var serverURL: String = SharedConfigStore.shared.serverURL
-    @State private var serverToken: String = SharedConfigStore.shared.serverToken
-    @State private var isTestingServer = false
-    @State private var serverTestResult: String?
-    @State private var serverTestOK = false
-    @State private var copiedCLIHint = false
+    @State private var showOPMLImporter = false
+    @State private var showClearDownloadsConfirm = false
 
     private let speedOptions: [Float] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
     private let skipBackOptions: [Double] = [10, 15, 30]
@@ -63,7 +60,7 @@ struct SettingsView: View {
                         Text(category.rawValue)
                     } footer: {
                         if category == .freeTier {
-                            Text("Tap any provider to paste an API key, pick a model, and run a live connection test. Google Gemini & Groq both offer generous free tiers.")
+                            Text("Tap any provider to paste an API key, pick a model from the list, and verify your connection. Google Gemini and Groq both offer generous free tiers.")
                         }
                     }
                 }
@@ -116,102 +113,68 @@ struct SettingsView: View {
                 } header: {
                     Text("Reading & Bilingual Notes")
                 } footer: {
-                    Text("Used when generating standalone Podwise AI notes on iPhone. Choose \"Original Only\" to skip bilingual translation.")
+                    Text("Used when generating AI podcast notes on iPhone. Choose \"Original Only\" to skip bilingual translation.")
                 }
 
-                // 5. Self-Hosted Mac / NAS / Docker Server (Optional)
-                Section {
-                    TextField("http://192.168.1.10:8765 or Tailscale URL", text: $serverURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-
-                    if Self.isLocalhostURL(serverURL) {
-                        Label(
-                            "On iPhone, localhost points to the phone itself. Use your Mac/NAS LAN IP (e.g. http://192.168.1.10:8765) or Tailscale IP.",
-                            systemImage: "exclamationmark.triangle.fill"
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                    }
-
-                    SecureField("Optional Bearer Token (Keychain)", text: $serverToken)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-
+                // 5. Downloads, Storage & OPML Import
+                Section("Library & Offline Storage") {
                     HStack {
-                        Button {
-                            saveAndTestServer()
-                        } label: {
-                            HStack(spacing: 8) {
-                                if isTestingServer {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                } else {
-                                    Image(systemName: "antenna.radiowaves.left.and.right")
-                                }
-                                Text("Test Server Connection")
-                                    .fontWeight(.semibold)
-                            }
-                        }
-                        .disabled(isTestingServer || serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
+                        Label("Offline Downloads", systemImage: "arrow.down.circle")
                         Spacer()
-
-                        if !serverURL.isEmpty {
-                            Button("Disconnect", role: .destructive) {
-                                serverURL = ""
-                                serverToken = ""
-                                SharedConfigStore.shared.serverURL = ""
-                                SharedConfigStore.shared.serverToken = ""
-                                serverTestResult = nil
-                                appState.notifySettingsChanged()
-                                Task { await appState.syncWithServer() }
-                            }
-                            .font(.footnote)
-                        }
+                        Text("\(appState.downloads.formattedStorageSize) · \(appState.downloads.downloadedCount) ep\(appState.downloads.downloadedCount == 1 ? "" : "s")")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
-                    if let serverTestResult {
-                        Label(
-                            serverTestResult,
-                            systemImage: serverTestOK ? "checkmark.circle.fill" : "xmark.octagon.fill"
-                        )
-                        .font(.footnote)
-                        .foregroundStyle(serverTestOK ? .green : .red)
+                    if appState.downloads.downloadedCount > 0 {
+                        Button(role: .destructive) {
+                            showClearDownloadsConfirm = true
+                        } label: {
+                            Label("Clear All Downloads", systemImage: "trash")
+                        }
                     }
 
                     Button {
-                        UIPasteboard.general.string = "podlocal ui --host 0.0.0.0 --port 8765"
-                        copiedCLIHint = true
-                        Task {
-                            try? await Task.sleep(for: .seconds(2))
-                            copiedCLIHint = false
-                        }
+                        showOPMLImporter = true
                     } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Start Server on Mac / NAS / Docker")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                Text("podlocal ui --host 0.0.0.0 --port 8765")
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.primary)
-                            }
-                            Spacer()
-                            Image(systemName: copiedCLIHint ? "checkmark" : "doc.on.doc")
-                                .font(.caption)
-                                .foregroundStyle(copiedCLIHint ? .green : PodLocalTheme.primary)
-                        }
+                        Label("Import Subscriptions (OPML)", systemImage: "square.and.arrow.down")
+                            .foregroundStyle(PodLocalTheme.primary)
                     }
-                    .buttonStyle(.plain)
-                } header: {
-                    Text("Self-Hosted PodLocal Server (Optional)")
-                } footer: {
-                    Text("Connect over Wi-Fi LAN or Tailscale to sync your full library, stream local audio, and run 75× RT Apple Silicon MLX transcription.")
                 }
 
-                // 6. About & Open Source
+                // 6. Optional Mac / NAS Companion Server (Tucked cleanly into sub-screen!)
+                Section {
+                    NavigationLink {
+                        CompanionServerView()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "desktopcomputer")
+                                .foregroundStyle(PodLocalTheme.primary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Mac / NAS Companion Server")
+                                    .font(.subheadline.weight(.medium))
+                                Text("Optional desktop sync & local transcription")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(appState.serverConnected ? "Connected" : "Off")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    (appState.serverConnected ? PodLocalTheme.adaptiveSuccess : Color.secondary).opacity(0.14),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(appState.serverConnected ? PodLocalTheme.adaptiveSuccess : .secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } header: {
+                    Text("Desktop Sync (Optional)")
+                }
+
+                // 7. About & Open Source
                 Section("About PodLocal") {
                     if let repoURL = URL(string: "https://github.com/JinghaoZhao/podlocal") {
                         Link(destination: repoURL) {
@@ -233,7 +196,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1")
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -259,14 +222,49 @@ struct SettingsView: View {
                     }
                 )
             }
+            .confirmationDialog(
+                "Clear All Offline Downloads?",
+                isPresented: $showClearDownloadsConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Clear \(appState.downloads.formattedStorageSize)", role: .destructive) {
+                    appState.clearAllDownloads()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Downloaded audio files will be removed from this iPhone. Your notes and saved clips stay untouched.")
+            }
+            .fileImporter(
+                isPresented: $showOPMLImporter,
+                allowedContentTypes: [
+                    .xml,
+                    UTType(filenameExtension: "opml") ?? .xml
+                ],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let fileURL = urls.first else { return }
+                    let access = fileURL.startAccessingSecurityScopedResource()
+                    defer {
+                        if access { fileURL.stopAccessingSecurityScopedResource() }
+                    }
+                    do {
+                        let data = try Data(contentsOf: fileURL)
+                        _ = try appState.importOPML(from: data)
+                    } catch {
+                        appState.showBanner(error.localizedDescription)
+                    }
+                case .failure(let error):
+                    appState.showBanner("OPML import cancelled: \(error.localizedDescription)")
+                }
+            }
             .onAppear {
                 activeProviderID = SharedConfigStore.shared.aiProviderID
                 targetLanguage = SharedConfigStore.shared.targetLanguage
                 defaultSpeed = SharedConfigStore.shared.defaultPlaybackRate
                 skipBackSec = SharedConfigStore.shared.skipBackwardSeconds
                 skipForwardSec = SharedConfigStore.shared.skipForwardSeconds
-                serverURL = SharedConfigStore.shared.serverURL
-                serverToken = SharedConfigStore.shared.serverToken
                 #if DEBUG
                 if let previewID = appState.previewProviderSheetID {
                     editingPreset = AIProviderPreset.preset(for: previewID)
@@ -301,8 +299,8 @@ struct SettingsView: View {
                         Text(activePreset.name)
                             .font(.headline)
                             .foregroundStyle(.primary)
-                        Text(SharedConfigStore.shared.customModel(for: activePreset.id))
-                            .font(.caption.monospaced())
+                        Text(activePreset.displayName(for: SharedConfigStore.shared.customModel(for: activePreset.id)))
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -311,7 +309,7 @@ struct SettingsView: View {
 
                     HStack(spacing: 4) {
                         Circle()
-                            .fill(isActiveAIReady ? Color.green : Color.orange)
+                            .fill(isActiveAIReady ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.clipTint)
                             .frame(width: 7, height: 7)
                         Text(isActiveAIReady ? "Ready" : "Add Key")
                             .font(.caption.weight(.semibold))
@@ -319,10 +317,10 @@ struct SettingsView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(
-                        (isActiveAIReady ? Color.green : Color.orange).opacity(0.14),
+                        (isActiveAIReady ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.clipTint).opacity(0.14),
                         in: Capsule()
                     )
-                    .foregroundStyle(isActiveAIReady ? .green : .orange)
+                    .foregroundStyle(isActiveAIReady ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.clipTint)
                 }
             }
             .buttonStyle(.plain)
@@ -332,14 +330,14 @@ struct SettingsView: View {
             HStack(spacing: 10) {
                 statusPill(
                     icon: appState.serverConnected ? "checkmark.icloud.fill" : "iphone",
-                    text: appState.serverConnected ? "Server Synced" : "Standalone Mode",
-                    tint: appState.serverConnected ? .green : PodLocalTheme.primary
+                    text: appState.serverConnected ? "Desktop Synced" : "Standalone iPhone",
+                    tint: appState.serverConnected ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary
                 )
 
                 statusPill(
                     icon: "globe",
                     text: "Lang: \(TargetLanguageOption.label(for: targetLanguage))",
-                    tint: .blue
+                    tint: PodLocalTheme.secondary
                 )
 
                 Spacer()
@@ -366,13 +364,133 @@ struct SettingsView: View {
         .background(tint.opacity(0.12), in: Capsule())
         .foregroundStyle(tint)
     }
+}
+
+// MARK: - Optional Mac / NAS Companion Server Sub-Screen
+
+private struct CompanionServerView: View {
+    @Environment(AppState.self) private var appState
+
+    @State private var serverURL: String = SharedConfigStore.shared.serverURL
+    @State private var serverToken: String = SharedConfigStore.shared.serverToken
+    @State private var isTestingServer = false
+    @State private var serverTestResult: String?
+    @State private var serverTestOK = false
+    @State private var copiedCLIHint = false
 
     private static func isLocalhostURL(_ raw: String) -> Bool {
         let lower = raw.lowercased()
         return lower.contains("localhost") || lower.contains("127.0.0.1")
     }
 
-    // MARK: - Server Probe
+    var body: some View {
+        Form {
+            Section {
+                TextField("http://192.168.1.10:8765 or Tailscale URL", text: $serverURL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+
+                if Self.isLocalhostURL(serverURL) {
+                    Label(
+                        "On iPhone, localhost points to the phone itself. Use your Mac/NAS LAN IP (e.g. http://192.168.1.10:8765) or Tailscale IP.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(PodLocalTheme.clipTint)
+                }
+
+                SecureField("Optional Bearer Token (Keychain)", text: $serverToken)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                HStack {
+                    Button {
+                        saveAndTestServer()
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isTestingServer {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Image(systemName: "antenna.radiowaves.left.and.right")
+                            }
+                            Text("Test Server Connection")
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .disabled(isTestingServer || serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    Spacer()
+
+                    if !serverURL.isEmpty {
+                        Button("Disconnect", role: .destructive) {
+                            serverURL = ""
+                            serverToken = ""
+                            SharedConfigStore.shared.serverURL = ""
+                            SharedConfigStore.shared.serverToken = ""
+                            serverTestResult = nil
+                            appState.notifySettingsChanged()
+                            Task { await appState.syncWithServer() }
+                        }
+                        .font(.footnote)
+                    }
+                }
+
+                if let serverTestResult {
+                    Label(
+                        serverTestResult,
+                        systemImage: serverTestOK ? "checkmark.circle.fill" : "xmark.octagon.fill"
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(serverTestOK ? PodLocalTheme.adaptiveSuccess : .red)
+                }
+            } header: {
+                Text("Server Address")
+            } footer: {
+                Text("PodLocal works 100% standalone on iPhone. Optionally connect a Mac, NAS, or Docker PodLocal server over Wi-Fi or Tailscale to sync your desktop library and run Apple Silicon local transcription.")
+            }
+
+            Section("Quick Start on Mac / NAS") {
+                Button {
+                    UIPasteboard.general.string = "podlocal ui --host 0.0.0.0 --port 8765"
+                    PodLocalHaptics.impact(.light)
+                    copiedCLIHint = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        copiedCLIHint = false
+                    }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Terminal Command")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text("podlocal ui --host 0.0.0.0 --port 8765")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.primary)
+                        }
+                        Spacer()
+                        Image(systemName: copiedCLIHint ? "checkmark" : "doc.on.doc")
+                            .font(.caption)
+                            .foregroundStyle(copiedCLIHint ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Companion Server")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
+    }
 
     private func saveAndTestServer() {
         let normalized = SharedConfigStore.normalizeServerURL(serverURL)
@@ -432,11 +550,11 @@ private struct AIProviderRowCard: View {
                         .padding(.vertical, 2)
                         .background(
                             preset.category == .freeTier
-                                ? Color.green.opacity(0.14)
+                                ? PodLocalTheme.adaptiveSuccess.opacity(0.14)
                                 : PodLocalTheme.bilingualBackground,
                             in: Capsule()
                         )
-                        .foregroundStyle(preset.category == .freeTier ? .green : PodLocalTheme.primary)
+                        .foregroundStyle(preset.category == .freeTier ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
                 }
 
                 Text(preset.tagline)
@@ -445,8 +563,8 @@ private struct AIProviderRowCard: View {
                     .lineLimit(2)
 
                 HStack(spacing: 8) {
-                    Text(configuredModel)
-                        .font(.caption2.monospaced())
+                    Text(preset.displayName(for: configuredModel))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
 
@@ -457,7 +575,7 @@ private struct AIProviderRowCard: View {
                             Text(preset.requiresAPIKey ? "Key Saved" : "Configured")
                                 .font(.caption2.weight(.semibold))
                         }
-                        .foregroundStyle(.green)
+                        .foregroundStyle(PodLocalTheme.adaptiveSuccess)
                     }
                 }
             }
@@ -489,6 +607,11 @@ private struct ProviderSetupSheet: View {
     let onUpdated: (Bool) -> Void
 
     @State private var model: String = ""
+    @State private var availableModels: [AIModelOption] = []
+    @State private var isFetchingModels = false
+    @State private var modelFetchMessage: String?
+    @State private var modelFetchError: String?
+    @State private var showCustomModelInput = false
     @State private var baseURL: String = ""
     @State private var apiKeyInput: String = ""
     @State private var showAPIKey = false
@@ -497,6 +620,22 @@ private struct ProviderSetupSheet: View {
     @State private var isTesting = false
     @State private var testResult: AISynthesisService.ConnectionTestResult?
     @State private var makeActive: Bool = true
+
+    private var displayedModels: [AIModelOption] {
+        let base = availableModels.isEmpty ? preset.models : availableModels
+        let currentID = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !currentID.isEmpty && !base.contains(where: { $0.id == currentID }) {
+            return [
+                AIModelOption(
+                    id: currentID,
+                    name: currentID,
+                    detail: "Custom selected model",
+                    badge: "Custom"
+                )
+            ] + base
+        }
+        return base
+    }
 
     var body: some View {
         NavigationStack {
@@ -567,7 +706,9 @@ private struct ProviderSetupSheet: View {
                             Button {
                                 if let pasted = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
                                    !pasted.isEmpty {
+                                    PodLocalHaptics.impact(.light)
                                     apiKeyInput = pasted
+                                    fetchLiveModels(silentIfEmpty: true)
                                 }
                             } label: {
                                 HStack(spacing: 4) {
@@ -585,12 +726,16 @@ private struct ProviderSetupSheet: View {
                             HStack {
                                 Label("Stored securely in iOS Keychain (\(savedKeyMask))", systemImage: "lock.shield.fill")
                                     .font(.caption)
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(PodLocalTheme.adaptiveSuccess)
                                 Spacer()
                                 Button("Remove", role: .destructive) {
                                     SharedConfigStore.shared.setAIAPIKey("", for: preset.id)
                                     savedKeyMask = ""
                                     apiKeyInput = ""
+                                    testResult = nil
+                                    modelFetchMessage = nil
+                                    modelFetchError = nil
+                                    availableModels = preset.models
                                     onUpdated(false)
                                 }
                                 .font(.caption)
@@ -614,14 +759,14 @@ private struct ProviderSetupSheet: View {
                         Text("API Key")
                     } footer: {
                         if preset.supportsWhisper {
-                            Text("Bonus: \(preset.name) also supports Whisper audio transcription when generating Podwise notes on iPhone!")
+                            Text("Bonus: \(preset.name) also supports automatic audio transcription when generating Podwise notes on iPhone.")
                         }
                     }
                 } else {
                     Section {
                         Label("No API key required for local Ollama / LM Studio / vLLM endpoints.", systemImage: "checkmark.shield.fill")
                             .font(.footnote)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(PodLocalTheme.adaptiveSuccess)
                         if let url = URL(string: preset.keyURL) {
                             Link(destination: url) {
                                 Label(preset.keyCTA, systemImage: "arrow.down.circle")
@@ -633,35 +778,113 @@ private struct ProviderSetupSheet: View {
                     }
                 }
 
-                // Model Quick-Pick Chips + Input
-                Section("Model") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(preset.suggestedModels, id: \.self) { candidate in
-                                let selected = model == candidate
-                                Button {
-                                    model = candidate
-                                } label: {
-                                    Text(candidate)
-                                        .font(.caption.monospaced().weight(selected ? .bold : .medium))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(
-                                            selected ? PodLocalTheme.primarySolid : Color(.tertiarySystemGroupedBackground),
-                                            in: Capsule()
-                                        )
-                                        .foregroundStyle(selected ? .white : .primary)
+                // Selectable Model List + Live /models Fetch (Zero Manual Typing!)
+                Section {
+                    ForEach(displayedModels) { option in
+                        let selected = model == option.id
+                        Button {
+                            PodLocalHaptics.selection()
+                            model = option.id
+                        } label: {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 6) {
+                                        Text(option.name)
+                                            .font(.subheadline.weight(selected ? .bold : .semibold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        if let badge = option.badge, !badge.isEmpty {
+                                            Text(badge)
+                                                .font(.system(size: 10, weight: .bold))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(
+                                                    (option.isRecommended || badge == "Free")
+                                                        ? PodLocalTheme.adaptiveSuccess.opacity(0.14)
+                                                        : PodLocalTheme.bilingualBackground,
+                                                    in: Capsule()
+                                                )
+                                                .foregroundStyle(
+                                                    (option.isRecommended || badge == "Free")
+                                                        ? PodLocalTheme.adaptiveSuccess
+                                                        : PodLocalTheme.primary
+                                                )
+                                        }
+                                    }
+                                    Text(option.detail)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .buttonStyle(.plain)
+
+                                Spacer(minLength: 6)
+
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(selected ? PodLocalTheme.primary : Color.secondary.opacity(0.35))
                             }
+                            .padding(.vertical, 3)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.vertical, 2)
+                        .buttonStyle(.plain)
                     }
 
-                    TextField("Custom Model ID", text: $model)
-                        .font(.subheadline.monospaced())
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    if let fetchMsg = modelFetchMessage {
+                        HStack(spacing: 6) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                            Text(fetchMsg)
+                                .font(.caption)
+                                .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                        }
+                    }
+
+                    if let fetchErr = modelFetchError {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(PodLocalTheme.clipTint)
+                            Text(fetchErr)
+                                .font(.caption)
+                                .foregroundStyle(PodLocalTheme.clipTint)
+                        }
+                    }
+
+                    DisclosureGroup("Custom Model ID (Advanced)", isExpanded: $showCustomModelInput) {
+                        TextField("Enter custom model ID", text: $model)
+                            .font(.subheadline.monospaced())
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                } header: {
+                    HStack {
+                        Text("Select Model")
+                        Spacer()
+                        Button {
+                            fetchLiveModels(silentIfEmpty: false)
+                        } label: {
+                            HStack(spacing: 4) {
+                                if isFetchingModels {
+                                    ProgressView()
+                                        .controlSize(.mini)
+                                } else {
+                                    Image(systemName: "arrow.clockwise")
+                                        .font(.caption2.weight(.semibold))
+                                }
+                                Text(isFetchingModels ? "Fetching…" : "Refresh Live Models")
+                                    .font(.caption2.weight(.semibold))
+                            }
+                            .foregroundStyle(PodLocalTheme.primary)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isFetchingModels)
+                        .textCase(nil)
+                    }
+                } footer: {
+                    Text("Tap any model to select it. Live models sync automatically from \(preset.name) once your key is added.")
                 }
 
                 // Advanced Base URL (Auto-expanded for Ollama / Custom)
@@ -679,7 +902,7 @@ private struct ProviderSetupSheet: View {
                                 systemImage: "exclamationmark.triangle.fill"
                             )
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(PodLocalTheme.clipTint)
                         }
 
                         if baseURL != preset.defaultBaseURL {
@@ -691,7 +914,7 @@ private struct ProviderSetupSheet: View {
                     }
                 }
 
-                // Live Connection Test
+                // Live Connection Test (Non-Mutating!)
                 Section("Verify Connection") {
                     Button {
                         runConnectionTest()
@@ -716,14 +939,15 @@ private struct ProviderSetupSheet: View {
                     if let res = testResult {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: res.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                .foregroundStyle(res.ok ? .green : .red)
+                                .foregroundStyle(res.ok ? PodLocalTheme.adaptiveSuccess : .red)
                             Text(res.message)
                                 .font(.footnote)
-                                .foregroundStyle(res.ok ? .green : .red)
+                                .foregroundStyle(res.ok ? PodLocalTheme.adaptiveSuccess : .red)
                         }
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(preset.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -737,14 +961,29 @@ private struct ProviderSetupSheet: View {
                     }
                     .fontWeight(.semibold)
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                }
             }
             .onAppear {
                 let store = SharedConfigStore.shared
                 model = store.customModel(for: preset.id)
+                availableModels = preset.models
                 baseURL = store.customBaseURL(for: preset.id)
                 savedKeyMask = KeychainStore.masked(store.aiAPIKey(for: preset.id))
                 showAdvanced = !preset.requiresAPIKey
                 makeActive = isActiveProvider || !store.isActiveAIReady
+                if !preset.requiresAPIKey || !store.aiAPIKey(for: preset.id).isEmpty {
+                    fetchLiveModels(silentIfEmpty: true)
+                }
+            }
+            .onSubmit {
+                if !apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    fetchLiveModels(silentIfEmpty: true)
+                }
             }
         }
     }
@@ -775,6 +1014,40 @@ private struct ProviderSetupSheet: View {
             store.aiBaseURL = store.customBaseURL(for: preset.id)
         }
         onUpdated(makeActive)
+    }
+
+    private func fetchLiveModels(silentIfEmpty: Bool = false) {
+        let trimmedURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetURL = trimmedURL.isEmpty ? preset.defaultBaseURL : trimmedURL
+        let key = effectiveAPIKey()
+
+        if preset.requiresAPIKey && key.isEmpty {
+            if !silentIfEmpty {
+                modelFetchError = "Paste your \(preset.name) API key first to fetch live models."
+            }
+            return
+        }
+
+        isFetchingModels = true
+        modelFetchMessage = nil
+        modelFetchError = nil
+
+        Task {
+            defer { isFetchingModels = false }
+            do {
+                let fetched = try await AISynthesisService.fetchAvailableModels(
+                    preset: preset,
+                    baseURL: targetURL,
+                    apiKey: key
+                )
+                availableModels = fetched
+                modelFetchMessage = "Synced \(fetched.count) live models from \(preset.name)."
+            } catch {
+                if !silentIfEmpty {
+                    modelFetchError = error.localizedDescription
+                }
+            }
+        }
     }
 
     private func runConnectionTest() {

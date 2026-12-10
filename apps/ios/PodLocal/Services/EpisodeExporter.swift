@@ -20,6 +20,50 @@ enum EpisodeExporter {
             case .srt: return "captions.bubble"
             }
         }
+
+        var fileExtension: String {
+            switch self {
+            case .obsidian, .notion: return "md"
+            case .readwiseCSV: return "csv"
+            case .ankiTSV: return "tsv"
+            case .srt: return "srt"
+            }
+        }
+    }
+
+    static func hasContent(for detail: EpisodeDetail, format: Format) -> Bool {
+        switch format {
+        case .obsidian, .notion:
+            return (detail.notes.summary?.text.isEmpty == false)
+                || !detail.notes.takeaways.isEmpty
+                || !detail.notes.highlights.isEmpty
+                || !detail.notes.qas.isEmpty
+                || !detail.notes.keywords.isEmpty
+        case .readwiseCSV:
+            return !detail.notes.highlights.isEmpty || !detail.notes.takeaways.isEmpty
+        case .ankiTSV:
+            return !detail.notes.keywords.isEmpty || !detail.notes.qas.isEmpty
+        case .srt:
+            return !detail.allTurns.isEmpty
+        }
+    }
+
+    static func exportToTemporaryFile(_ detail: EpisodeDetail, format: Format) -> URL? {
+        guard hasContent(for: detail, format: format) else { return nil }
+        let content = export(detail, format: format)
+        let safeBase = detail.displayTitle
+            .replacingOccurrences(of: "[^A-Za-z0-9\\-_ ]", with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: " ", with: "-")
+        let filenamePrefix = safeBase.isEmpty ? "podlocal-episode" : String(safeBase.prefix(48))
+        let fileURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(filenamePrefix).\(format.fileExtension)")
+        do {
+            try content.write(to: fileURL, atomically: true, encoding: .utf8)
+            return fileURL
+        } catch {
+            return nil
+        }
     }
 
     static func export(_ detail: EpisodeDetail, format: Format) -> String {

@@ -39,6 +39,14 @@ final class LocalLibraryStore: @unchecked Sendable {
         rootDir.appendingPathComponent("user_clips.json")
     }
 
+    private var upNextQueueFile: URL {
+        rootDir.appendingPathComponent("up_next_queue.json")
+    }
+
+    private var playbackProgressFile: URL {
+        rootDir.appendingPathComponent("playback_progress.json")
+    }
+
     // MARK: - Saved Standalone Episodes
 
     func loadAllSavedEpisodes() -> [EpisodeDetail] {
@@ -101,6 +109,38 @@ final class LocalLibraryStore: @unchecked Sendable {
     func saveSubscriptions(_ shows: [SubscribedPodcast]) {
         if let data = try? encoder.encode(shows) {
             try? data.write(to: subscriptionsFile, options: .atomic)
+        }
+    }
+
+    // MARK: - Up Next Queue
+
+    func loadQueue() -> [QueueItem] {
+        guard let data = try? Data(contentsOf: upNextQueueFile),
+              let decoded = try? decoder.decode([QueueItem].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    func saveQueue(_ items: [QueueItem]) {
+        if let data = try? encoder.encode(items) {
+            try? data.write(to: upNextQueueFile, options: .atomic)
+        }
+    }
+
+    // MARK: - Listening Progress & Played State
+
+    func loadProgress() -> [String: EpisodeProgress] {
+        guard let data = try? Data(contentsOf: playbackProgressFile),
+              let decoded = try? decoder.decode([String: EpisodeProgress].self, from: data) else {
+            return [:]
+        }
+        return decoded
+    }
+
+    func saveProgress(_ progressByEpisode: [String: EpisodeProgress]) {
+        if let data = try? encoder.encode(progressByEpisode) {
+            try? data.write(to: playbackProgressFile, options: .atomic)
         }
     }
 

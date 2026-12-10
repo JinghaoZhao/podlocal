@@ -36,6 +36,11 @@ final class AudioPlayerEngine {
     var sleepTimerRemaining: TimeInterval?
     var sleepAtEndOfEpisode: Bool = false
 
+    // Queue, Progress & Lock Screen Callbacks (wired by AppState)
+    @ObservationIgnored var onPlaybackDidFinish: ((_ episodeID: String, _ stoppedBySleepTimer: Bool) -> Void)?
+    @ObservationIgnored var onProgressUpdate: ((_ episodeID: String, _ currentTime: Double, _ duration: Double) -> Void)?
+    @ObservationIgnored var onNextTrackCommand: (() -> Void)?
+
     @ObservationIgnored nonisolated(unsafe) private var player: AVPlayer?
     @ObservationIgnored nonisolated(unsafe) private var timeObserverToken: Any?
     @ObservationIgnored nonisolated(unsafe) private var endObserver: NSObjectProtocol?
@@ -206,13 +211,22 @@ final class AudioPlayerEngine {
         guard let player, seconds.isFinite else { return }
         let clamped: Double
         if duration.isFinite && duration > 0 {
-            clamped = min(max(seconds, 0), duration)
+            if seconds >= duration - 0.15 && duration > 1 {
+                clamped = max(0, duration - 0.5)
+            } else {
+                clamped = min(max(seconds, 0), duration)
+            }
         } else {
             clamped = max(seconds, 0)
         }
         let target = CMTime(seconds: clamped, preferredTimescale: 600)
         player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         currentTime = clamped
+        if currentTrack?.audioURL.isFileURL == true {
+            bufferingDebounceTask?.cancel()
+            isBuffering = false
+            isLoading = false
+        }
         persistCurrentTime()
         updateNowPlayingInfo()
     }
@@ -554,6 +568,8 @@ final class AudioPlayerEngine {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                let finishedID = self.currentTrack?.id
+                let stoppedBySleep = self.sleepAtEndOfEpisode
                 self.isPlaying = false
                 self.isLoading = false
                 self.isBuffering = false
@@ -565,6 +581,9 @@ final class AudioPlayerEngine {
                 }
                 self.persistCurrentTime()
                 self.updateNowPlayingInfo()
+                if let finishedID {
+                    self.onPlaybackDidFinish?(finishedID, stoppedBySleep)
+                }
             }
         }
     }
@@ -594,6 +613,11 @@ final class AudioPlayerEngine {
     private func persistCurrentTime() {
         guard let trackID = currentTrack?.id else { return }
         SharedConfigStore.shared.savePlaybackPosition(currentTime, for: trackID)
+        onProgressUpdate?(trackID, currentTime, duration)
+    }
+
+    func setHasNextTrack(_ hasNext: Bool) {
+        MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = hasNext
     }
 
     // MARK: - Lock Screen Artwork & Control Center
@@ -707,6 +731,12 @@ final class AudioPlayerEngine {
                 return .commandFailed
             }
             Task { @MainActor in self?.seek(to: posEvent.positionTime) }
+            return .success
+        }
+
+        center.nextTrackCommand.isEnabled = false
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.onNextTrackCommand?() }
             return .success
         }
     }

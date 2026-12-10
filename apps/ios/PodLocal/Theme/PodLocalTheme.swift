@@ -34,6 +34,34 @@ enum PodLocalTheme {
         #endif
     }()
 
+    /// Adaptive WCAG-AA amber tint for User Clips & demo/notice badges (`#B45309` light / `#FBBF24` dark).
+    static let clipTint: Color = {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.984, green: 0.749, blue: 0.141, alpha: 1.0) // #FBBF24
+            }
+            return UIColor(red: 0.706, green: 0.325, blue: 0.035, alpha: 1.0) // #B45309
+        })
+        #else
+        Color(red: 0.706, green: 0.325, blue: 0.035)
+        #endif
+    }()
+
+    /// Adaptive WCAG-AA success tint (`#15803D` light / `#4ADE80` dark).
+    static let adaptiveSuccess: Color = {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.290, green: 0.871, blue: 0.502, alpha: 1.0) // #4ADE80
+            }
+            return UIColor(red: 0.082, green: 0.502, blue: 0.239, alpha: 1.0) // #15803D
+        })
+        #else
+        Color(red: 0.082, green: 0.502, blue: 0.239)
+        #endif
+    }()
+
     static let bilingualBackground: Color = {
         #if canImport(UIKit)
         Color(uiColor: UIColor { traits in
@@ -63,7 +91,7 @@ enum PodLocalTheme {
     static let timestampTint = primary
     static let accentGlow = primary.opacity(0.18)
     static let surfaceHighlight = primary.opacity(0.14)
-    static let successTint = Color(red: 0.086, green: 0.639, blue: 0.290) // #16A34A
+    static let successTint = Color(red: 0.086, green: 0.639, blue: 0.290) // #16A34A (solid white-text fill)
     static let warningTint = Color(red: 0.918, green: 0.565, blue: 0.055) // #EA900E
     static let subtleBorder = Color.primary.opacity(0.10)
 
@@ -110,6 +138,10 @@ enum PodLocalTheme {
             return String(format: "%.2f×", rounded)
         }
     }
+
+    static func formatFileSize(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
+    }
 }
 
 // MARK: - Haptics Helper
@@ -149,6 +181,59 @@ enum PodLocalHaptics {
     }
 }
 
+// MARK: - In-Memory Artwork Image Cache (Zero Scroll Flicker)
+
+#if canImport(UIKit)
+@MainActor
+final class ArtworkImageCache {
+    static let shared = ArtworkImageCache()
+
+    private let cache = NSCache<NSString, UIImage>()
+    private var inFlightTasks: [String: Task<UIImage?, Never>] = [:]
+
+    private init() {
+        cache.countLimit = 140
+        cache.totalCostLimit = 45 * 1024 * 1024 // ~45 MB decoded artwork memory cap
+    }
+
+    func cachedImage(for key: String) -> UIImage? {
+        cache.object(forKey: key as NSString)
+    }
+
+    func loadImage(from url: URL) async -> UIImage? {
+        let key = url.absoluteString
+        if let existing = cache.object(forKey: key as NSString) {
+            return existing
+        }
+
+        if let running = inFlightTasks[key] {
+            return await running.value
+        }
+
+        let task = Task<UIImage?, Never> {
+            do {
+                let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 20)
+                let (data, response) = try await URLSession.shared.data(for: request)
+                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                    return nil
+                }
+                guard let image = UIImage(data: data) else { return nil }
+                let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+                cache.setObject(image, forKey: key as NSString, cost: max(cost, data.count))
+                return image
+            } catch {
+                return nil
+            }
+        }
+
+        inFlightTasks[key] = task
+        let result = await task.value
+        inFlightTasks.removeValue(forKey: key)
+        return result
+    }
+}
+#endif
+
 // MARK: - Reusable Visual Components
 
 struct PodcastArtworkView: View {
@@ -156,6 +241,11 @@ struct PodcastArtworkView: View {
     let title: String
     let size: CGFloat
     var cornerRadius: CGFloat = 12
+
+    #if canImport(UIKit)
+    @State private var loadedImage: UIImage?
+    @State private var loadedKey: String?
+    #endif
 
     private var remoteURL: URL? {
         guard let urlString,
@@ -167,6 +257,30 @@ struct PodcastArtworkView: View {
 
     var body: some View {
         Group {
+            #if canImport(UIKit)
+            if let remoteURL {
+                let key = remoteURL.absoluteString
+                if let cached = ArtworkImageCache.shared.cachedImage(for: key) {
+                    Image(uiImage: cached)
+                        .resizable()
+                        .scaledToFill()
+                } else if loadedKey == key, let loadedImage {
+                    Image(uiImage: loadedImage)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    fallbackArt
+                        .task(id: key) {
+                            if let image = await ArtworkImageCache.shared.loadImage(from: remoteURL) {
+                                loadedKey = key
+                                loadedImage = image
+                            }
+                        }
+                }
+            } else {
+                fallbackArt
+            }
+            #else
             if let remoteURL {
                 AsyncImage(url: remoteURL) { phase in
                     switch phase {
@@ -181,6 +295,7 @@ struct PodcastArtworkView: View {
             } else {
                 fallbackArt
             }
+            #endif
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -198,6 +313,115 @@ struct PodcastArtworkView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+struct EpisodeProgressBar: View {
+    let progress: Double
+    var height: CGFloat = 3
+
+    private var clamped: Double {
+        guard progress.isFinite else { return 0 }
+        return min(max(progress, 0), 1)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.primary.opacity(0.10))
+                if clamped > 0 {
+                    Capsule()
+                        .fill(clamped >= 0.995 ? AnyShapeStyle(PodLocalTheme.adaptiveSuccess) : AnyShapeStyle(PodLocalTheme.brandGradient))
+                        .frame(width: max(height, geo.size.width * clamped))
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+struct DownloadProgressButton: View {
+    let state: DownloadState
+    let onStart: () -> Void
+    let onCancel: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        switch state {
+        case .notDownloaded:
+            Button {
+                PodLocalHaptics.impact(.light)
+                onStart()
+            } label: {
+                Image(systemName: "arrow.down.circle")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Download for offline listening")
+
+        case .downloading(let progress):
+            let clamped = progress.isFinite ? min(max(progress, 0.05), 1.0) : 0.1
+            Button {
+                PodLocalHaptics.impact(.light)
+                onCancel()
+            } label: {
+                ZStack {
+                    Circle()
+                        .stroke(PodLocalTheme.primary.opacity(0.22), lineWidth: 2.2)
+                        .frame(width: 22, height: 22)
+                    Circle()
+                        .trim(from: 0, to: clamped)
+                        .stroke(PodLocalTheme.primary, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 22, height: 22)
+                        .animation(.linear(duration: 0.2), value: clamped)
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(PodLocalTheme.primary)
+                        .frame(width: 7, height: 7)
+                }
+                .frame(width: 34, height: 34)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Downloading \(Int(clamped * 100)) percent. Tap to cancel.")
+
+        case .downloaded(let fileSizeBytes):
+            Menu {
+                Text("Downloaded · \(PodLocalTheme.formatFileSize(fileSizeBytes))")
+                Button(role: .destructive) {
+                    PodLocalHaptics.warning()
+                    onDelete()
+                } label: {
+                    Label("Remove Download", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Downloaded for offline playback. Tap for options.")
+
+        case .failed(let message):
+            Button {
+                PodLocalHaptics.impact(.light)
+                onStart()
+            } label: {
+                Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(PodLocalTheme.warningTint)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Download failed: \(message). Tap to retry.")
         }
     }
 }

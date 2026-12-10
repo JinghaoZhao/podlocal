@@ -62,11 +62,132 @@ enum AISynthesisService {
         }
     }
 
+    // MARK: - 1b. Live /models Fetch & Merge with Curated Catalog
+
+    static func fetchAvailableModels(
+        preset: AIProviderPreset,
+        baseURL: String,
+        apiKey: String
+    ) async throws -> [AIModelOption] {
+        let cleanedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if preset.requiresAPIKey && cleanedKey.isEmpty {
+            throw SynthesisError.missingConfiguration("Paste your \(preset.name) API key first to fetch live models.")
+        }
+
+        let cleanBase = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: "\(cleanBase)/models") else {
+            throw SynthesisError.invalidEndpoint(cleanBase)
+        }
+
+        var req = URLRequest(url: url, timeoutInterval: 15)
+        req.httpMethod = "GET"
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        switch preset.apiStyle {
+        case .openAICompatible:
+            if !cleanedKey.isEmpty {
+                req.setValue("Bearer \(cleanedKey)", forHTTPHeaderField: "Authorization")
+            }
+        case .anthropic:
+            req.setValue(cleanedKey, forHTTPHeaderField: "x-api-key")
+            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        }
+
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await URLSession.shared.data(for: req)
+        } catch {
+            throw SynthesisError.missingConfiguration(
+                friendlyNetworkError(error, providerName: preset.name, baseURL: cleanBase)
+            )
+        }
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw SynthesisError.httpFailure(
+                http.statusCode,
+                friendlyHTTPError(statusCode: http.statusCode, data: data, providerName: preset.name, model: "")
+            )
+        }
+
+        let rawObj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let rawList: [[String: Any]] = (rawObj?["data"] as? [[String: Any]])
+            ?? (rawObj?["models"] as? [[String: Any]])
+            ?? []
+
+        let curatedByID = Dictionary(uniqueKeysWithValues: preset.models.map { ($0.id, $0) })
+        let excludedSubstrings = [
+            "embedding", "embed", "whisper", "tts", "dall-e", "imagen",
+            "image", "moderation", "realtime", "transcribe", "rerank", "bge-",
+            "veo-", "audio-preview", "sora", "flux", "stable-diffusion",
+            ":batch", ":nitro", ":floor"
+        ]
+
+        var fetchedIDs: [(id: String, displayName: String?)] = []
+        var seen = Set<String>()
+
+        for entry in rawList {
+            var rawID = (entry["id"] as? String) ?? (entry["name"] as? String) ?? ""
+            rawID = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+            if rawID.hasPrefix("models/") {
+                rawID = String(rawID.dropFirst("models/".count))
+            }
+            guard !rawID.isEmpty else { continue }
+            let lower = rawID.lowercased()
+            if excludedSubstrings.contains(where: { lower.contains($0) }) {
+                continue
+            }
+            if seen.insert(rawID).inserted {
+                let display = (entry["display_name"] as? String) ?? (entry["name"] as? String)
+                fetchedIDs.append((rawID, display))
+            }
+        }
+
+        // Preserve curated recommended models first (when available or curated), then live-discovered models
+        var result: [AIModelOption] = []
+        var addedIDs = Set<String>()
+
+        let fetchedSet = Set(fetchedIDs.map(\.id))
+        for curated in preset.models {
+            if fetchedSet.isEmpty || fetchedSet.contains(curated.id) || curated.isRecommended {
+                result.append(curated)
+                addedIDs.insert(curated.id)
+            }
+        }
+
+        let extraLive = fetchedIDs
+            .filter { !addedIDs.contains($0.id) }
+            .sorted { $0.id.localizedCaseInsensitiveCompare($1.id) == .orderedAscending }
+            .prefix(40)
+
+        for item in extraLive {
+            if let curated = curatedByID[item.id] {
+                result.append(curated)
+            } else {
+                let niceName: String
+                if let disp = item.displayName, !disp.isEmpty, disp != item.id, !disp.hasPrefix("models/") {
+                    niceName = disp
+                } else {
+                    niceName = item.id
+                }
+                result.append(
+                    AIModelOption(
+                        id: item.id,
+                        name: niceName,
+                        detail: "Live model from \(preset.name)",
+                        badge: "Live",
+                        isRecommended: false
+                    )
+                )
+            }
+        }
+
+        return result.isEmpty ? preset.models : result
+    }
+
     // MARK: - 2. Standalone On-iPhone Podwise 7-Section Note Synthesis
 
     static func synthesizePodwiseNotes(
         for episode: EpisodeDetail,
         shownotesText: String?,
+        localAudioFileURL: URL? = nil,
         progressHandler: @escaping @Sendable (String) -> Void
     ) async throws -> EpisodeNotes {
         let cfg = SharedConfigStore.shared
@@ -79,20 +200,23 @@ enum AISynthesisService {
             throw SynthesisError.missingConfiguration("Add a free Gemini or Groq API key in Settings → AI Providers to generate notes on iPhone.")
         }
 
-        // Gather existing transcript OR optionally transcribe via Groq/OpenAI Whisper if audio is available
+        // Gather existing transcript OR optionally transcribe via Groq/OpenAI ASR if audio <= 24 MB
         var transcriptSegments: [TranscriptTurn] = episode.allTurns
+        var synthesisSource: String = transcriptSegments.isEmpty ? "shownotes_only" : "existing_transcript"
 
         if transcriptSegments.isEmpty,
-           let audioRaw = episode.audioURL,
-           let audioURL = URL(string: audioRaw),
            let whisperCreds = resolveWhisperCredentials(cfg: cfg) {
-            progressHandler("Transcribing audio via \(whisperCreds.preset.name) Whisper…")
-            if let transcribed = try? await transcribeViaWhisper(
-                audioURL: audioURL,
-                preset: whisperCreds.preset,
-                apiKey: whisperCreds.apiKey
-            ), !transcribed.isEmpty {
-                transcriptSegments = transcribed
+            let audioSourceURL: URL? = localAudioFileURL ?? episode.audioURL.flatMap { URL(string: $0) }
+            if let audioURL = audioSourceURL {
+                progressHandler("Transcribing audio via \(whisperCreds.preset.name)…")
+                if let transcribed = try? await transcribeViaWhisper(
+                    audioURL: audioURL,
+                    preset: whisperCreds.preset,
+                    apiKey: whisperCreds.apiKey
+                ), !transcribed.isEmpty {
+                    transcriptSegments = transcribed
+                    synthesisSource = "whisper_transcript"
+                }
             }
         }
 
@@ -203,7 +327,8 @@ enum AISynthesisService {
             keywords: decoded.keywords,
             highlights: decoded.highlights,
             mindmap: decoded.mindmap,
-            chapters: mergedChapters
+            chapters: mergedChapters,
+            synthesisSource: synthesisSource
         )
     }
 
@@ -229,22 +354,49 @@ enum AISynthesisService {
         preset: AIProviderPreset,
         apiKey: String
     ) async throws -> [TranscriptTurn] {
-        // Check Content-Length first so we stay cleanly under Whisper's 24 MB single-request limit
-        var headReq = URLRequest(url: audioURL, timeoutInterval: 12)
-        headReq.httpMethod = "HEAD"
-        if let (_, headResp) = try? await URLSession.shared.data(for: headReq),
-           let http = headResp as? HTTPURLResponse,
-           let lenStr = http.value(forHTTPHeaderField: "Content-Length"),
-           let bytes = Int64(lenStr),
-           bytes > 24 * 1024 * 1024 {
-            return []
-        }
+        let maxBytes = 24 * 1024 * 1024
+        let audioData: Data
 
-        let (audioData, audioResp) = try await URLSession.shared.data(from: audioURL)
-        guard let httpAudio = audioResp as? HTTPURLResponse,
-              (200..<300).contains(httpAudio.statusCode),
-              audioData.count <= 24 * 1024 * 1024 else {
-            return []
+        if audioURL.isFileURL {
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: audioURL.path),
+                  let fileSize = attrs[.size] as? Int,
+                  fileSize <= maxBytes,
+                  let localData = try? Data(contentsOf: audioURL) else {
+                return []
+            }
+            audioData = localData
+        } else {
+            // Check Content-Length first when available
+            var headReq = URLRequest(url: audioURL, timeoutInterval: 10)
+            headReq.httpMethod = "HEAD"
+            if let (_, headResp) = try? await URLSession.shared.data(for: headReq),
+               let http = headResp as? HTTPURLResponse,
+               let lenStr = http.value(forHTTPHeaderField: "Content-Length"),
+               let bytes = Int64(lenStr),
+               bytes > Int64(maxBytes) {
+                return []
+            }
+
+            // Stream with strict 24 MB hard cap so huge MP3s without Content-Length never blow RAM
+            var getReq = URLRequest(url: audioURL, timeoutInterval: 45)
+            getReq.setValue("PodLocal-iOS/1.2", forHTTPHeaderField: "User-Agent")
+            let (asyncBytes, audioResp) = try await URLSession.shared.bytes(for: getReq)
+            guard let httpAudio = audioResp as? HTTPURLResponse,
+                  (200..<300).contains(httpAudio.statusCode) else {
+                return []
+            }
+            if audioResp.expectedContentLength > Int64(maxBytes) {
+                return []
+            }
+            var collected = Data()
+            collected.reserveCapacity(min(Int(max(audioResp.expectedContentLength, 0)), 4 * 1024 * 1024))
+            for try await byte in asyncBytes {
+                collected.append(byte)
+                if collected.count > maxBytes {
+                    return []
+                }
+            }
+            audioData = collected
         }
 
         let cleanBase = preset.defaultBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))

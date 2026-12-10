@@ -12,8 +12,10 @@
 		2747E467203F2499B8512B36 /* AISynthesisService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89C91B6C6F3D6FAB1A470A1 /* PodLocal/Services/AISynthesisService.swift */; };
 		F56642FF294DF8C9F3631379 /* AskAIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A092C3E6BB68FE691CFDA7C /* PodLocal/Services/AskAIService.swift */; };
 		0ABE71716F078F84CEC0740F /* AudioPlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 817CA83CAF97C9BA0AD5BC25 /* PodLocal/Services/AudioPlayerEngine.swift */; };
+		F6023DDD6AAD6493E918BCF6 /* EpisodeDownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21655C2E1E9F315AF0996BFB /* PodLocal/Services/EpisodeDownloadManager.swift */; };
 		A43F633F12BF29E81447EBBA /* EpisodeExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C866846C790050B8AF61F4B7 /* PodLocal/Services/EpisodeExporter.swift */; };
 		B84CFAEA9A7F84DA828ECA7A /* LocalLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB611F52D68B7F693603E30 /* PodLocal/Services/LocalLibraryStore.swift */; };
+		B4C7CD27020CC775831514A6 /* OPMLImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200120FFF8335E27E8F494C9 /* PodLocal/Services/OPMLImportService.swift */; };
 		DF50F5315E2AFE009F0FFF3D /* PodcastDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E55BDDB885F65EEAC25F2825 /* PodLocal/Services/PodcastDiscoveryService.swift */; };
 		873EFB690F2F30A97A69EC10 /* PodLocalTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F618A62F18BB5D16E826646 /* PodLocal/Theme/PodLocalTheme.swift */; };
 		8E24D29DD22732B0F3BF9DD0 /* AskAIView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF39D0152FDF85D2C5962070 /* PodLocal/Views/AskAIView.swift */; };
@@ -84,8 +86,10 @@
 		D89C91B6C6F3D6FAB1A470A1 /* PodLocal/Services/AISynthesisService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AISynthesisService.swift"; path = "PodLocal/Services/AISynthesisService.swift"; sourceTree = "<group>"; };
 		0A092C3E6BB68FE691CFDA7C /* PodLocal/Services/AskAIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AskAIService.swift"; path = "PodLocal/Services/AskAIService.swift"; sourceTree = "<group>"; };
 		817CA83CAF97C9BA0AD5BC25 /* PodLocal/Services/AudioPlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AudioPlayerEngine.swift"; path = "PodLocal/Services/AudioPlayerEngine.swift"; sourceTree = "<group>"; };
+		21655C2E1E9F315AF0996BFB /* PodLocal/Services/EpisodeDownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EpisodeDownloadManager.swift"; path = "PodLocal/Services/EpisodeDownloadManager.swift"; sourceTree = "<group>"; };
 		C866846C790050B8AF61F4B7 /* PodLocal/Services/EpisodeExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EpisodeExporter.swift"; path = "PodLocal/Services/EpisodeExporter.swift"; sourceTree = "<group>"; };
 		7AB611F52D68B7F693603E30 /* PodLocal/Services/LocalLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocalLibraryStore.swift"; path = "PodLocal/Services/LocalLibraryStore.swift"; sourceTree = "<group>"; };
+		200120FFF8335E27E8F494C9 /* PodLocal/Services/OPMLImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OPMLImportService.swift"; path = "PodLocal/Services/OPMLImportService.swift"; sourceTree = "<group>"; };
 		E55BDDB885F65EEAC25F2825 /* PodLocal/Services/PodcastDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodcastDiscoveryService.swift"; path = "PodLocal/Services/PodcastDiscoveryService.swift"; sourceTree = "<group>"; };
 		6F618A62F18BB5D16E826646 /* PodLocal/Theme/PodLocalTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PodLocalTheme.swift"; path = "PodLocal/Theme/PodLocalTheme.swift"; sourceTree = "<group>"; };
 		CF39D0152FDF85D2C5962070 /* PodLocal/Views/AskAIView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AskAIView.swift"; path = "PodLocal/Views/AskAIView.swift"; sourceTree = "<group>"; };
@@ -171,8 +175,10 @@
 				D89C91B6C6F3D6FAB1A470A1 /* PodLocal/Services/AISynthesisService.swift */,
 				0A092C3E6BB68FE691CFDA7C /* PodLocal/Services/AskAIService.swift */,
 				817CA83CAF97C9BA0AD5BC25 /* PodLocal/Services/AudioPlayerEngine.swift */,
+				21655C2E1E9F315AF0996BFB /* PodLocal/Services/EpisodeDownloadManager.swift */,
 				C866846C790050B8AF61F4B7 /* PodLocal/Services/EpisodeExporter.swift */,
 				7AB611F52D68B7F693603E30 /* PodLocal/Services/LocalLibraryStore.swift */,
+				200120FFF8335E27E8F494C9 /* PodLocal/Services/OPMLImportService.swift */,
 				E55BDDB885F65EEAC25F2825 /* PodLocal/Services/PodcastDiscoveryService.swift */,
 				6F618A62F18BB5D16E826646 /* PodLocal/Theme/PodLocalTheme.swift */,
 				CF39D0152FDF85D2C5962070 /* PodLocal/Views/AskAIView.swift */,
@@ -320,8 +326,10 @@
 				2747E467203F2499B8512B36,
 				F56642FF294DF8C9F3631379,
 				0ABE71716F078F84CEC0740F,
+				F6023DDD6AAD6493E918BCF6,
 				A43F633F12BF29E81447EBBA,
 				B84CFAEA9A7F84DA828ECA7A,
+				B4C7CD27020CC775831514A6,
 				DF50F5315E2AFE009F0FFF3D,
 				873EFB690F2F30A97A69EC10,
 				8E24D29DD22732B0F3BF9DD0,
@@ -370,14 +378,14 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = P7WLRKTBY3;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -395,13 +403,13 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = P7WLRKTBY3;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 5.0;

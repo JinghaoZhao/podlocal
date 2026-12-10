@@ -41,6 +41,8 @@ struct EpisodeReaderView: View {
         let id = UUID()
         let format: EpisodeExporter.Format
         let content: String
+        let fileURL: URL?
+        let hasContent: Bool
     }
 
     private var currentDetail: EpisodeDetail? {
@@ -120,7 +122,7 @@ struct EpisodeReaderView: View {
                 ContentUnavailableView(
                     "Unable to Load Episode",
                     systemImage: "exclamationmark.triangle",
-                    description: Text("Check your PodLocal server connection in Settings.")
+                    description: Text("This episode could not be loaded right now. Pull to refresh in Library or try again.")
                 )
             }
         }
@@ -142,13 +144,39 @@ struct EpisodeReaderView: View {
                     .accessibilityLabel("Search Inside Episode")
 
                     Menu {
+                        Section("Playback & Queue") {
+                            Button {
+                                PodLocalHaptics.impact(.light)
+                                appState.playNext(ep)
+                            } label: {
+                                Label("Play Next", systemImage: "text.insert")
+                            }
+                            Button {
+                                PodLocalHaptics.impact(.light)
+                                appState.addToQueue(ep)
+                            } label: {
+                                Label("Add to Up Next", systemImage: "text.badge.plus")
+                            }
+                            let played = appState.progress(for: ep.episodeID)?.isPlayed ?? false
+                            Button {
+                                PodLocalHaptics.selection()
+                                appState.markPlayed(ep.episodeID, isPlayed: !played)
+                            } label: {
+                                Label(played ? "Mark as Unplayed" : "Mark as Played", systemImage: played ? "circle" : "checkmark.circle")
+                            }
+                        }
                         Section("Export Episode") {
                             ForEach(EpisodeExporter.Format.allCases) { format in
+                                let ready = EpisodeExporter.hasContent(for: ep, format: format)
                                 Button {
                                     let content = EpisodeExporter.export(ep, format: format)
-                                    exportSheetPayload = ExportPayload(format: format, content: content)
+                                    let fileURL = EpisodeExporter.exportToTemporaryFile(ep, format: format)
+                                    exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: ready)
                                 } label: {
-                                    Label(format.rawValue, systemImage: format.iconName)
+                                    Label(
+                                        ready ? format.rawValue : "\(format.rawValue) (Empty)",
+                                        systemImage: format.iconName
+                                    )
                                 }
                             }
                         }
@@ -175,7 +203,12 @@ struct EpisodeReaderView: View {
             }
         }
         .sheet(item: $exportSheetPayload) { payload in
-            ExportPreviewSheet(format: payload.format, content: payload.content)
+            ExportPreviewSheet(
+                format: payload.format,
+                content: payload.content,
+                fileURL: payload.fileURL,
+                hasContent: payload.hasContent
+            )
         }
         .task {
             isLoading = true
@@ -296,13 +329,27 @@ struct EpisodeReaderView: View {
                 .buttonStyle(.bordered)
                 .tint(PodLocalTheme.primary)
 
+                if !detail.isDemo && detail.audioURL != nil {
+                    DownloadProgressButton(
+                        state: appState.downloadState(for: detail.episodeID),
+                        onStart: { appState.startDownload(for: detail) },
+                        onCancel: { appState.cancelDownload(for: detail.episodeID) },
+                        onDelete: { appState.removeDownload(for: detail.episodeID) }
+                    )
+                }
+
                 Menu {
                     ForEach(EpisodeExporter.Format.allCases) { format in
+                        let ready = EpisodeExporter.hasContent(for: detail, format: format)
                         Button {
                             let content = EpisodeExporter.export(detail, format: format)
-                            exportSheetPayload = ExportPayload(format: format, content: content)
+                            let fileURL = EpisodeExporter.exportToTemporaryFile(detail, format: format)
+                            exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: ready)
                         } label: {
-                            Label(format.rawValue, systemImage: format.iconName)
+                            Label(
+                                ready ? format.rawValue : "\(format.rawValue) (Empty)",
+                                systemImage: format.iconName
+                            )
                         }
                     }
                 } label: {
@@ -338,7 +385,7 @@ struct EpisodeReaderView: View {
                         isGenerating
                             ? (appState.generationStatusByEpisode[detail.episodeID] ?? "Synthesizing…")
                             : (aiReady
-                                ? "Uses \(activePreset.name) (\(SharedConfigStore.shared.customModel(for: activePreset.id))) directly on your iPhone."
+                                ? "Uses \(activePreset.name) (\(activePreset.displayName(for: SharedConfigStore.shared.customModel(for: activePreset.id)))) directly on your iPhone."
                                 : "Add a free Google Gemini or Groq API key in Settings to unlock instant on-iPhone AI notes.")
                     )
                     .font(.caption)
@@ -486,7 +533,7 @@ struct EpisodeReaderView: View {
     private func sectionContent(detail: EpisodeDetail) -> some View {
         switch selectedSection {
         case .summary:
-            summarySection(detail.notes.summary)
+            summarySection(detail)
         case .takeaways:
             takeawaysSection(detail.notes.takeaways)
         case .qas:
@@ -534,17 +581,97 @@ struct EpisodeReaderView: View {
         }
     }
 
-    private func summarySection(_ summary: BilingualText?) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let summary, !summary.text.isEmpty {
-                bilingualBlock(original: summary.text, translation: summary.translation)
-            } else {
-                emptyNotePlaceholder("No summary generated for this episode yet.")
+    private func summarySection(_ detail: EpisodeDetail) -> some View {
+        let summary = detail.notes.summary
+        let rawShownotes = (detail.metadata.episode?.shownotes ?? appState.shownotesByEpisode[detail.episodeID] ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let shownoteTimestamps = RSSEpisodeDetailSheet.extractTimestamps(from: rawShownotes)
+
+        return VStack(alignment: .leading, spacing: 14) {
+            // Honest Synthesis Source Disclosure Pill
+            if let source = detail.notes.synthesisSource {
+                let isAudio = source == "whisper_transcript" || source == "existing_transcript"
+                HStack(spacing: 6) {
+                    Image(systemName: isAudio ? "waveform.circle.fill" : "doc.text.fill")
+                        .font(.caption)
+                    Text(
+                        isAudio
+                            ? "Synthesized from Full Audio Transcript"
+                            : "Notes from Shownotes · Add a Groq Free key (<24 MB) for full audio transcription"
+                    )
+                    .font(.caption2.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(isAudio ? PodLocalTheme.adaptiveSuccess : .secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            // Executive Summary Card
+            VStack(alignment: .leading, spacing: 10) {
+                if !cleanedQuery.isEmpty, let summary, !matchesSearch(summary.text, summary.translation) {
+                    emptyNotePlaceholder("Summary does not match \"\(cleanedQuery)\".")
+                } else if let summary, !summary.text.isEmpty {
+                    if !cleanedQuery.isEmpty {
+                        Label("Matched \"\(cleanedQuery)\" in Summary", systemImage: "magnifyingglass")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(PodLocalTheme.primary)
+                    }
+                    bilingualBlock(original: summary.text, translation: summary.translation)
+                } else {
+                    emptyNotePlaceholder("No summary generated for this episode yet.")
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+            // Original Episode Shownotes Card (always accessible before & after AI generation!)
+            if !rawShownotes.isEmpty && (cleanedQuery.isEmpty || matchesSearch(rawShownotes)) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Original Shownotes")
+                            .font(.subheadline.weight(.bold))
+                        Spacer()
+                        if let link = detail.metadata.canonicalURL, let url = URL(string: link) {
+                            Link(destination: url) {
+                                HStack(spacing: 3) {
+                                    Text("Episode Link")
+                                    Image(systemName: "arrow.up.right")
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(PodLocalTheme.primary)
+                            }
+                        }
+                    }
+
+                    if !shownoteTimestamps.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 7) {
+                                ForEach(Array(shownoteTimestamps.enumerated()), id: \.offset) { _, ts in
+                                    TimestampBadge(label: ts.label) {
+                                        PodLocalHaptics.impact(.light)
+                                        appState.playEpisode(detail, seekTo: ts.seconds)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text(rawShownotes)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func takeawaysSection(_ takeaways: [BilingualText]) -> some View {
@@ -658,8 +785,8 @@ struct EpisodeReaderView: View {
                                     .font(.caption2.weight(.bold))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
-                                    .background(Color.orange.opacity(0.16), in: Capsule())
-                                    .foregroundStyle(.orange)
+                                    .background(PodLocalTheme.clipTint.opacity(0.16), in: Capsule())
+                                    .foregroundStyle(PodLocalTheme.clipTint)
                             } else {
                                 Label("AI Highlight", systemImage: "sparkles")
                                     .font(.caption2.weight(.semibold))
@@ -705,7 +832,7 @@ struct EpisodeReaderView: View {
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(isClip ? Color.orange.opacity(0.35) : Color.clear, lineWidth: 1)
+                            .strokeBorder(isClip ? PodLocalTheme.clipTint.opacity(0.35) : Color.clear, lineWidth: 1)
                     )
                 }
             }
@@ -713,15 +840,34 @@ struct EpisodeReaderView: View {
     }
 
     private func mindmapSection(_ parts: [MindmapPart]) -> some View {
-        let branchColors: [Color] = [PodLocalTheme.primary, .blue, .teal, .indigo, .orange]
-        let allExpanded = !parts.isEmpty && parts.allSatisfy { expandedMindmapPartIDs.contains($0.id) }
+        let branchColors: [Color] = [PodLocalTheme.primary, PodLocalTheme.secondary, .teal, .indigo, PodLocalTheme.clipTint]
+        let filteredParts: [MindmapPart] = cleanedQuery.isEmpty
+            ? parts
+            : parts.compactMap { part in
+                let partMatch = matchesSearch(part.title, part.titleZh)
+                let matchingChapters = part.chapters.compactMap { ch -> MindmapChapter? in
+                    let chMatch = matchesSearch(ch.title, ch.titleZh)
+                    let bullets = (partMatch || chMatch)
+                        ? ch.bullets
+                        : ch.bullets.filter { matchesSearch($0.text, $0.translation) }
+                    if partMatch || chMatch || !bullets.isEmpty {
+                        return MindmapChapter(title: ch.title, titleZh: ch.titleZh, bullets: bullets)
+                    }
+                    return nil
+                }
+                if partMatch || !matchingChapters.isEmpty {
+                    return MindmapPart(title: part.title, titleZh: part.titleZh, chapters: matchingChapters)
+                }
+                return nil
+            }
+        let allExpanded = !filteredParts.isEmpty && filteredParts.allSatisfy { expandedMindmapPartIDs.contains($0.id) }
 
         return VStack(alignment: .leading, spacing: 12) {
-            if parts.isEmpty {
-                emptyNotePlaceholder("No mindmap outline available.")
+            if filteredParts.isEmpty {
+                emptyNotePlaceholder(cleanedQuery.isEmpty ? "No mindmap outline available." : "No mindmap nodes match \"\(cleanedQuery)\".")
             } else {
                 HStack {
-                    Text("\(parts.count) Core Branches")
+                    Text("\(filteredParts.count) Core Branches")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -730,7 +876,7 @@ struct EpisodeReaderView: View {
                             if allExpanded {
                                 expandedMindmapPartIDs.removeAll()
                             } else {
-                                expandedMindmapPartIDs = Set(parts.map(\.id))
+                                expandedMindmapPartIDs = Set(filteredParts.map(\.id))
                             }
                         }
                     } label: {
@@ -741,10 +887,10 @@ struct EpisodeReaderView: View {
                     .controlSize(.mini)
                 }
 
-                ForEach(Array(parts.enumerated()), id: \.element.id) { idx, part in
+                ForEach(Array(filteredParts.enumerated()), id: \.element.id) { idx, part in
                     let branchTint = branchColors[idx % branchColors.count]
                     let isExpanded = Binding<Bool>(
-                        get: { expandedMindmapPartIDs.contains(part.id) },
+                        get: { !cleanedQuery.isEmpty || expandedMindmapPartIDs.contains(part.id) },
                         set: { expanded in
                             if expanded {
                                 expandedMindmapPartIDs.insert(part.id)
@@ -888,12 +1034,12 @@ struct EpisodeReaderView: View {
                                         Spacer()
 
                                         Button {
-                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                            PodLocalHaptics.impact(.light)
                                             appState.toggleTurnHighlight(turn, in: detail.episodeID)
                                         } label: {
                                             Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
                                                 .font(.caption.weight(.semibold))
-                                                .foregroundStyle(isBookmarked ? .orange : .secondary)
+                                                .foregroundStyle(isBookmarked ? PodLocalTheme.clipTint : .secondary)
                                                 .frame(width: 28, height: 28)
                                         }
                                         .buttonStyle(.plain)
@@ -938,56 +1084,77 @@ struct EpisodeReaderView: View {
     }
 }
 
-// MARK: - Multi-Format Export Preview Sheet (Copy + Native Share)
+// MARK: - Multi-Format Export Preview Sheet (Copy + Native File Share)
 
 private struct ExportPreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     let format: EpisodeExporter.Format
     let content: String
+    let fileURL: URL?
+    let hasContent: Bool
     @State private var copied = false
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ScrollView {
-                    Text(content)
-                        .font(.caption.monospaced())
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                }
-                .background(Color(.secondarySystemGroupedBackground))
+                if !hasContent {
+                    ContentUnavailableView(
+                        "Nothing to Export Yet",
+                        systemImage: format.iconName,
+                        description: Text("Generate AI Notes or transcribe this episode first to export \(format.rawValue).")
+                    )
+                } else {
+                    ScrollView {
+                        Text(content)
+                            .font(.caption.monospaced())
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                    }
+                    .background(Color(.secondarySystemGroupedBackground))
 
-                Divider()
+                    Divider()
 
-                HStack(spacing: 12) {
-                    Button {
-                        UIPasteboard.general.string = content
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        copied = true
-                        Task {
-                            try? await Task.sleep(for: .seconds(2))
-                            copied = false
+                    HStack(spacing: 12) {
+                        Button {
+                            UIPasteboard.general.string = content
+                            PodLocalHaptics.impact(.light)
+                            copied = true
+                            Task {
+                                try? await Task.sleep(for: .seconds(2))
+                                copied = false
+                            }
+                        } label: {
+                            Label(copied ? "Copied!" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
                         }
-                    } label: {
-                        Label(copied ? "Copied!" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                    }
-                    .buttonStyle(.bordered)
+                        .buttonStyle(.bordered)
 
-                    ShareLink(item: content) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                        if let fileURL {
+                            ShareLink(item: fileURL) {
+                                Label("Share File", systemImage: "square.and.arrow.up")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(PodLocalTheme.primarySolid)
+                        } else {
+                            ShareLink(item: content) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(PodLocalTheme.primarySolid)
+                        }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(PodLocalTheme.primarySolid)
+                    .padding(14)
+                    .background(.bar)
                 }
-                .padding(14)
-                .background(.bar)
             }
             .navigationTitle(format.rawValue)
             .navigationBarTitleDisplayMode(.inline)

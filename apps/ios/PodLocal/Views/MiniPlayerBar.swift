@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MiniPlayerBar: View {
     @Environment(AppState.self) private var appState
+    @State private var showQueueSheet = false
 
     private var activeDetail: EpisodeDetail? {
         guard let trackID = appState.player.currentTrack?.id else { return nil }
@@ -31,6 +32,12 @@ struct MiniPlayerBar: View {
         let skipForward = SharedConfigStore.shared.skipForwardSeconds
 
         if let track = player.currentTrack {
+            let dlState = appState.downloadState(for: track.id)
+            let isDownloaded: Bool = {
+                if case .downloaded = dlState { return true }
+                return false
+            }()
+
             VStack(spacing: 0) {
                 // Hairline live progress bar along the top edge
                 GeometryReader { geo in
@@ -90,6 +97,12 @@ struct MiniPlayerBar: View {
                                         .foregroundStyle(PodLocalTheme.primary)
                                         .layoutPriority(1)
 
+                                    if isDownloaded {
+                                        Image(systemName: "arrow.down.circle.fill")
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                                    }
+
                                     if player.isSleepTimerActive {
                                         Image(systemName: "moon.zzz.fill")
                                             .font(.system(size: 10))
@@ -127,7 +140,7 @@ struct MiniPlayerBar: View {
                                 Circle()
                                     .fill(PodLocalTheme.brandGradient)
                                     .frame(width: 36, height: 36)
-                                    .shadow(color: PodLocalTheme.primary.opacity(0.28), radius: 6, y: 2)
+                                    .shadow(color: PodLocalTheme.primarySolid.opacity(0.28), radius: 6, y: 2)
 
                                 if player.isLoading || player.isBuffering {
                                     ProgressView()
@@ -167,9 +180,75 @@ struct MiniPlayerBar: View {
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(PodLocalTheme.primary.opacity(0.22), lineWidth: 0.9)
+                    .strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 0.9)
             )
             .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
+            .contextMenu {
+                Button {
+                    appState.showNowPlayingSheet = true
+                } label: {
+                    Label("Open Full Player", systemImage: "waveform")
+                }
+
+                Button {
+                    let persisted = appState.persistActiveStreamingEpisodeIfNeeded()
+                    appState.selectedTab = 0
+                    appState.navigateToEpisodeID = persisted?.episodeID ?? track.id
+                } label: {
+                    Label("Open Episode Notes", systemImage: "doc.text.magnifyingglass")
+                }
+
+                Button {
+                    showQueueSheet = true
+                } label: {
+                    let count = appState.upNextQueue.count
+                    Label(count > 0 ? "Up Next Queue (\(count))" : "Up Next Queue", systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
+
+                downloadMenuAction(for: track.id, state: dlState)
+
+                Divider()
+
+                Button(role: .destructive) {
+                    PodLocalHaptics.warning()
+                    appState.player.stop()
+                } label: {
+                    Label("Close Player", systemImage: "xmark.circle")
+                }
+            }
+            .sheet(isPresented: $showQueueSheet) {
+                UpNextQueueSheet()
+                    .environment(appState)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func downloadMenuAction(for episodeID: String, state: DownloadState) -> some View {
+        switch state {
+        case .notDownloaded, .failed:
+            if let detail = activeDetail, !detail.isDemo {
+                Button {
+                    PodLocalHaptics.impact(.light)
+                    appState.startDownload(for: detail)
+                } label: {
+                    Label("Download for Offline", systemImage: "arrow.down.circle")
+                }
+            }
+        case .downloading(let progress):
+            Button {
+                appState.cancelDownload(for: episodeID)
+            } label: {
+                Label("Cancel Download (\(Int(progress * 100))%)", systemImage: "xmark.circle")
+            }
+        case .downloaded:
+            Button(role: .destructive) {
+                appState.removeDownload(for: episodeID)
+            } label: {
+                Label("Remove Offline Download", systemImage: "trash")
+            }
         }
     }
 }

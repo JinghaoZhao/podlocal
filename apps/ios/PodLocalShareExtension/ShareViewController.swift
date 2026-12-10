@@ -197,11 +197,11 @@ private struct ShareSheetRootView: View {
 
         var submitted = false
         if let client = PodLocalAPIClient.fromSharedConfig() {
-            statusText = "Sending to your PodLocal server…"
+            statusText = "Sending to your Companion Server…"
             if (try? await client.createJob(url: payload.url)) != nil {
                 submitted = true
                 sentToServer = true
-                statusText = "Queued on your PodLocal server!"
+                statusText = "Sent to your Companion Server!"
             }
         }
 
@@ -213,7 +213,7 @@ private struct ShareSheetRootView: View {
         SharedConfigStore.shared.enqueueSharedItem(item)
 
         if !submitted {
-            statusText = "Saved to PodLocal Queue"
+            statusText = "Saved to PodLocal"
         }
     }
 }

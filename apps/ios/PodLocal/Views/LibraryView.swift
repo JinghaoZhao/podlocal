@@ -1,10 +1,12 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LibraryView: View {
     enum LibraryFilter: String, CaseIterable, Identifiable {
         case all = "All"
+        case upNext = "Up Next"
+        case downloaded = "Downloaded"
         case aiNotes = "AI Notes"
-        case saved = "Saved"
         case myClips = "My Clips"
 
         var id: String { rawValue }
@@ -15,24 +17,29 @@ struct LibraryView: View {
     @State private var searchText = ""
     @State private var activeFilter: LibraryFilter = .all
     @State private var showAddURLSheet = false
+    @State private var showOPMLImporter = false
     @State private var customURL = ""
     @State private var customTitle = ""
     @State private var customShownotes = ""
     @State private var isSubmittingURL = false
     @State private var routedEpisodeCard: EpisodeSummaryCard?
+    @State private var previewInboxEpisode: RSSEpisode?
 
     private var filteredEpisodes: [EpisodeSummaryCard] {
         let base: [EpisodeSummaryCard]
         switch activeFilter {
         case .all:
             base = appState.episodes
+        case .upNext:
+            let queueIDs = Set(appState.upNextQueue.map(\.episodeID))
+            base = appState.episodes.filter { queueIDs.contains($0.episodeID) }
+        case .downloaded:
+            base = appState.episodes.filter {
+                $0.isDemo || appState.downloads.isDownloaded($0.episodeID)
+            }
         case .aiNotes:
             base = appState.episodes.filter {
                 $0.status == "synthesized" || ($0.takeawayCount ?? 0) > 0
-            }
-        case .saved:
-            base = appState.episodes.filter {
-                appState.isLocalEpisode(id: $0.episodeID)
             }
         case .myClips:
             base = appState.episodes.filter {
@@ -46,6 +53,18 @@ struct LibraryView: View {
             ep.title.localizedCaseInsensitiveContains(q)
                 || ep.podcastTitle.localizedCaseInsensitiveContains(q)
                 || (ep.oneLineSummary ?? "").localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    private var filteredClips: [AppState.UnifiedUserClip] {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clips = appState.allUserClips
+        guard !q.isEmpty else { return clips }
+        return clips.filter { item in
+            item.clip.text.localizedCaseInsensitiveContains(q)
+                || (item.clip.translation ?? "").localizedCaseInsensitiveContains(q)
+                || item.episodeTitle.localizedCaseInsensitiveContains(q)
+                || item.podcastTitle.localizedCaseInsensitiveContains(q)
         }
     }
 
@@ -83,6 +102,13 @@ struct LibraryView: View {
                                         }
                                     }
                                     .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button(role: .destructive) {
+                                            appState.removeSubscription(feedURL: sub.feedURL)
+                                        } label: {
+                                            Label("Unsubscribe", systemImage: "minus.circle")
+                                        }
+                                    }
                                 }
                             }
                             .padding(.vertical, 4)
@@ -90,7 +116,67 @@ struct LibraryView: View {
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         .listRowBackground(Color.clear)
                     } header: {
-                        Text("Subscriptions (\(appState.subscriptions.count))")
+                        HStack {
+                            Text("Subscriptions (\(appState.subscriptions.count))")
+                            Spacer()
+                            if appState.isLoadingInbox {
+                                ProgressView()
+                                    .controlSize(.mini)
+                            }
+                        }
+                    }
+                }
+
+                // Latest from Subscriptions Inbox (when subscribed & on All filter)
+                if activeFilter == .all && !appState.inboxEpisodes.isEmpty {
+                    Section("Latest from Subscriptions") {
+                        ForEach(appState.inboxEpisodes.prefix(6)) { ep in
+                            Button {
+                                previewInboxEpisode = ep
+                            } label: {
+                                HStack(spacing: 11) {
+                                    PodcastArtworkView(urlString: ep.artworkURL, title: ep.showTitle, size: 46, cornerRadius: 10)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(ep.showTitle)
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(PodLocalTheme.primary)
+                                            .lineLimit(1)
+                                        Text(ep.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(2)
+                                        HStack(spacing: 8) {
+                                            if let pub = ep.published { Text(pub) }
+                                            if let dur = ep.durationFormatted { Text(dur) }
+                                        }
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Button {
+                                        PodLocalHaptics.impact(.light)
+                                        appState.playRSSEpisode(ep)
+                                    } label: {
+                                        Image(systemName: "play.circle.fill")
+                                            .font(.title2)
+                                            .foregroundStyle(PodLocalTheme.primary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Play \(ep.title)")
+                                }
+                                .padding(.vertical, 2)
+                            }
+                            .buttonStyle(.plain)
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                Button {
+                                    PodLocalHaptics.impact(.light)
+                                    appState.playNext(ep)
+                                } label: {
+                                    Label("Play Next", systemImage: "text.insert")
+                                }
+                                .tint(PodLocalTheme.primarySolid)
+                            }
+                        }
                     }
                 }
 
@@ -100,20 +186,34 @@ struct LibraryView: View {
                         HStack(spacing: 8) {
                             ForEach(LibraryFilter.allCases) { filter in
                                 let selected = activeFilter == filter
+                                let badge = filterBadgeCount(filter)
                                 Button {
+                                    PodLocalHaptics.selection()
                                     withAnimation(.easeInOut(duration: 0.16)) {
                                         activeFilter = filter
                                     }
                                 } label: {
-                                    Text(filter.rawValue)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
-                                        .background(
-                                            selected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
-                                            in: Capsule()
-                                        )
-                                        .foregroundStyle(selected ? .white : .primary)
+                                    HStack(spacing: 4) {
+                                        Text(filter.rawValue)
+                                        if let badge, badge > 0 {
+                                            Text("\(badge)")
+                                                .font(.caption2.monospacedDigit().weight(.bold))
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 1)
+                                                .background(
+                                                    selected ? Color.white.opacity(0.22) : Color.secondary.opacity(0.14),
+                                                    in: Capsule()
+                                                )
+                                        }
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(
+                                        selected ? PodLocalTheme.primarySolid : Color(.secondarySystemGroupedBackground),
+                                        in: Capsule()
+                                    )
+                                    .foregroundStyle(selected ? .white : .primary)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -124,8 +224,8 @@ struct LibraryView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                // Pending Share Extension Queue
-                if !appState.pendingSharedItems.isEmpty {
+                // Pending Share Sheet Items
+                if !appState.pendingSharedItems.isEmpty && activeFilter == .all {
                     Section("Shared via Share Sheet") {
                         ForEach(appState.pendingSharedItems) { item in
                             VStack(alignment: .leading, spacing: 6) {
@@ -138,14 +238,20 @@ struct LibraryView: View {
                                     .lineLimit(1)
                                 HStack(spacing: 10) {
                                     if item.submittedToServer {
-                                        Label("Sent to Server", systemImage: "checkmark.circle.fill")
-                                            .font(.caption.weight(.medium))
-                                            .foregroundStyle(.green)
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "checkmark.circle.fill")
+                                            Text("Sent to Server")
+                                        }
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(PodLocalTheme.adaptiveSuccess)
                                     } else {
-                                        Button("Analyze on iPhone") {
-                                            let detail = appState.saveURLEpisodeToLibrary(url: item.url, title: item.title)
-                                            appState.dismissSharedItem(item)
-                                            Task { await appState.generateAINotesOnDevice(for: detail.episodeID) }
+                                        Button("Import & Analyze") {
+                                            Task {
+                                                let detail = await appState.resolveAndSaveURL(url: item.url, title: item.title)
+                                                if SharedConfigStore.shared.isActiveAIReady {
+                                                    await appState.generateAINotesOnDevice(for: detail.episodeID)
+                                                }
+                                            }
                                         }
                                         .font(.caption.weight(.semibold))
                                         .buttonStyle(.borderedProminent)
@@ -154,10 +260,7 @@ struct LibraryView: View {
 
                                         if appState.serverConnected {
                                             Button("Send to Server") {
-                                                Task {
-                                                    let ok = await appState.submitURLToServer(item.url)
-                                                    if ok { appState.dismissSharedItem(item) }
-                                                }
+                                                Task { _ = await appState.submitURLToServer(item.url) }
                                             }
                                             .font(.caption.weight(.semibold))
                                             .buttonStyle(.bordered)
@@ -176,9 +279,9 @@ struct LibraryView: View {
                     }
                 }
 
-                // Active Remote Transcription Jobs
-                if !appState.activeJobs.isEmpty {
-                    Section("Server Pipeline Jobs") {
+                // Active Remote Transcription Jobs (only when Companion Server has active jobs)
+                if !appState.activeJobs.isEmpty && activeFilter == .all {
+                    Section("Companion Server Jobs") {
                         ForEach(appState.activeJobs.prefix(4)) { job in
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
@@ -207,51 +310,13 @@ struct LibraryView: View {
                     }
                 }
 
-                // Episodes List
-                Section {
-                    if filteredEpisodes.isEmpty {
-                        ContentUnavailableView(
-                            activeFilter == .myClips ? "No Clips Yet" : "No Matching Episodes",
-                            systemImage: activeFilter == .myClips ? "bookmark" : "waveform",
-                            description: Text(
-                                activeFilter == .myClips
-                                    ? "Tap ✨ Clip Highlight in the player or bookmark any transcript turn to save your favorite moments."
-                                    : "Try another filter or discover shows in the Discover tab."
-                            )
-                        )
-                        .listRowBackground(Color.clear)
-                    } else {
-                        ForEach(filteredEpisodes) { ep in
-                            NavigationLink {
-                                EpisodeReaderView(card: ep)
-                            } label: {
-                                EpisodeRowCard(
-                                    card: ep,
-                                    isLocalSaved: appState.isLocalEpisode(id: ep.episodeID),
-                                    isGenerating: appState.generatingEpisodeIDs.contains(ep.episodeID),
-                                    userClipsCount: appState.userClipsCount(for: ep.episodeID)
-                                )
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                if appState.isLocalEpisode(id: ep.episodeID) {
-                                    Button(role: .destructive) {
-                                        appState.deleteLocalEpisode(id: ep.episodeID)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } header: {
-                    HStack {
-                        Text("Episodes (\(filteredEpisodes.count))")
-                        Spacer()
-                        if appState.isSyncingServer {
-                            ProgressView()
-                                .controlSize(.mini)
-                        }
-                    }
+                // Main Content Switcher: Up Next Queue | Unified Clips Feed | Episodes List
+                if activeFilter == .upNext {
+                    upNextSection
+                } else if activeFilter == .myClips {
+                    unifiedClipsSection
+                } else {
+                    episodesSection
                 }
             }
             .listStyle(.insetGrouped)
@@ -265,23 +330,54 @@ struct LibraryView: View {
             .navigationDestination(item: $routedEpisodeCard) { card in
                 EpisodeReaderView(card: card)
             }
-            .searchable(text: $searchText, prompt: "Search library…")
+            .searchable(text: $searchText, prompt: "Search library & clips…")
             .refreshable {
                 await appState.syncWithServer()
+                await appState.refreshSubscriptionsInbox()
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showAddURLSheet = true
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showAddURLSheet = true
+                        } label: {
+                            Label("Add Podcast URL or RSS", systemImage: "link.badge.plus")
+                        }
+                        Button {
+                            showOPMLImporter = true
+                        } label: {
+                            Label("Import OPML Subscriptions", systemImage: "square.and.arrow.down")
+                        }
                     } label: {
                         Image(systemName: "plus.circle.fill")
                             .font(.title3)
                     }
-                    .accessibilityLabel("Add Podcast URL")
+                    .accessibilityLabel("Add Podcast or Import OPML")
                 }
             }
             .sheet(isPresented: $showAddURLSheet) {
                 addURLSheet
+            }
+            .sheet(item: $previewInboxEpisode) { ep in
+                RSSEpisodeDetailSheet(
+                    episode: ep,
+                    feedURL: nil,
+                    onOpenSavedReader: { card in
+                        previewInboxEpisode = nil
+                        routedEpisodeCard = card
+                    }
+                )
+                .environment(appState)
+            }
+            .fileImporter(
+                isPresented: $showOPMLImporter,
+                allowedContentTypes: [
+                    .xml,
+                    UTType(filenameExtension: "opml") ?? .xml
+                ],
+                allowsMultipleSelection: false
+            ) { result in
+                handleOPMLImportResult(result)
             }
             .onChange(of: appState.incomingAddURL) { _, newValue in
                 if let newValue, !newValue.isEmpty {
@@ -293,8 +389,319 @@ struct LibraryView: View {
             .onAppear {
                 routeToPendingEpisodeIfNeeded()
             }
+            .task {
+                if !appState.subscriptions.isEmpty && appState.inboxEpisodes.isEmpty {
+                    await appState.refreshSubscriptionsInbox()
+                }
+            }
             .onChange(of: appState.navigateToEpisodeID) { _, _ in
                 routeToPendingEpisodeIfNeeded()
+            }
+        }
+    }
+
+    private func filterBadgeCount(_ filter: LibraryFilter) -> Int? {
+        switch filter {
+        case .all: return nil
+        case .upNext: return appState.upNextQueue.count
+        case .downloaded: return appState.downloads.downloadedCount
+        case .aiNotes: return nil
+        case .myClips: return appState.allUserClips.count
+        }
+    }
+
+    // MARK: - Up Next Queue Section
+
+    private var upNextSection: some View {
+        Section {
+            if appState.upNextQueue.isEmpty {
+                ContentUnavailableView(
+                    "Up Next Is Empty",
+                    systemImage: "text.line.first.and.arrowtriangle.forward",
+                    description: Text("Swipe right on any episode in Library or Discover to Play Next.")
+                )
+                .listRowBackground(Color.clear)
+            } else {
+                ForEach(appState.upNextQueue) { item in
+                    Button {
+                        PodLocalHaptics.impact(.light)
+                        appState.playQueuedItem(item)
+                    } label: {
+                        HStack(spacing: 11) {
+                            PodcastArtworkView(urlString: item.artworkURL, title: item.podcastTitle, size: 48, cornerRadius: 10)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.podcastTitle)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                    .lineLimit(1)
+                                Text(item.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(2)
+                                if item.durationSeconds > 0 {
+                                    Text(TimeFormatting.formatSeconds(item.durationSeconds))
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "play.fill")
+                                .font(.caption)
+                                .foregroundStyle(PodLocalTheme.primary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onDelete { offsets in
+                    for idx in offsets {
+                        appState.removeFromQueue(episodeID: appState.upNextQueue[idx].episodeID)
+                    }
+                }
+                .onMove { source, dest in
+                    appState.moveQueueItems(from: source, to: dest)
+                }
+            }
+        } header: {
+            HStack {
+                Text("Up Next (\(appState.upNextQueue.count))")
+                Spacer()
+                if !appState.upNextQueue.isEmpty {
+                    Button("Clear", role: .destructive) {
+                        appState.clearQueue()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .textCase(nil)
+                }
+            }
+        }
+    }
+
+    // MARK: - Unified Snipd-Style My Clips Feed
+
+    private var unifiedClipsSection: some View {
+        Section("My Saved Clips (\(filteredClips.count))") {
+            if filteredClips.isEmpty {
+                ContentUnavailableView(
+                    "No Saved Clips Yet",
+                    systemImage: "bookmark",
+                    description: Text("Tap ✨ Clip Highlight in the player or bookmark any transcript turn to build your personal podcast highlight library.")
+                )
+                .listRowBackground(Color.clear)
+            } else {
+                ForEach(filteredClips) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            Text(item.podcastTitle)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(PodLocalTheme.primary)
+                                .lineLimit(1)
+                            Spacer()
+                            if let ts = item.clip.time, !ts.isEmpty {
+                                TimestampBadge(label: ts) {
+                                    PodLocalHaptics.impact(.light)
+                                    Task {
+                                        if let detail = await appState.loadDetail(for: item.episodeID) {
+                                            appState.playEpisode(detail, seekTo: item.clip.start ?? TimeFormatting.parseTimestamp(ts))
+                                        }
+                                    }
+                                }
+                            }
+                            ShareLink(item: "“\(item.clip.text)”\n— \(item.episodeTitle) (\(item.podcastTitle))") {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Share Clip")
+                        }
+
+                        Text("“\(item.clip.text)”")
+                            .font(.subheadline)
+                            .lineSpacing(3)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        if let tr = item.clip.translation, !tr.isEmpty {
+                            Text(tr)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+
+                        HStack {
+                            Text(item.episodeTitle)
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                                .lineLimit(1)
+                            Spacer()
+                            Button(role: .destructive) {
+                                appState.deleteUserClip(item.clip, in: item.episodeID)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption2)
+                                    .foregroundStyle(.red.opacity(0.8))
+                                    .frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Delete Clip")
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+    }
+
+    // MARK: - Episodes List Section
+
+    private var episodesSection: some View {
+        Section {
+            if filteredEpisodes.isEmpty {
+                ContentUnavailableView(
+                    activeFilter == .downloaded ? "No Offline Downloads" : "No Matching Episodes",
+                    systemImage: activeFilter == .downloaded ? "arrow.down.circle" : "waveform",
+                    description: Text(
+                        activeFilter == .downloaded
+                            ? "Download any episode from Discover or Library to listen offline on flights and subways."
+                            : "Try another filter or explore top shows in Discover."
+                    )
+                )
+                .listRowBackground(Color.clear)
+            } else {
+                ForEach(filteredEpisodes) { ep in
+                    let prog = appState.progress(for: ep.episodeID)
+                    let isDownloaded = appState.downloads.isDownloaded(ep.episodeID)
+                    let isPlayingThis = appState.player.currentTrack?.id == ep.episodeID && appState.player.isPlaying
+
+                    NavigationLink {
+                        EpisodeReaderView(card: ep)
+                    } label: {
+                        EpisodeRowCard(
+                            card: ep,
+                            isLocalSaved: appState.isLocalEpisode(id: ep.episodeID),
+                            isGenerating: appState.generatingEpisodeIDs.contains(ep.episodeID),
+                            isDownloaded: isDownloaded,
+                            isCurrentlyPlaying: isPlayingThis,
+                            userClipsCount: appState.userClipsCount(for: ep.episodeID),
+                            progress: prog,
+                            onPlayTap: {
+                                PodLocalHaptics.impact(.light)
+                                if isPlayingThis {
+                                    appState.player.pause()
+                                } else {
+                                    Task {
+                                        if let detail = await appState.loadDetail(for: ep.episodeID) {
+                                            appState.playEpisode(detail)
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button {
+                            PodLocalHaptics.impact(.light)
+                            Task {
+                                if let detail = await appState.loadDetail(for: ep.episodeID) {
+                                    appState.playNext(detail)
+                                }
+                            }
+                        } label: {
+                            Label("Play Next", systemImage: "text.insert")
+                        }
+                        .tint(PodLocalTheme.primarySolid)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if appState.isLocalEpisode(id: ep.episodeID) {
+                            Button(role: .destructive) {
+                                appState.deleteLocalEpisode(id: ep.episodeID)
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
+                        Button {
+                            PodLocalHaptics.selection()
+                            appState.markPlayed(ep.episodeID, isPlayed: !(prog?.isPlayed ?? false))
+                        } label: {
+                            Label(
+                                prog?.isPlayed == true ? "Unplayed" : "Played",
+                                systemImage: prog?.isPlayed == true ? "circle" : "checkmark.circle"
+                            )
+                        }
+                        .tint(PodLocalTheme.adaptiveSuccess)
+                    }
+                    .contextMenu {
+                        Button {
+                            Task {
+                                if let d = await appState.loadDetail(for: ep.episodeID) {
+                                    appState.playNext(d)
+                                }
+                            }
+                        } label: {
+                            Label("Play Next", systemImage: "text.insert")
+                        }
+                        Button {
+                            Task {
+                                if let d = await appState.loadDetail(for: ep.episodeID) {
+                                    appState.addToQueue(d)
+                                }
+                            }
+                        } label: {
+                            Label("Add to Up Next", systemImage: "text.badge.plus")
+                        }
+                        if !ep.isDemo {
+                            if isDownloaded {
+                                Button(role: .destructive) {
+                                    appState.removeDownload(for: ep.episodeID)
+                                } label: {
+                                    Label("Remove Offline Download", systemImage: "trash")
+                                }
+                            } else {
+                                Button {
+                                    Task {
+                                        if let d = await appState.loadDetail(for: ep.episodeID) {
+                                            appState.startDownload(for: d)
+                                        }
+                                    }
+                                } label: {
+                                    Label("Download for Offline", systemImage: "arrow.down.circle")
+                                }
+                            }
+                        }
+                        Button {
+                            appState.markPlayed(ep.episodeID, isPlayed: !(prog?.isPlayed ?? false))
+                        } label: {
+                            Label(
+                                prog?.isPlayed == true ? "Mark as Unplayed" : "Mark as Played",
+                                systemImage: prog?.isPlayed == true ? "circle" : "checkmark.circle"
+                            )
+                        }
+                        if appState.isLocalEpisode(id: ep.episodeID) {
+                            Divider()
+                            Button(role: .destructive) {
+                                appState.deleteLocalEpisode(id: ep.episodeID)
+                            } label: {
+                                Label("Delete Episode", systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+            }
+        } header: {
+            HStack {
+                Text("Episodes (\(filteredEpisodes.count))")
+                Spacer()
+                if activeFilter == .downloaded && appState.downloads.totalDownloadedBytes > 0 {
+                    Text(appState.downloads.formattedStorageSize)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                } else if appState.isSyncingServer {
+                    ProgressView()
+                        .controlSize(.mini)
+                }
             }
         }
     }
@@ -309,6 +716,25 @@ struct LibraryView: View {
         appState.navigateToEpisodeID = nil
     }
 
+    private func handleOPMLImportResult(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let fileURL = urls.first else { return }
+            let access = fileURL.startAccessingSecurityScopedResource()
+            defer {
+                if access { fileURL.stopAccessingSecurityScopedResource() }
+            }
+            do {
+                let data = try Data(contentsOf: fileURL)
+                _ = try appState.importOPML(from: data)
+            } catch {
+                appState.showBanner(error.localizedDescription)
+            }
+        case .failure(let error):
+            appState.showBanner("OPML import cancelled: \(error.localizedDescription)")
+        }
+    }
+
     private var statusHeaderCard: some View {
         let _ = appState.settingsVersion
         let aiReady = SharedConfigStore.shared.isActiveAIReady
@@ -317,37 +743,37 @@ struct LibraryView: View {
         return HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill((appState.serverConnected || aiReady) ? Color.green.opacity(0.16) : PodLocalTheme.bilingualBackground)
+                    .fill((appState.serverConnected || aiReady) ? PodLocalTheme.adaptiveSuccess.opacity(0.16) : PodLocalTheme.bilingualBackground)
                     .frame(width: 40, height: 40)
                 Image(systemName: appState.serverConnected ? "checkmark.icloud.fill" : (aiReady ? "sparkles" : "waveform.and.magnifyingglass"))
-                    .foregroundStyle((appState.serverConnected || aiReady) ? .green : PodLocalTheme.primary)
+                    .foregroundStyle((appState.serverConnected || aiReady) ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 if appState.serverConnected {
-                    Text("Synced with PodLocal Server")
+                    Text("Companion Server Synced")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                    Text(appState.serverStatusMessage ?? SharedConfigStore.shared.serverURL)
+                    Text(appState.serverStatusMessage ?? "Your desktop library is synced.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else if aiReady {
-                    Text("Standalone AI · \(preset.name)")
+                    Text("AI Ready · \(preset.name)")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                    Text("Discover any show and tap ✨ AI Notes, or connect a Mac/NAS server anytime.")
+                    Text("Explore top charts in Discover, download episodes offline, and generate bilingual notes.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("Standalone · Ready Offline")
+                    Text("Ready Offline")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                    Text("Explore demos or add a free Gemini/Groq key for on-iPhone AI notes.")
+                    Text("Explore bilingual demos or add a free Gemini or Groq key for instant AI podcast notes.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -374,56 +800,40 @@ struct LibraryView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Paste Apple Podcasts, Xiaoyuzhou, Spotify, YouTube, Overcast, Pocket Casts, or RSS URL", text: $customURL, axis: .vertical)
+                    TextField("Paste Apple Podcasts, RSS feed, or audio URL", text: $customURL, axis: .vertical)
                         .lineLimit(2...4)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
 
-                    TextField("Optional Episode Title (for on-iPhone save)", text: $customTitle)
+                    TextField("Optional Episode Title", text: $customTitle)
 
-                    TextField("Optional Shownotes or Transcript excerpt (for on-iPhone AI)", text: $customShownotes, axis: .vertical)
+                    TextField("Optional Shownotes or Transcript", text: $customShownotes, axis: .vertical)
                         .lineLimit(2...5)
                 } header: {
-                    Text("Podcast Episode URL")
+                    Text("Podcast Link or RSS Feed")
+                } footer: {
+                    Text("Apple Podcasts links and RSS feeds are resolved automatically with real artwork, shownotes, and playable audio.")
                 }
 
                 Section {
                     Button {
-                        let detail = appState.saveURLEpisodeToLibrary(
-                            url: customURL,
-                            title: customTitle,
-                            shownotes: customShownotes
-                        )
-                        customURL = ""
-                        customTitle = ""
-                        customShownotes = ""
-                        showAddURLSheet = false
-                        Task {
-                            if SharedConfigStore.shared.isActiveAIReady {
-                                await appState.generateAINotesOnDevice(for: detail.episodeID)
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Label("Save & Analyze on iPhone", systemImage: "sparkles")
-                                .fontWeight(.semibold)
-                            Spacer()
-                        }
-                    }
-                    .disabled(customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                    Button {
                         Task {
                             isSubmittingURL = true
-                            let ok = await appState.submitURLToServer(customURL)
+                            let detail = await appState.resolveAndSaveURL(
+                                url: customURL,
+                                title: customTitle,
+                                shownotes: customShownotes
+                            )
                             isSubmittingURL = false
-                            if ok {
-                                customURL = ""
-                                customTitle = ""
-                                customShownotes = ""
-                                showAddURLSheet = false
+                            customURL = ""
+                            customTitle = ""
+                            customShownotes = ""
+                            showAddURLSheet = false
+                            if SharedConfigStore.shared.isActiveAIReady {
+                                await appState.generateAINotesOnDevice(for: detail.episodeID)
+                            } else {
+                                appState.showBanner("Saved \"\(detail.displayTitle)\"! Add a free Gemini or Groq key in Settings for AI notes.")
                             }
                         }
                     } label: {
@@ -433,21 +843,50 @@ struct LibraryView: View {
                                 ProgressView()
                                     .padding(.trailing, 6)
                             }
-                            Label("Send to Mac / NAS Server (75× MLX)", systemImage: "server.rack")
+                            Label("Save & Analyze on iPhone", systemImage: "sparkles")
                                 .fontWeight(.semibold)
                             Spacer()
                         }
                     }
                     .disabled(customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingURL)
-                } footer: {
-                    Text("On-iPhone analysis uses your configured BYO AI key (Gemini Free / Groq / OpenAI / Claude). Server mode runs full local 75× RT MLX diarization + ASR.")
+
+                    if SharedConfigStore.shared.hasServerConfigured {
+                        Button {
+                            Task {
+                                isSubmittingURL = true
+                                let ok = await appState.submitURLToServer(customURL)
+                                isSubmittingURL = false
+                                if ok {
+                                    customURL = ""
+                                    customTitle = ""
+                                    customShownotes = ""
+                                    showAddURLSheet = false
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                Label("Send to Companion Server", systemImage: "server.rack")
+                                    .fontWeight(.semibold)
+                                Spacer()
+                            }
+                        }
+                        .disabled(customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmittingURL)
+                    }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Add Podcast")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { showAddURLSheet = false }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
             }
         }
@@ -459,11 +898,29 @@ private struct EpisodeRowCard: View {
     let card: EpisodeSummaryCard
     let isLocalSaved: Bool
     let isGenerating: Bool
+    let isDownloaded: Bool
+    let isCurrentlyPlaying: Bool
     let userClipsCount: Int
+    let progress: EpisodeProgress?
+    let onPlayTap: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            PodcastArtworkView(urlString: card.coverURL, title: card.podcastTitle, size: 60, cornerRadius: 12)
+            ZStack(alignment: .bottomTrailing) {
+                PodcastArtworkView(urlString: card.coverURL, title: card.podcastTitle, size: 62, cornerRadius: 12)
+
+                Button(action: onPlayTap) {
+                    Image(systemName: isCurrentlyPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(PodLocalTheme.primarySolid, in: Circle())
+                        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                }
+                .buttonStyle(.plain)
+                .offset(x: 4, y: 4)
+                .accessibilityLabel(isCurrentlyPlaying ? "Pause \(card.title)" : "Play \(card.title)")
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
@@ -474,21 +931,26 @@ private struct EpisodeRowCard: View {
 
                     if card.isDemo {
                         badge("DEMO", tint: PodLocalTheme.primary)
+                    } else if isDownloaded {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.caption2)
+                            .foregroundStyle(PodLocalTheme.adaptiveSuccess)
                     } else if isLocalSaved {
                         badge("Saved", tint: .teal)
                     }
 
                     if card.isBilingual {
-                        badge("Bilingual", tint: .blue)
+                        badge("Bilingual", tint: PodLocalTheme.secondary)
                     }
 
                     if userClipsCount > 0 {
-                        badge("\(userClipsCount) Clip\(userClipsCount == 1 ? "" : "s")", tint: .orange)
+                        badge("\(userClipsCount) Clip\(userClipsCount == 1 ? "" : "s")", tint: PodLocalTheme.clipTint)
                     }
                 }
 
                 Text(card.title)
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(progress?.isPlayed == true ? .secondary : .primary)
                     .lineLimit(2)
 
                 if isGenerating {
@@ -506,8 +968,20 @@ private struct EpisodeRowCard: View {
                         .lineLimit(2)
                 }
 
+                if let prog = progress, prog.fraction > 0.01 && !prog.isPlayed {
+                    EpisodeProgressBar(progress: prog.fraction, height: 3)
+                        .padding(.top, 2)
+                }
+
                 HStack(spacing: 10) {
-                    if let dur = card.durationFormatted, !dur.isEmpty {
+                    if let rem = progress?.remainingLabel {
+                        HStack(spacing: 3) {
+                            Image(systemName: progress?.isPlayed == true ? "checkmark.circle.fill" : "clock.arrow.circlepath")
+                            Text(rem)
+                        }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(progress?.isPlayed == true ? PodLocalTheme.adaptiveSuccess : PodLocalTheme.primary)
+                    } else if let dur = card.durationFormatted, !dur.isEmpty {
                         HStack(spacing: 3) {
                             Image(systemName: "clock")
                             Text(dur)
@@ -532,7 +1006,6 @@ private struct EpisodeRowCard: View {
             }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 
     private func badge(_ text: String, tint: Color) -> some View {

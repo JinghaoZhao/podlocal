@@ -7,6 +7,7 @@ import UIKit
 struct NowPlayingSheet: View {
     enum PlayerMode: String, CaseIterable, Identifiable {
         case player = "Player"
+        case shownotes = "Shownotes"
         case transcript = "Transcript"
         case chapters = "Chapters"
 
@@ -24,9 +25,12 @@ struct NowPlayingSheet: View {
     @State private var autoFollow: Bool = true
     @State private var showSpeedSheet = false
     @State private var showAskSheet = false
+    @State private var showQueueSheet = false
     @State private var clipSavedConfirmation = false
     @State private var clipConfirmationTask: Task<Void, Never>?
     @State private var scrubbingTime: Double?
+    @State private var copiedShownotes = false
+    @State private var copyShownotesTask: Task<Void, Never>?
 
     private var currentTrack: NowPlayingTrack? {
         appState.player.currentTrack
@@ -68,6 +72,14 @@ struct NowPlayingSheet: View {
         currentTrack != nil
     }
 
+    private var needsAIGeneration: Bool {
+        guard let detail = activeDetail else { return true }
+        return detail.notes.takeaways.isEmpty
+            && detail.notes.qas.isEmpty
+            && detail.notes.keywords.isEmpty
+            && detail.notes.mindmap.isEmpty
+    }
+
     var body: some View {
         let _ = appState.settingsVersion
 
@@ -77,13 +89,15 @@ struct NowPlayingSheet: View {
             if let track = currentTrack {
                 VStack(spacing: 0) {
                     topHeaderBar(track: track)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 12)
                         .padding(.top, 12)
                         .padding(.bottom, 8)
 
                     switch mode {
                     case .player:
                         playerModeContent(track: track)
+                    case .shownotes:
+                        shownotesModeContent(track: track)
                     case .transcript:
                         transcriptModeContent(track: track)
                     case .chapters:
@@ -114,14 +128,25 @@ struct NowPlayingSheet: View {
                 .environment(appState)
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showQueueSheet) {
+            UpNextQueueSheet()
+                .environment(appState)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         #if DEBUG
         .onAppear {
             if let preview = appState.previewPlayerMode?.lowercased() {
                 switch preview {
+                case "shownotes", "notes":
+                    mode = .shownotes
                 case "transcript":
                     mode = .transcript
                 case "chapters":
                     mode = .chapters
+                case "queue":
+                    mode = .player
+                    showQueueSheet = true
                 case "player":
                     mode = .player
                 default:
@@ -144,6 +169,7 @@ struct NowPlayingSheet: View {
         }
         .onDisappear {
             clipConfirmationTask?.cancel()
+            copyShownotesTask?.cancel()
         }
     }
 
@@ -194,28 +220,28 @@ struct NowPlayingSheet: View {
         }
     }
 
-    // MARK: - Top Header Bar & 3-Mode Switcher
+    // MARK: - Top Header Bar & 4-Mode Switcher
 
     private func topHeaderBar(track: NowPlayingTrack) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             Button {
                 PodLocalHaptics.impact(.light)
                 dismiss()
             } label: {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.primary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 34, height: 34)
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dismiss Now Playing")
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
 
-            // 3-Mode Pill Switcher: Player | Transcript | Chapters
-            HStack(spacing: 2) {
+            // 4-Mode Pill Switcher: Player | Shownotes | Transcript | Chapters
+            HStack(spacing: 1) {
                 ForEach(PlayerMode.allCases) { item in
                     let isSelected = mode == item
                     Button {
@@ -226,9 +252,11 @@ struct NowPlayingSheet: View {
                         }
                     } label: {
                         Text(item.rawValue)
-                            .font(.caption.weight(isSelected ? .bold : .semibold))
+                            .font(.system(size: 11.5, weight: isSelected ? .bold : .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                             .foregroundStyle(isSelected ? .white : .secondary)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 8.5)
                             .padding(.vertical, 7)
                             .background {
                                 if isSelected {
@@ -242,11 +270,11 @@ struct NowPlayingSheet: View {
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .padding(3)
+            .padding(2.5)
             .background(.ultraThinMaterial, in: Capsule())
             .overlay(Capsule().strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75))
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
 
             Menu {
                 if canOpenInReader {
@@ -271,6 +299,46 @@ struct NowPlayingSheet: View {
 
                 Divider()
 
+                // Offline Download action
+                switch appState.downloadState(for: track.id) {
+                case .notDownloaded, .failed:
+                    if let detail = activeDetail, !detail.isDemo {
+                        Button {
+                            PodLocalHaptics.impact(.light)
+                            appState.startDownload(for: detail)
+                        } label: {
+                            Label("Download for Offline", systemImage: "arrow.down.circle")
+                        }
+                    }
+                case .downloading(let progress):
+                    Button {
+                        appState.cancelDownload(for: track.id)
+                    } label: {
+                        Label("Cancel Download (\(Int(progress * 100))%)", systemImage: "xmark.circle")
+                    }
+                case .downloaded(let bytes):
+                    Button(role: .destructive) {
+                        PodLocalHaptics.warning()
+                        appState.removeDownload(for: track.id)
+                    } label: {
+                        Label("Remove Download (\(PodLocalTheme.formatFileSize(bytes)))", systemImage: "trash")
+                    }
+                }
+
+                // Mark Played / Unplayed
+                let isPlayed = appState.progress(for: track.id)?.isPlayed ?? false
+                Button {
+                    PodLocalHaptics.selection()
+                    appState.markPlayed(track.id, isPlayed: !isPlayed)
+                } label: {
+                    Label(
+                        isPlayed ? "Mark as Unplayed" : "Mark as Played",
+                        systemImage: isPlayed ? "circle" : "checkmark.circle"
+                    )
+                }
+
+                Divider()
+
                 Button(role: .destructive) {
                     PodLocalHaptics.warning()
                     appState.player.stop()
@@ -280,9 +348,9 @@ struct NowPlayingSheet: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.primary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 34, height: 34)
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75))
             }
@@ -426,6 +494,12 @@ struct NowPlayingSheet: View {
                                 PodLocalPillBadge(
                                     text: PodLocalTheme.formatSpeed(player.playbackRate),
                                     tint: PodLocalTheme.primary
+                                )
+                            } else if appState.isActiveTrackDemoPreview() {
+                                PodLocalPillBadge(
+                                    text: "Demo Preview (\(Int(player.duration.rounded()))s)",
+                                    systemImage: "waveform.badge.magnifyingglass",
+                                    tint: PodLocalTheme.clipTint
                                 )
                             }
 
@@ -715,26 +789,39 @@ struct NowPlayingSheet: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel("AirPlay and audio output")
 
-            // 4. Notes
+            // 4. Up Next Queue (with live count badge)
+            let queueCount = appState.upNextQueue.count
             Button {
                 PodLocalHaptics.impact(.light)
-                openNotesForCurrentTrack()
+                showQueueSheet = true
             } label: {
                 VStack(spacing: 4) {
-                    Image(systemName: "doc.text.magnifyingglass")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(canOpenInReader ? .primary : .tertiary)
-                        .frame(height: 24)
-                    Text("Notes")
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(queueCount > 0 ? PodLocalTheme.primary : .primary)
+                            .frame(width: 28, height: 24)
+
+                        if queueCount > 0 {
+                            Text("\(min(queueCount, 99))")
+                                .font(.system(size: 9, weight: .bold).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 4.5)
+                                .padding(.vertical, 1)
+                                .background(PodLocalTheme.primarySolid, in: Capsule())
+                                .offset(x: 8, y: -4)
+                        }
+                    }
+                    Text("Queue")
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(canOpenInReader ? .secondary : .tertiary)
+                        .foregroundStyle(queueCount > 0 ? PodLocalTheme.primary : .secondary)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open Episode Notes")
+            .accessibilityLabel(queueCount > 0 ? "Up Next Queue, \(queueCount) episodes" : "Up Next Queue")
 
             // 5. Ask AI
             Button {
@@ -766,7 +853,395 @@ struct NowPlayingSheet: View {
         )
     }
 
-    // MARK: - Mode 2: Synchronized Transcript
+    // MARK: - Mode 2: Shownotes
+
+    private func shownotesModeContent(track: NowPlayingTrack) -> some View {
+        let rawShownotes = appState.activeEpisodeShownotes()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let detectedTimestamps = ShownotesParser.extractTimestamps(from: rawShownotes)
+        let paragraphs = rawShownotes
+            .components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        let externalURL: URL? = {
+            guard let raw = activeDetail?.metadata.canonicalURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  raw.hasPrefix("http://") || raw.hasPrefix("https://") else {
+                return nil
+            }
+            return URL(string: raw)
+        }()
+        let speakers = activeDetail?.notes.speakers ?? []
+        let pubDate = activeDetail?.metadata.episode?.pubDateUTC
+        let displayDuration: String? = {
+            if appState.player.duration > 0 {
+                return TimeFormatting.formatSeconds(appState.player.duration)
+            }
+            if let formatted = activeDetail?.metadata.episode?.durationFormatted, !formatted.isEmpty {
+                return formatted
+            }
+            return nil
+        }()
+        let isGenerating = appState.generatingEpisodeIDs.contains(track.id)
+        let statusText = appState.generationStatusByEpisode[track.id]
+
+        return VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // 1. Episode Info Header Card
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack(alignment: .top, spacing: 12) {
+                            PodcastArtworkView(
+                                urlString: track.artworkURL,
+                                title: track.podcastTitle,
+                                size: 62,
+                                cornerRadius: 14
+                            )
+                            .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(track.title)
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                Text(track.podcastTitle)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                    .lineLimit(1)
+
+                                HStack(spacing: 10) {
+                                    if let displayDuration {
+                                        HStack(spacing: 3) {
+                                            Image(systemName: "clock")
+                                                .font(.caption2)
+                                            Text(displayDuration)
+                                                .font(.caption2.monospacedDigit())
+                                        }
+                                        .foregroundStyle(.secondary)
+                                    }
+
+                                    if let pubDate, !pubDate.isEmpty {
+                                        HStack(spacing: 3) {
+                                            Image(systemName: "calendar")
+                                                .font(.caption2)
+                                            Text(String(pubDate.prefix(10)))
+                                                .font(.caption2.monospacedDigit())
+                                        }
+                                        .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .padding(.top, 1)
+                            }
+                        }
+
+                        let isDemoPreview = appState.isActiveTrackDemoPreview()
+                        if !speakers.isEmpty || externalURL != nil || isDemoPreview {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    if isDemoPreview {
+                                        PodLocalPillBadge(
+                                            text: "Demo Audio Preview (\(Int(appState.player.duration.rounded()))s)",
+                                            systemImage: "waveform",
+                                            tint: PodLocalTheme.clipTint
+                                        )
+                                    }
+
+                                    ForEach(speakers, id: \.self) { speaker in
+                                        PodLocalPillBadge(
+                                            text: speaker,
+                                            systemImage: "person.fill",
+                                            tint: PodLocalTheme.primary
+                                        )
+                                    }
+
+                                    if let externalURL {
+                                        Link(destination: externalURL) {
+                                            HStack(spacing: 4) {
+                                                Image(systemName: "safari")
+                                                    .font(.system(size: 10, weight: .semibold))
+                                                Text("Episode Link")
+                                                    .font(.caption2.weight(.semibold))
+                                                Image(systemName: "arrow.up.right")
+                                                    .font(.system(size: 8.5, weight: .bold))
+                                            }
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 4.5)
+                                            .foregroundStyle(PodLocalTheme.secondary)
+                                            .background(PodLocalTheme.secondary.opacity(0.12), in: Capsule())
+                                            .overlay(
+                                                Capsule().strokeBorder(PodLocalTheme.secondary.opacity(0.25), lineWidth: 0.75)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground).opacity(0.84), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75)
+                    )
+
+                    // 2. Auto-Detected Clickable Timestamp Chips Bar
+                    if !detectedTimestamps.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                Text("Jump to Timestamp")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("\(detectedTimestamps.count)")
+                                    .font(.caption2.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 2)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(Array(detectedTimestamps.enumerated()), id: \.element.id) { idx, item in
+                                        let nextSec: Double? = (idx + 1 < detectedTimestamps.count)
+                                            ? detectedTimestamps[idx + 1].seconds
+                                            : nil
+                                        let isCurrent = isTimestampActive(
+                                            start: item.seconds,
+                                            nextStart: nextSec,
+                                            currentTime: appState.player.currentTime
+                                        )
+                                        Button {
+                                            PodLocalHaptics.impact(.light)
+                                            appState.player.seek(to: item.seconds)
+                                            if !appState.player.isPlaying {
+                                                appState.player.resume()
+                                            }
+                                        } label: {
+                                            HStack(spacing: 5) {
+                                                Image(systemName: "play.fill")
+                                                    .font(.system(size: 8, weight: .bold))
+                                                Text(item.rawTime)
+                                                    .font(.caption.monospacedDigit().weight(.bold))
+                                                if let label = item.label, !label.isEmpty {
+                                                    Text(label)
+                                                        .font(.caption.weight(.medium))
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 7)
+                                            .foregroundStyle(isCurrent ? .white : PodLocalTheme.primary)
+                                            .background(
+                                                isCurrent ? PodLocalTheme.primarySolid : PodLocalTheme.bilingualBackground,
+                                                in: Capsule()
+                                            )
+                                            .overlay(
+                                                Capsule().strokeBorder(
+                                                    isCurrent ? Color.clear : PodLocalTheme.bilingualBorder,
+                                                    lineWidth: 0.75
+                                                )
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Jump to \(item.rawTime)\(item.label.map { ", \($0)" } ?? "")")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Formatted Shownotes Body Card
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc.plaintext")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                Text("Episode Shownotes")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            if !rawShownotes.isEmpty {
+                                Button {
+                                    copyShownotes(rawShownotes)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: copiedShownotes ? "checkmark" : "doc.on.doc")
+                                            .font(.caption2.weight(.semibold))
+                                        Text(copiedShownotes ? "Copied" : "Copy")
+                                            .font(.caption2.weight(.semibold))
+                                    }
+                                    .foregroundStyle(copiedShownotes ? PodLocalTheme.successTint : PodLocalTheme.primary)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        (copiedShownotes ? PodLocalTheme.successTint : PodLocalTheme.primary).opacity(0.12),
+                                        in: Capsule()
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        if paragraphs.isEmpty {
+                            Text("No shownotes were provided in this episode's feed. Use AI Notes below to generate structured Podwise takeaways, Q&A, glossary, and mindmap.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                                    Text(ShownotesParser.attributedParagraph(paragraph))
+                                        .font(.subheadline)
+                                        .foregroundStyle(.primary)
+                                        .lineSpacing(4)
+                                        .tint(PodLocalTheme.primary)
+                                        .textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground).opacity(0.84), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(PodLocalTheme.subtleBorder, lineWidth: 0.75)
+                    )
+
+                    // 4. Key Takeaways Preview (if available) + AI CTA / Full Reader Card
+                    if let takeaways = activeDetail?.notes.takeaways, !takeaways.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "sparkles")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(PodLocalTheme.primary)
+                                    Text("Podwise Key Takeaways")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button {
+                                    PodLocalHaptics.impact(.light)
+                                    openNotesForCurrentTrack()
+                                } label: {
+                                    HStack(spacing: 3) {
+                                        Text("Full Reader")
+                                            .font(.caption.weight(.semibold))
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 9, weight: .bold))
+                                    }
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            ForEach(Array(takeaways.prefix(3).enumerated()), id: \.offset) { idx, item in
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text("\(idx + 1)")
+                                        .font(.caption2.monospacedDigit().weight(.bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 20, height: 20)
+                                        .background(PodLocalTheme.primarySolid, in: Circle())
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(item.text)
+                                            .font(.footnote.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        if let tr = item.translation, !tr.isEmpty {
+                                            Text(tr)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 0.75)
+                        )
+                    } else if needsAIGeneration {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "sparkles")
+                                    .font(.headline)
+                                    .foregroundStyle(PodLocalTheme.primary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Unlock Full Podwise Study Notes")
+                                        .font(.subheadline.weight(.bold))
+                                    Text("Generate structured Summary, Takeaways, Q&A, Glossary & Mindmap right on your iPhone.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+
+                            Button {
+                                PodLocalHaptics.impact(.medium)
+                                Task {
+                                    let persisted = appState.persistActiveStreamingEpisodeIfNeeded()
+                                    await appState.generateAINotesOnDevice(for: persisted?.episodeID ?? track.id)
+                                }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if isGenerating {
+                                        ProgressView()
+                                            .tint(.white)
+                                            .scaleEffect(0.85)
+                                    } else {
+                                        Image(systemName: "sparkles")
+                                    }
+                                    Text(isGenerating ? (statusText ?? "Synthesizing AI Notes…") : "Generate Podwise Notes (AI)")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(PodLocalTheme.brandGradient, in: Capsule())
+                                .shadow(color: PodLocalTheme.primarySolid.opacity(0.25), radius: 8, y: 3)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isGenerating)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(PodLocalTheme.bilingualBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(PodLocalTheme.bilingualBorder, lineWidth: 0.9)
+                        )
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 24)
+            }
+
+            compactTransportDock
+        }
+    }
+
+    private func isTimestampActive(start: Double, nextStart: Double?, currentTime: Double) -> Bool {
+        guard currentTime >= start - 0.5 else { return false }
+        if let nextStart, nextStart > start {
+            return currentTime < nextStart - 0.5
+        }
+        return currentTime <= start + 180
+    }
+
+    // MARK: - Mode 3: Synchronized Transcript
 
     @ViewBuilder
     private func transcriptModeContent(track: NowPlayingTrack) -> some View {
@@ -1272,28 +1747,58 @@ struct NowPlayingSheet: View {
         }
     }
 
-    // MARK: - Compact Transport Dock (for Transcript & Chapters Modes)
+    // MARK: - Compact Transport Dock (for Shownotes, Transcript & Chapters Modes)
 
     private var compactTransportDock: some View {
         let player = appState.player
         let skipBack = SharedConfigStore.shared.skipBackwardSeconds
         let skipForward = SharedConfigStore.shared.skipForwardSeconds
+        let safeDuration = (player.duration.isFinite && player.duration > 0) ? player.duration : 0
+        let displayedTime = scrubbingTime ?? player.currentTime
+        let progressRatio: Double = {
+            guard safeDuration > 0, displayedTime.isFinite else { return player.progress }
+            return min(max(displayedTime / safeDuration, 0), 1)
+        }()
 
         return VStack(spacing: 0) {
+            // Interactive compact scrubber strip
             GeometryReader { geo in
+                let width = max(geo.size.width, 1)
                 ZStack(alignment: .leading) {
-                    Rectangle().fill(Color.primary.opacity(0.08))
+                    Rectangle().fill(Color.primary.opacity(0.10))
                     Rectangle()
                         .fill(PodLocalTheme.brandGradient)
-                        .frame(width: max(0, geo.size.width * player.progress))
+                        .frame(width: max(0, width * progressRatio))
                 }
+                .frame(height: scrubbingTime != nil ? 5 : 3)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            guard safeDuration > 0 else { return }
+                            let fraction = min(max(value.location.x / width, 0), 1)
+                            scrubbingTime = fraction * safeDuration
+                        }
+                        .onEnded { value in
+                            guard safeDuration > 0 else {
+                                scrubbingTime = nil
+                                return
+                            }
+                            let fraction = min(max(value.location.x / width, 0), 1)
+                            let target = fraction * safeDuration
+                            scrubbingTime = nil
+                            PodLocalHaptics.impact(.light)
+                            player.seek(to: target)
+                        }
+                )
             }
-            .frame(height: 2.5)
+            .frame(height: 12)
 
             HStack(spacing: 14) {
-                Text(TimeFormatting.formatSeconds(player.currentTime))
-                    .font(.caption.monospacedDigit().weight(.medium))
-                    .foregroundStyle(.secondary)
+                Text(TimeFormatting.formatSeconds(displayedTime))
+                    .font(.caption.monospacedDigit().weight(scrubbingTime != nil ? .bold : .medium))
+                    .foregroundStyle(scrubbingTime != nil ? PodLocalTheme.primary : .secondary)
                     .frame(minWidth: 46, alignment: .leading)
 
                 Spacer()
@@ -1361,7 +1866,8 @@ struct NowPlayingSheet: View {
                 .accessibilityLabel("Clip highlight at current moment")
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.top, 2)
+            .padding(.bottom, 10)
         }
         .background(.ultraThinMaterial)
     }
@@ -1400,6 +1906,24 @@ struct NowPlayingSheet: View {
         UIPasteboard.general.string = "[\(ts)] \(track.title)\(snippet)"
         PodLocalHaptics.success()
         appState.showBanner("Copied timestamp [\(ts)]")
+        #endif
+    }
+
+    private func copyShownotes(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        PodLocalHaptics.success()
+        copyShownotesTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            copiedShownotes = true
+        }
+        copyShownotesTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) {
+                copiedShownotes = false
+            }
+        }
         #endif
     }
 }
@@ -1623,5 +2147,332 @@ private struct AirPlayRoutePickerView: UIViewRepresentable {
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {
         uiView.activeTintColor = UIColor(PodLocalTheme.primary)
         uiView.tintColor = UIColor.label
+    }
+}
+
+// MARK: - Shownotes Timestamp & Link Parser
+
+private struct ShownotesTimestamp: Identifiable, Hashable {
+    let id: String
+    let rawTime: String
+    let seconds: Double
+    let label: String?
+}
+
+private enum ShownotesParser {
+    private static let timestampRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: #"(?:\[|\()?\b(\d{1,2}:\d{2}(?::\d{2})?)\b(?:\]|\))?"#,
+        options: []
+    )
+
+    static func extractTimestamps(from text: String) -> [ShownotesTimestamp] {
+        guard !text.isEmpty, let regex = timestampRegex else { return [] }
+
+        var results: [ShownotesTimestamp] = []
+        var seenSeconds = Set<Int>()
+
+        let lines = text.components(separatedBy: .newlines)
+        for line in lines {
+            let trimmedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedLine.isEmpty else { continue }
+            let nsLine = trimmedLine as NSString
+            let range = NSRange(location: 0, length: nsLine.length)
+            let matches = regex.matches(in: trimmedLine, options: [], range: range)
+
+            for match in matches {
+                guard match.numberOfRanges >= 2 else { continue }
+                let timeRange = match.range(at: 1)
+                let rawTime = nsLine.substring(with: timeRange)
+                guard let seconds = validatedSeconds(for: rawTime) else { continue }
+                let rounded = Int(seconds.rounded())
+                guard seenSeconds.insert(rounded).inserted else { continue }
+
+                let afterEnd = match.range.location + match.range.length
+                var trailingText = ""
+                if afterEnd < nsLine.length {
+                    trailingText = nsLine.substring(from: afterEnd)
+                }
+                let lowerTrimmed = trailingText.trimmingCharacters(in: .whitespaces).lowercased()
+                if lowerTrimmed.hasPrefix("am") || lowerTrimmed.hasPrefix("pm") {
+                    continue
+                }
+                let cleanedLabel = cleanLabel(from: trailingText)
+                results.append(
+                    ShownotesTimestamp(
+                        id: "\(rounded)-\(rawTime)",
+                        rawTime: rawTime,
+                        seconds: seconds,
+                        label: cleanedLabel
+                    )
+                )
+                if results.count >= 30 {
+                    return results
+                }
+            }
+        }
+        return results
+    }
+
+    static func attributedParagraph(_ text: String) -> AttributedString {
+        var attributed = AttributedString(text)
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
+            return attributed
+        }
+        let nsText = text as NSString
+        let matches = detector.matches(in: text, options: [], range: NSRange(location: 0, length: nsText.length))
+        for match in matches {
+            guard let url = match.url,
+                  let swiftRange = Range(match.range, in: text),
+                  let lower = AttributedString.Index(swiftRange.lowerBound, within: attributed),
+                  let upper = AttributedString.Index(swiftRange.upperBound, within: attributed) else {
+                continue
+            }
+            attributed[lower..<upper].link = url
+            attributed[lower..<upper].underlineStyle = .single
+        }
+        return attributed
+    }
+
+    private static func validatedSeconds(for raw: String) -> Double? {
+        let parts = raw.split(separator: ":").compactMap { Int($0) }
+        switch parts.count {
+        case 2:
+            let m = parts[0]
+            let s = parts[1]
+            guard m >= 0, m < 180, s >= 0, s < 60 else { return nil }
+            return Double(m * 60 + s)
+        case 3:
+            let h = parts[0]
+            let m = parts[1]
+            let s = parts[2]
+            guard h >= 0, h < 24, m >= 0, m < 60, s >= 0, s < 60 else { return nil }
+            return Double(h * 3600 + m * 60 + s)
+        default:
+            return nil
+        }
+    }
+
+    private static func cleanLabel(from trailing: String) -> String? {
+        let separators = CharacterSet(charactersIn: " \t-:–—·•|)]")
+        var cleaned = trailing.trimmingCharacters(in: separators)
+        // Stop before another timestamp or URL on the same line
+        if let urlRange = cleaned.range(of: "http", options: .caseInsensitive) {
+            cleaned = String(cleaned[..<urlRange.lowerBound]).trimmingCharacters(in: separators)
+        }
+        guard !cleaned.isEmpty else { return nil }
+        let limit = 30
+        if cleaned.count <= limit {
+            return cleaned
+        }
+        let prefix = String(cleaned.prefix(limit))
+        if let lastSpace = prefix.lastIndex(of: " "), lastSpace > prefix.startIndex {
+            return String(prefix[..<lastSpace]).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
+        }
+        return prefix + "…"
+    }
+}
+
+// MARK: - Up Next Queue Sheet (Pocket Casts / Overcast Grade)
+
+struct UpNextQueueSheet: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmClearQueue = false
+
+    private var totalQueueSeconds: Double {
+        appState.upNextQueue.reduce(0) { acc, item in
+            acc + (item.durationSeconds.isFinite && item.durationSeconds > 0 ? item.durationSeconds : 0)
+        }
+    }
+
+    private func formatQueueTotal(_ seconds: Double) -> String {
+        guard seconds >= 60 else { return "" }
+        let totalMinutes = Int((seconds / 60).rounded())
+        let h = totalMinutes / 60
+        let m = totalMinutes % 60
+        if h > 0 {
+            return m > 0 ? "\(h)h \(m)m" : "\(h)h"
+        }
+        return "\(m)m"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                // Now Playing Mini Card
+                if let track = appState.player.currentTrack {
+                    Section("Now Playing") {
+                        HStack(spacing: 12) {
+                            PodcastArtworkView(
+                                urlString: track.artworkURL,
+                                title: track.podcastTitle,
+                                size: 48,
+                                cornerRadius: 11
+                            )
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(track.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(2)
+
+                                HStack(spacing: 6) {
+                                    LiveWaveformIndicator(
+                                        isAnimating: appState.player.isPlaying,
+                                        color: PodLocalTheme.primary,
+                                        barWidth: 2,
+                                        maxHeight: 10
+                                    )
+                                    Text(track.podcastTitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+
+                                    if appState.player.duration > 0 {
+                                        Text("·")
+                                            .font(.caption)
+                                            .foregroundStyle(.tertiary)
+                                        Text("-\(TimeFormatting.formatSeconds(appState.player.remainingTime))")
+                                            .font(.caption.monospacedDigit().weight(.medium))
+                                            .foregroundStyle(PodLocalTheme.primary)
+                                            .layoutPriority(1)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
+                // Up Next Queue Section
+                Section {
+                    if appState.upNextQueue.isEmpty {
+                        ContentUnavailableView(
+                            "Up Next is Empty",
+                            systemImage: "text.line.first.and.arrowtriangle.forward",
+                            description: Text("Swipe right on any episode in Library or Discover to Play Next, or add episodes to build your listening queue.")
+                        )
+                        .listRowBackground(Color.clear)
+                    } else {
+                        ForEach(appState.upNextQueue) { item in
+                            let isDownloaded: Bool = {
+                                if case .downloaded = appState.downloadState(for: item.episodeID) {
+                                    return true
+                                }
+                                return false
+                            }()
+
+                            Button {
+                                PodLocalHaptics.impact(.medium)
+                                appState.playQueuedItem(item)
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 12) {
+                                    PodcastArtworkView(
+                                        urlString: item.artworkURL,
+                                        title: item.podcastTitle,
+                                        size: 44,
+                                        cornerRadius: 10
+                                    )
+
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(item.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(2)
+
+                                        HStack(spacing: 6) {
+                                            Text(item.podcastTitle)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+
+                                            if item.durationSeconds > 0 {
+                                                Text("·")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.tertiary)
+                                                Text(TimeFormatting.formatSeconds(item.durationSeconds))
+                                                    .font(.caption.monospacedDigit())
+                                                    .foregroundStyle(.secondary)
+                                                    .layoutPriority(1)
+                                            }
+
+                                            if isDownloaded {
+                                                Image(systemName: "arrow.down.circle.fill")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(PodLocalTheme.adaptiveSuccess)
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(minLength: 4)
+
+                                    Image(systemName: "play.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(PodLocalTheme.primary.opacity(0.85))
+                                }
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .onMove { source, destination in
+                            PodLocalHaptics.selection()
+                            appState.moveQueueItems(from: source, to: destination)
+                        }
+                        .onDelete { offsets in
+                            PodLocalHaptics.impact(.light)
+                            let items = offsets.map { appState.upNextQueue[$0] }
+                            for item in items {
+                                appState.removeFromQueue(episodeID: item.episodeID)
+                            }
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text(appState.upNextQueue.isEmpty ? "Up Next" : "Up Next (\(appState.upNextQueue.count))")
+                        Spacer()
+                        let formattedTotal = formatQueueTotal(totalQueueSeconds)
+                        if !formattedTotal.isEmpty {
+                            Text("\(formattedTotal) total")
+                                .font(.caption2.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(PodLocalTheme.primary)
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Up Next Queue")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if !appState.upNextQueue.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Clear", role: .destructive) {
+                            confirmClearQueue = true
+                        }
+                        .foregroundStyle(.red)
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if appState.upNextQueue.count > 1 {
+                        EditButton()
+                    }
+                    Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+            .confirmationDialog(
+                "Clear Up Next Queue?",
+                isPresented: $confirmClearQueue,
+                titleVisibility: .visible
+            ) {
+                Button("Clear All (\(appState.upNextQueue.count))", role: .destructive) {
+                    PodLocalHaptics.warning()
+                    appState.clearQueue()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This removes all queued episodes. Your currently playing episode will keep playing.")
+            }
+        }
     }
 }
