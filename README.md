@@ -115,6 +115,7 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
 - **Built-in Discovery**: Live Apple iTunes podcast search (`🔍 Discover` in Web UI or `podlocal search "Acquired"`) + browse & process any episode directly from its RSS feed.
 - **Direct Episode URLs**: **Apple Podcasts**, **Spotify** (oEmbed → RSS), **Overcast** (`overcast.fm/+...`), **Pocket Casts** (`pca.st/...`), **Castro**, **Substack Podcasts**, **Podbean**, **Castbox**, **Transistor.fm**, **Buzzsprout**, **Snipd** (`share.snipd.com/...`), **YouTube** (`yt-dlp`), **Xiaoyuzhou (小宇宙)**, **RSS / Atom**, **OPML**, **any web page with JSON-LD `PodcastEpisode` / `<audio>` / `og:audio`**, and local audio files (`.mp3`, `.m4a`, `.wav`, `.flac`, `.ogg`, `.opus`, `.mp4`).
 - **1-Click Browser Capture (Bookmarklet)**: Open **"+ Add Podcast"** in `podlocal ui` and drag **`🎙️ Send to PodLocal`** onto your bookmarks bar to capture any episode page with `/?add=<url>`.
+- **Raycast & Apple Shortcuts (`integrations/`)**: Queue any clipboard/Share-Sheet podcast URL (`podlocal-capture.sh`) or query **Ask Your Library** (`podlocal-ask.sh`) straight from Raycast or iOS/macOS Apple Shortcuts — see [integrations/README.md](integrations/README.md).
 
 ### 11 Export Targets (`--export` / Web UI Export Dropdown)
 
