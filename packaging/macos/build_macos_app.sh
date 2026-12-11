@@ -32,7 +32,7 @@ import re
 from pathlib import Path
 text = Path("${REPO_ROOT}/pyproject.toml").read_text(encoding="utf-8")
 m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
-print(m.group(1) if m else "0.4.0")
+print(m.group(1) if m else "0.5.0")
 PY
 )"
 

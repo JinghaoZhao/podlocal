@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Sequence
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 DEFAULT_EPISODES_DIR = "episodes"
 SUPPORTED_TARGET_LANG_CHOICES = ("none", "zh", "en", "ja", "ko", "es", "fr", "de", "pt")

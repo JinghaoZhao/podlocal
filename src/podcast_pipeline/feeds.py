@@ -24,7 +24,7 @@ import xml.etree.ElementTree as ET
 
 DEFAULT_FEEDS_FILENAME = "feeds.json"
 DEFAULT_FEEDS_PATH = Path("episodes") / DEFAULT_FEEDS_FILENAME
-DEFAULT_USER_AGENT = "PodLocal/0.4.0 (+https://github.com/JinghaoZhao/podlocal)"
+DEFAULT_USER_AGENT = "PodLocal/0.5.0 (+https://podlocal.madvincent.app)"
 ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
 
 _ATOM_NS = "{http://www.w3.org/2005/Atom}"
