@@ -391,6 +391,14 @@ img {
   text-wrap: balance;
 }
 
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
 .btn-primary {
   display: inline-flex;
   align-items: center;
