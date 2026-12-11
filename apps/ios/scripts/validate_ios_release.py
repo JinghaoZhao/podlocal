@@ -20,7 +20,7 @@ def main() -> None:
     assert "madvincent.ai.podlocal.shareextension" in pbx_text
     assert "CODE_SIGN_STYLE = Automatic;" in pbx_text
     assert "MARKETING_VERSION = 1.5;" in pbx_text, "Expected MARKETING_VERSION = 1.5"
-    assert "CURRENT_PROJECT_VERSION = 7;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 7"
+    assert "CURRENT_PROJECT_VERSION = 8;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 8"
     for required_swift in [
         "PodLocalMotion.swift",
         "EpisodeDownloadManager.swift",

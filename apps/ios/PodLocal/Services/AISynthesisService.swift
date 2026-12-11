@@ -87,6 +87,10 @@ enum AISynthesisService {
             if !cleanedKey.isEmpty {
                 req.setValue("Bearer \(cleanedKey)", forHTTPHeaderField: "Authorization")
             }
+            if preset.id == "openrouter" || cleanBase.lowercased().contains("openrouter.ai") {
+                req.setValue("https://podlocal.madvincent.app", forHTTPHeaderField: "HTTP-Referer")
+                req.setValue("PodLocal", forHTTPHeaderField: "X-Title")
+            }
         case .anthropic:
             req.setValue(cleanedKey, forHTTPHeaderField: "x-api-key")
             req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
@@ -498,6 +502,10 @@ enum AISynthesisService {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             if !apiKey.isEmpty {
                 req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            }
+            if preset.id == "openrouter" || cleanBase.lowercased().contains("openrouter.ai") {
+                req.setValue("https://podlocal.madvincent.app", forHTTPHeaderField: "HTTP-Referer")
+                req.setValue("PodLocal", forHTTPHeaderField: "X-Title")
             }
             let payload: [String: Any] = [
                 "model": model,

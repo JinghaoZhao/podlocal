@@ -35,6 +35,7 @@
 		80E5238532FF29CF8AFA5BFA /* ResourcesVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8AE0412DBE1B7D8CA4C5A4D /* PodLocal/Views/ResourcesVaultView.swift */; };
 		B43D1EBC4E0033570650008C /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33EAB7C699B8905E640ACD07 /* PodLocal/Views/RootTabView.swift */; };
 		9137EC094D11B197F9E24A55 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AA2913637AA67DF5A764EC6 /* PodLocal/Views/SettingsView.swift */; };
+		46256088ACC0DC9B33843CDC /* ShareableQuoteCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E698FB9CA10CA1D97198E92D /* PodLocal/Views/ShareableQuoteCardView.swift */; };
 		A71C03DD6A4126447DB4F385 /* PodLocalModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BD9F8989D72FDEA5DAA52C7 /* PodLocalShared/Models/PodLocalModels.swift */; };
 		3258D28515996375F7DC8DF6 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 817D9221A7711B8313C5F682 /* PodLocalShared/Services/KeychainStore.swift */; };
 		E5276F8513F265B626A9E02E /* PodLocalAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6B56534097C5BF7E04C9EBD /* PodLocalShared/Services/PodLocalAPIClient.swift */; };
@@ -120,6 +121,7 @@
 		C8AE0412DBE1B7D8CA4C5A4D /* PodLocal/Views/ResourcesVaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ResourcesVaultView.swift"; path = "PodLocal/Views/ResourcesVaultView.swift"; sourceTree = "<group>"; };
 		33EAB7C699B8905E640ACD07 /* PodLocal/Views/RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootTabView.swift"; path = "PodLocal/Views/RootTabView.swift"; sourceTree = "<group>"; };
 		8AA2913637AA67DF5A764EC6 /* PodLocal/Views/SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "PodLocal/Views/SettingsView.swift"; sourceTree = "<group>"; };
+		E698FB9CA10CA1D97198E92D /* PodLocal/Views/ShareableQuoteCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ShareableQuoteCardView.swift"; path = "PodLocal/Views/ShareableQuoteCardView.swift"; sourceTree = "<group>"; };
 		1A97F7152A935AA292D12578 /* PodLocalShareExtension/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "PodLocalShareExtension/Info.plist"; sourceTree = "<group>"; };
 		9A296659834965EEBD0641F3 /* PodLocalShareExtension/PodLocalShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "PodLocalShareExtension.entitlements"; path = "PodLocalShareExtension/PodLocalShareExtension.entitlements"; sourceTree = "<group>"; };
 		E09B115E4BFCEA5606493064 /* PodLocalShareExtension/PodLocalShareExtensionRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "PodLocalShareExtensionRelease.entitlements"; path = "PodLocalShareExtension/PodLocalShareExtensionRelease.entitlements"; sourceTree = "<group>"; };
@@ -219,6 +221,7 @@
 				C8AE0412DBE1B7D8CA4C5A4D /* PodLocal/Views/ResourcesVaultView.swift */,
 				33EAB7C699B8905E640ACD07 /* PodLocal/Views/RootTabView.swift */,
 				8AA2913637AA67DF5A764EC6 /* PodLocal/Views/SettingsView.swift */,
+				E698FB9CA10CA1D97198E92D /* PodLocal/Views/ShareableQuoteCardView.swift */,
 			);
 			name = PodLocal;
 			sourceTree = "<group>";
@@ -379,6 +382,7 @@
 				80E5238532FF29CF8AFA5BFA,
 				B43D1EBC4E0033570650008C,
 				9137EC094D11B197F9E24A55,
+				46256088ACC0DC9B33843CDC,
 				A71C03DD6A4126447DB4F385,
 				3258D28515996375F7DC8DF6,
 				E5276F8513F265B626A9E02E,
@@ -417,7 +421,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = P7WLRKTBY3;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -442,7 +446,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = P7WLRKTBY3;
 				ENABLE_NS_ASSERTIONS = NO;

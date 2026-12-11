@@ -360,6 +360,9 @@ def call_llm(
     else:
         if config.api_key:
             headers["Authorization"] = f"Bearer {config.api_key}"
+        if config.provider == "openrouter" or "openrouter.ai" in config.base_url.lower():
+            headers["HTTP-Referer"] = "https://podlocal.madvincent.app"
+            headers["X-Title"] = "PodLocal"
         body = {
             "model": config.model,
             "messages": [

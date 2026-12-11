@@ -88,6 +88,7 @@ enum EpisodeExporter {
             "podcast: \"\(d.podcastTitle.replacingOccurrences(of: "\"", with: "\\\""))\"",
             "duration: \"\(d.durationFormatted)\"",
             "tags: [podcast, podlocal]",
+            "exported_by: \"PodLocal (https://podlocal.madvincent.app)\"",
             "---",
             "",
             "# \(d.displayTitle)",

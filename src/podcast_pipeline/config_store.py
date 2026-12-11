@@ -752,6 +752,9 @@ def test_llm_connection(
     else:
         if eff_key:
             headers["Authorization"] = f"Bearer {eff_key}"
+        if prov == "openrouter" or "openrouter.ai" in endpoint.lower():
+            headers["HTTP-Referer"] = "https://podlocal.madvincent.app"
+            headers["X-Title"] = "PodLocal"
         payload = {
             "model": eff_model or "local-model",
             "max_tokens": 8,

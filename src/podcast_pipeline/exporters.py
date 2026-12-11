@@ -266,6 +266,7 @@ def export_obsidian(
     fm.append("tags:")
     for tag in tags:
         fm.append(f"  - {tag}")
+    fm.append('exported_by: "PodLocal (https://podlocal.madvincent.app)"')
     fm.append("---")
 
     sections: List[str] = ["\n".join(fm)]

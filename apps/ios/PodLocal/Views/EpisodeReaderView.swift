@@ -37,10 +37,11 @@ struct EpisodeReaderView: View {
     @State private var expandedMindmapPartIDs: Set<String> = []
     @State private var initializedMindmap = false
 
-    // Multi-format export hub + preview sheet + Permanent Archive sheet
+    // Multi-format export hub + preview sheet + Permanent Archive sheet + Shareable Quote Card
     @State private var showExportHub = false
     @State private var exportSheetPayload: ExportPayload?
     @State private var archiveResult: PermanentArchiveService.ArchiveResult?
+    @State private var quoteCardPayload: QuoteCardPayload?
 
     private struct ExportPayload: Identifiable {
         let id = UUID()
@@ -263,6 +264,7 @@ struct EpisodeReaderView: View {
                         showExportHub = false
                         let content = EpisodeExporter.export(ep, format: format)
                         let fileURL = EpisodeExporter.exportToTemporaryFile(ep, format: format)
+                        PodLocalDelightTracker.recordValueMoment()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                             exportSheetPayload = ExportPayload(format: format, content: content, fileURL: fileURL, hasContent: true)
                         }
@@ -272,6 +274,7 @@ struct EpisodeReaderView: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                             do {
                                 archiveResult = try appState.buildPermanentArchive(for: ep)
+                                PodLocalDelightTracker.recordValueMoment()
                             } catch {
                                 appState.showBanner("Archive failed: \(error.localizedDescription)")
                             }
@@ -291,6 +294,9 @@ struct EpisodeReaderView: View {
         }
         .sheet(item: $archiveResult) { result in
             PermanentArchiveSheet(result: result)
+        }
+        .sheet(item: $quoteCardPayload) { payload in
+            ShareableQuoteCardSheet(payload: payload)
         }
         .task {
             isLoading = true
@@ -1029,6 +1035,27 @@ struct EpisodeReaderView: View {
                                 }
                             }
 
+                            Button {
+                                PodLocalHaptics.impact(.light)
+                                quoteCardPayload = QuoteCardPayload(
+                                    quote: hl.text,
+                                    translation: hl.translation,
+                                    speaker: hl.speaker,
+                                    timestamp: hl.time,
+                                    episodeTitle: detail.displayTitle,
+                                    podcastTitle: detail.podcastTitle,
+                                    isUserClip: isClip
+                                )
+                            } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(isClip ? PodLocalTheme.clipTint : PodLocalTheme.primary)
+                                    .frame(width: 32, height: 32)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Share Quote Card")
+
                             if isClip {
                                 Button(role: .destructive) {
                                     PodLocalHaptics.warning()
@@ -1676,6 +1703,7 @@ private struct EpisodeExportHubSheet: View {
                         badge: "Instant"
                     ) {
                         let outcome = ExportIntegrationsService.copyRichTextForAppleNotes(detail)
+                        PodLocalDelightTracker.recordValueMoment()
                         PodLocalHaptics.success()
                         feedback = (true, outcome.message, nil)
                     }
@@ -1743,6 +1771,13 @@ private struct EpisodeExportHubSheet: View {
                             .foregroundStyle(PodLocalTheme.primary)
                             .fontWeight(.semibold)
                     }
+                }
+
+                // Section 4: High-delight one-time open-source Star prompt (only visible after first export)
+                Section {
+                    GentleStarPromptCard()
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                        .listRowBackground(Color.clear)
                 }
             }
             .navigationTitle("Export & Sync")
@@ -1832,6 +1867,7 @@ private struct EpisodeExportHubSheet: View {
         defer { activeTaskID = nil }
         do {
             let outcome = try await work()
+            PodLocalDelightTracker.recordValueMoment()
             PodLocalHaptics.success()
             feedback = (true, outcome.message, outcome.openURL)
         } catch {
