@@ -1029,6 +1029,22 @@ def _parse_rss_xml(
     persons: List[SpeakerInfo] = []
     shownotes_html = ""
     shownotes_desc = ""
+    transcript_candidates: List[Tuple[int, str, str]] = []
+
+    def _transcript_rank(t_url: str, mime: str) -> int:
+        lu = t_url.lower()
+        lm = mime.lower()
+        if "json" in lm or lu.endswith(".json"):
+            return 4
+        if "vtt" in lm or lu.endswith(".vtt"):
+            return 3
+        if "srt" in lm or "subrip" in lm or lu.endswith(".srt"):
+            return 3
+        if "text/plain" in lm or lu.endswith(".txt"):
+            return 1
+        if "html" in lm:
+            return 0
+        return 2
 
     for child in chosen:
         lt = _local_tag(child.tag)
@@ -1039,6 +1055,11 @@ def _parse_rss_xml(
                 enclosure_len = int(child.attrib["length"]) if child.attrib.get("length") else None
             except ValueError:
                 enclosure_len = None
+        elif lt == "transcript" and child.attrib.get("url"):
+            t_url = child.attrib["url"].strip()
+            if t_url.lower().startswith(("http://", "https://")):
+                t_mime = (child.attrib.get("type") or "").strip().lower()
+                transcript_candidates.append((_transcript_rank(t_url, t_mime), t_url, t_mime))
         elif lt == "image" and child.attrib.get("href"):
             ep_cover = child.attrib["href"]
         elif lt == "encoded" and child.text:
@@ -1082,6 +1103,9 @@ def _parse_rss_xml(
             pub_date_cst=pub_cst,
             duration_seconds=ep_dur_sec,
             duration_formatted=format_timestamp(ep_dur_sec),
+            is_transcript_enabled=bool(transcript_candidates),
+            transcript_url=max(transcript_candidates, key=lambda x: x[0])[1] if transcript_candidates else None,
+            transcript_type=(max(transcript_candidates, key=lambda x: x[0])[2] or None) if transcript_candidates else None,
             cover_url=ep_cover or show_cover,
         ),
         language=lang_info,

@@ -97,6 +97,8 @@ class EpisodeInfo:
     pay_type: Optional[str] = None
     is_private_media: bool = False
     is_transcript_enabled: bool = False
+    transcript_url: Optional[str] = None
+    transcript_type: Optional[str] = None
     cover_url: Optional[str] = None
     cover_dimensions: Optional[Dict[str, Any]] = None
     labels: List[str] = field(default_factory=list)
@@ -116,6 +118,8 @@ class EpisodeInfo:
             pay_type=d.get("pay_type"),
             is_private_media=bool(d.get("is_private_media", False)),
             is_transcript_enabled=bool(d.get("is_transcript_enabled", False)),
+            transcript_url=d.get("transcript_url"),
+            transcript_type=d.get("transcript_type"),
             cover_url=d.get("cover_url"),
             cover_dimensions=d.get("cover_dimensions"),
             labels=list(d.get("labels") or []),

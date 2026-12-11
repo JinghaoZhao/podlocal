@@ -295,6 +295,7 @@ def _cmd_transcribe(args: argparse.Namespace) -> int:
         batch_size=args.batch_size,
         max_chunk_duration=args.max_chunk_duration,
         force_diarize=args.force_diarize,
+        prefer_rss_transcript=not getattr(args, "no_rss_transcript", False),
         verbose=True,
     )
     print(
@@ -398,6 +399,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         diarization_backend=args.backend,
         num_speakers=args.num_speakers,
         language=args.language,
+        prefer_rss_transcript=not getattr(args, "no_rss_transcript", False),
         verbose=True,
     )
 
@@ -692,7 +694,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated export formats: obsidian,notion-md,srt,vtt,html,markdown,logseq,anki,readwise-csv,readwise-api,tana,notion-api,all,all-pkm.",
     )
     p_run.add_argument("--out-dir", default=DEFAULT_EPISODES_DIR, help="Root directory for episode folders (default: episodes).")
-    p_run.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend: auto (MLX on Apple Silicon, faster-whisper elsewhere), mlx, or faster-whisper.")
+    p_run.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper", "cloud"], default="auto", help="ASR backend: auto (MLX -> faster-whisper -> cloud key), mlx, faster-whisper, or cloud.")
+    p_run.add_argument("--no-rss-transcript", action="store_true", help="Ignore official RSS <podcast:transcript> and run audio ASR.")
     p_run.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
     p_run.add_argument("--language", default=None, help="Optional ASR language hint (e.g. Chinese, English).")
     p_run.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
@@ -724,7 +727,8 @@ def build_parser() -> argparse.ArgumentParser:
     # transcribe
     p_tr = sub.add_parser("transcribe", help="Stage 2: Local speaker diarization + ASR transcription (MLX or faster-whisper).")
     p_tr.add_argument("episode_dir", help="Path to episode directory or audio file.")
-    p_tr.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend: auto, mlx, or faster-whisper (default: auto).")
+    p_tr.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper", "cloud"], default="auto", help="ASR backend: auto, mlx, faster-whisper, or cloud (default: auto).")
+    p_tr.add_argument("--no-rss-transcript", action="store_true", help="Ignore official RSS <podcast:transcript> and force audio ASR.")
     p_tr.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
     p_tr.add_argument("--asr-model", default="mlx-community/Qwen3-ASR-1.7B-8bit", help="MLX Qwen3-ASR model ID.")
     p_tr.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
@@ -817,7 +821,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_watch.add_argument("--export", default="obsidian,srt,html", help="Comma-separated export formats (default: obsidian,srt,html).")
     p_watch.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
     p_watch.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
-    p_watch.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper"], default="auto", help="ASR backend (default: auto).")
+    p_watch.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper", "cloud"], default="auto", help="ASR backend (default: auto).")
     p_watch.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
     p_watch.set_defaults(func=_cmd_watch)
 
