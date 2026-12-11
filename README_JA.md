@@ -9,11 +9,12 @@
 [![CI](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml/badge.svg)](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
 [![Platform: macOS · Linux · Docker · iOS](https://img.shields.io/badge/Platform-macOS_App_%C2%B7_Linux%2FWin_Docker_%C2%B7_iOS-111827?style=flat-square&logo=apple&logoColor=white)](#クイックスタート)
+[![iOS TestFlight Beta](https://img.shields.io/badge/iOS_Beta-TestFlight_%E5%8F%82%E5%8A%A0-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
 
 [English](./README.md) | [简体中文](./README_CN.md) | **日本語** | [한국어](./README_KO.md)
 
-<h3><a href="https://podlocal.madvincent.app/">🚀 インストール不要のインタラクティブ Demo を試す →</a></h3>
+<h3><a href="https://podlocal.madvincent.app/">🚀 インタラクティブ Demo を試す</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 iOS パブリックベータ (TestFlight) →</a></h3>
 
 </div>
 

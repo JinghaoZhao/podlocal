@@ -11,11 +11,12 @@
 [![Platform: macOS · Linux · Docker · iOS](https://img.shields.io/badge/Platform-macOS_App_%C2%B7_Linux%2FWin_Docker_%C2%B7_iOS-111827?style=flat-square&logo=apple&logoColor=white)](#download--run)
 [![Local ASR: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#local-apple-silicon-performance)
 [![AI: 14 Platforms](https://img.shields.io/badge/AI_Providers-14_Platforms_(Free_Ollama%2FGemini%2FGroq)-0EA5E9?style=flat-square)](#14-ai-platforms--visual-settings-setup)
+[![iOS TestFlight Beta](https://img.shields.io/badge/iOS_Beta-Join_TestFlight-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
 
 **English** | [简体中文](./README_CN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
-<h3><a href="https://podlocal.madvincent.app/">🚀 Try Live Interactive Demo (Zero Install — Browse Settings, Mindmap & Ask Episode Live!) →</a></h3>
+<h3><a href="https://podlocal.madvincent.app/">🚀 Try Live Interactive Demo</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 Join iOS Public Beta (TestFlight) →</a></h3>
 
 </div>
 
@@ -25,7 +26,7 @@
 
 ### What's New in `v0.4.0` — AI-Native Global Podcast Client
 
-- **Download & Run Everywhere**: Double-clickable macOS **`PodLocal.app`** (`PodLocal-macOS-AppleSilicon.zip` on [Releases](https://github.com/JinghaoZhao/podlocal/releases)), 1-line `install.sh`, zero-clone `uvx`, multi-arch **Docker** (`linux/amd64` + `linux/arm64` + `--profile ollama`), **Mobile PWA** (Lock Screen `MediaSession`), and native **SwiftUI iOS App** (`apps/ios/`, TestFlight-ready!).
+- **Download & Run Everywhere**: Double-clickable macOS **`PodLocal.app`** (`PodLocal-macOS-AppleSilicon.zip` on [Releases](https://github.com/JinghaoZhao/podlocal/releases)), 1-line `install.sh`, zero-clone `uvx`, multi-arch **Docker** (`linux/amd64` + `linux/arm64` + `--profile ollama`), **Mobile PWA** (Lock Screen `MediaSession`), and native **SwiftUI iOS App** (`apps/ios/`, [**Join Public TestFlight Beta →**](https://testflight.apple.com/join/AHvpt3Fr)).
 - **Built-in Podcast Search & Universal Inputs**: Discover any show via Apple iTunes right inside PodLocal (`🔍 Discover` or `podlocal search`), subscribe via RSS / OPML auto-watch (`podlocal watch`), or paste links from **Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Podbean, Castbox, Transistor, Buzzsprout, Snipd, YouTube, Xiaoyuzhou, RSS, and local audio**.
 - **14 AI Platforms Visual Setup (`⚙️ Settings` / `⌘,`)**: 1-click presets & direct API key links for **Ollama (Free Local), Google Gemini (Free Tier), Groq (Ultra-Fast Free Tier), OpenRouter (300+ models), OpenAI, Anthropic, xAI Grok, Together AI, Mistral AI, DeepSeek, SiliconFlow, LM Studio, vLLM/MLX-LM/llama.cpp, and Custom** — with live **`Test Connection`** and masked `0600` local storage (`~/.podlocal/config.json`).
 - **Universal 9-Language Bilingual Mode (`--target-lang`)**: Optional side-by-side translation to **English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português**, or clean **Monolingual (`none`)** — ideal for international podcast research and language immersion.

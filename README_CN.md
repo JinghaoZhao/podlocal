@@ -11,11 +11,12 @@
 [![Platform: macOS · Linux · Docker · iOS](https://img.shields.io/badge/Platform-macOS_App_%C2%B7_Linux%2FWin_Docker_%C2%B7_iOS-111827?style=flat-square&logo=apple&logoColor=white)](#下载与运行)
 [![Local ASR: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#apple-silicon-本地性能实测)
 [![AI: 14 Platforms](https://img.shields.io/badge/AI_Providers-14_家平台_(免费_Ollama%2FGemini%2FDeepSeek%2F硅基流动)-0EA5E9?style=flat-square)](#14-家-ai-平台可视化一键配置)
+[![iOS TestFlight 公测](https://img.shields.io/badge/iOS_公测-加入_TestFlight-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
 
 [English](./README.md) | **简体中文** | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
-<h3><a href="https://podlocal.madvincent.app/">🚀 立即在线体验交互式 Demo（零安装，直接体验设置面板、思维导图与「播客问答」！）→</a></h3>
+<h3><a href="https://podlocal.madvincent.app/">🚀 在线交互式 Demo（零安装）</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 加入 iOS 公开测试（TestFlight）→</a></h3>
 
 </div>
 
@@ -25,7 +26,7 @@
 
 ### `v0.4.0` 全新升级亮点
 
-- **开箱即用，全端覆盖**：提供 **macOS 双击即用 `PodLocal.app`**（在 [Releases](https://github.com/JinghaoZhao/podlocal/releases) 下载 `PodLocal-macOS-AppleSilicon.zip`）、一行 `install.sh`、零克隆 `uvx`、多架构 **Docker**（`linux/amd64` + `linux/arm64` + `--profile ollama`）、**移动端 PWA**（支持锁屏播放控制），以及原生 **SwiftUI iOS 客户端**（`apps/ios/`，TestFlight 就绪！）。
+- **开箱即用，全端覆盖**：提供 **macOS 双击即用 `PodLocal.app`**（在 [Releases](https://github.com/JinghaoZhao/podlocal/releases) 下载 `PodLocal-macOS-AppleSilicon.zip`）、一行 `install.sh`、零克隆 `uvx`、多架构 **Docker**（`linux/amd64` + `linux/arm64` + `--profile ollama`）、**移动端 PWA**（支持锁屏播放控制），以及原生 **SwiftUI iOS 客户端**（`apps/ios/`，[**立即加入 TestFlight 公测 →**](https://testflight.apple.com/join/AHvpt3Fr)）。
 - **内置播客搜索 + 全平台输入**：在界面内直接搜索全球与中文播客（`🔍 Discover` 或 `podlocal search "硅谷101"`）、导入 OPML 开启 `podlocal watch` 自动追更，同时支持 **小宇宙、Apple Podcasts、Spotify、Overcast、Pocket Casts、Castro、Substack、Podbean、Castbox、Transistor、Buzzsprout、Snipd、YouTube、RSS 及本地音频**。
 - **14 家 AI 平台可视化一键配置（`⚙️ Settings` / `⌘,`）**：无需手改环境变量，点选即可切换 **Ollama（免费本地）、DeepSeek、硅基流动 SiliconFlow（国内友好免费额度）、Google Gemini（免费额度）、Groq、OpenRouter（300+ 模型）、OpenAI、Anthropic (Claude)、xAI (Grok)、Together AI、Mistral、LM Studio、vLLM/MLX-LM、自定义接口**，内置免费 Key 申请入口与 **实时「测试连接」**。
 - **9 种语言通用双语精读（`--target-lang`）**：英文播客自动呈现 Podwise 标志性的 **紫底 `purple_bg` 中英双语对照**，同样支持翻译为 **日本語、한국어、Español、Français、Deutsch、Português、English** 或纯单语模式（`none`）。
