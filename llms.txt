@@ -13,6 +13,7 @@
 - Official Website (Deutsch): https://podlocal.madvincent.app/de/
 - Official Website (Português): https://podlocal.madvincent.app/pt/
 - Free Mac App Download (`PodLocal.app`): https://github.com/JinghaoZhao/podlocal/releases
+- Public iOS / iPadOS Beta (TestFlight, Free): https://testflight.apple.com/join/AHvpt3Fr
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt

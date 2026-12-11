@@ -138,3 +138,5 @@ Users configure their preferred AI provider in Settings (`⚙️ Settings` / `�
   `npx skills add JinghaoZhao/podlocal -g` (or standalone lightweight skill at https://github.com/JinghaoZhao/podcast-agent-skill)
 - **Key Shortcuts & CLI Workflows**:
   Ask Episode (`⌘J`), Ask Library (`⌘⇧J`), Apple iTunes search (`podlocal search`), scheduled feed auto-watch (`podlocal watch`), and `--export` for all 11 formats.
+
+- Public iOS / iPadOS Beta (TestFlight, Free): https://testflight.apple.com/join/AHvpt3Fr
