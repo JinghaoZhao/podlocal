@@ -839,11 +839,15 @@ struct RSSEpisodeDetailSheet: View {
                             let saved = appState.saveRSSEpisodeToLibrary(episode)
                             if let onOpenSavedReader {
                                 onOpenSavedReader(saved.toSummaryCard())
+                            } else {
+                                appState.selectedTab = 0
+                                appState.navigateToEpisodeID = saved.episodeID
+                                dismiss()
                             }
                         } label: {
                             HStack(spacing: 4) {
-                                Image(systemName: savedDetail != nil ? "book.pages" : "bookmark")
-                                Text(savedDetail != nil ? "Open Notes" : "Save")
+                                Image(systemName: "doc.text.magnifyingglass")
+                                Text("Notes & Text")
                             }
                             .font(.caption.weight(.semibold))
                             .frame(maxWidth: .infinity)
@@ -858,23 +862,20 @@ struct RSSEpisodeDetailSheet: View {
                                 if SharedConfigStore.shared.isActiveAIReady {
                                     await appState.generateAINotesOnDevice(for: detail.episodeID, shownotes: episode.shownotes)
                                 } else {
-                                    appState.showBanner(
-                                        "Saved! Add a free AI key for 1-tap notes.",
-                                        actionTitle: "Set Up"
-                                    ) {
-                                        appState.selectedTab = 3
-                                    }
+                                    await appState.transcribeOnlyOnDevice(for: detail.episodeID)
                                 }
                             }
                             if let onOpenSavedReader {
                                 onOpenSavedReader(detail.toSummaryCard())
                             } else {
+                                appState.selectedTab = 0
+                                appState.navigateToEpisodeID = detail.episodeID
                                 dismiss()
                             }
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "sparkles")
-                                Text("AI Notes")
+                                Text(SharedConfigStore.shared.isActiveAIReady ? "AI Notes" : "Transcribe")
                             }
                             .font(.caption.weight(.semibold))
                             .frame(maxWidth: .infinity)

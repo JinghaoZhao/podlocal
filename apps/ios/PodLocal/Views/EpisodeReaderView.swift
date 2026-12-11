@@ -4,13 +4,13 @@ import UIKit
 struct EpisodeReaderView: View {
     enum ReaderSection: String, CaseIterable, Identifiable {
         case summary = "Summary"
+        case transcript = "Transcript"
         case takeaways = "Takeaways"
         case qas = "Q&A"
         case keywords = "Glossary"
         case resources = "Resources"
         case highlights = "Highlights"
         case mindmap = "Mindmap"
-        case transcript = "Transcript"
 
         var id: String { rawValue }
     }
@@ -735,12 +735,30 @@ struct EpisodeReaderView: View {
                         return (false, "Summarized from episode shownotes · Full audio transcription uses iOS 26+ Apple Speech or your Gemini / Groq / OpenAI key")
                     }
                 }()
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: disclosure.isAudio ? "waveform.circle.fill" : "doc.text.fill")
                         .font(.caption)
                     Text(disclosure.label)
                         .font(.caption2.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    if !disclosure.isAudio && detail.allTurns.isEmpty && (detail.audioURL != nil || detail.metadata.episode?.transcriptURL != nil) && !isGenerating {
+                        Button {
+                            PodLocalHaptics.impact(.medium)
+                            selectedSection = .transcript
+                            Task {
+                                await appState.transcribeOnlyOnDevice(for: detail.episodeID)
+                            }
+                        } label: {
+                            Label("Transcribe", systemImage: "waveform")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(PodLocalTheme.primarySolid, in: Capsule())
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .foregroundStyle(disclosure.isAudio ? PodLocalTheme.adaptiveSuccess : .secondary)
                 .padding(.horizontal, 12)
@@ -1176,19 +1194,35 @@ struct EpisodeReaderView: View {
                         ProgressView()
                             .tint(PodLocalTheme.primary)
                     } else if detail.audioURL != nil || detail.metadata.episode?.transcriptURL != nil {
-                        Button {
-                            PodLocalHaptics.impact(.medium)
-                            Task {
-                                await appState.transcribeOnlyOnDevice(for: detail.episodeID)
+                        VStack(spacing: 8) {
+                            Button {
+                                PodLocalHaptics.impact(.medium)
+                                Task {
+                                    await appState.transcribeOnlyOnDevice(for: detail.episodeID)
+                                }
+                            } label: {
+                                Label("Transcribe Audio (Free)", systemImage: "waveform")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 9)
                             }
-                        } label: {
-                            Label("Transcribe Audio (Free)", systemImage: "waveform")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 9)
+                            .buttonStyle(.borderedProminent)
+                            .tint(PodLocalTheme.primarySolid)
+
+                            if SharedConfigStore.shared.isActiveAIReady {
+                                Button {
+                                    PodLocalHaptics.impact(.light)
+                                    Task {
+                                        await appState.generateAINotesOnDevice(for: detail.episodeID)
+                                    }
+                                } label: {
+                                    Label("Transcribe & Regenerate AI Notes", systemImage: "sparkles")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(PodLocalTheme.primary)
+                            }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(PodLocalTheme.primarySolid)
                     }
                 }
                 .frame(maxWidth: .infinity)

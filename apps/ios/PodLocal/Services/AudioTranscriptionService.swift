@@ -409,6 +409,19 @@ enum AudioTranscriptionService {
             attributeOptions: [.audioTimeRange]
         )
 
+        // Ensure locale is allocated/reserved in AssetInventory (REQUIRED by iOS 26 SpeechAnalyzer!)
+        let reserved = await AssetInventory.reservedLocales
+        let alreadyReserved = reserved.contains {
+            $0.identifier(.bcp47).lowercased() == locale.identifier(.bcp47).lowercased()
+        }
+        if !alreadyReserved {
+            if reserved.count >= AssetInventory.maximumReservedLocales,
+               let oldest = reserved.first {
+                _ = await AssetInventory.release(reservedLocale: oldest)
+            }
+            _ = try? await AssetInventory.reserve(locale: locale)
+        }
+
         // Ensure on-device system model asset is installed (managed by iOS, zero app bundle size)
         let status = await AssetInventory.status(forModules: [transcriber])
         switch status {
@@ -429,98 +442,131 @@ enum AudioTranscriptionService {
             break
         }
 
-        // Open audio file (if original container isn't readable by AVAudioFile, normalize to M4A first)
-        var tempConvertedURL: URL?
-        defer {
-            if let tempConvertedURL {
-                try? FileManager.default.removeItem(at: tempConvertedURL)
-            }
-        }
+        // Helper that runs SpeechAnalyzer on a readable local audio file
+        func runSpeechAnalyzer(on fileURL: URL) async -> [TranscriptTurn]? {
+            guard let audioFile = try? AVAudioFile(forReading: fileURL) else { return nil }
+            let runTranscriber = SpeechTranscriber(
+                locale: locale,
+                transcriptionOptions: [],
+                reportingOptions: [],
+                attributeOptions: [.audioTimeRange]
+            )
+            let analyzer = SpeechAnalyzer(
+                modules: [runTranscriber],
+                options: SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .whileInUse)
+            )
 
-        let audioFile: AVAudioFile
-        if let direct = try? AVAudioFile(forReading: audioFileURL) {
-            audioFile = direct
-        } else {
-            progressHandler("Preparing audio for on-device transcription…")
-            guard let normalized = await compressAudioToM4AChunks(
-                sourceURL: audioFileURL,
-                maxChunkSeconds: 7200
-            ).first else {
+            let collectorTask = Task<[TranscriptTurn], Never> {
+                var collected: [TranscriptTurn] = []
+                do {
+                    for try await result in runTranscriber.results {
+                        guard result.isFinal else { continue }
+                        let text = String(result.text.characters)
+                            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+                            .trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !text.isEmpty else { continue }
+
+                        var startSec = CMTimeGetSeconds(result.range.start)
+                        var endSec = CMTimeGetSeconds(result.range.end)
+                        if !startSec.isFinite || startSec < 0 { startSec = 0 }
+                        if !endSec.isFinite || endSec < startSec { endSec = startSec }
+
+                        // Refine start/end from audioTimeRange attribute runs when available
+                        var minAttrStart = Double.greatestFiniteMagnitude
+                        var maxAttrEnd: Double = 0
+                        for run in result.text.runs {
+                            if let tr = run.audioTimeRange {
+                                let s = CMTimeGetSeconds(tr.start)
+                                let e = CMTimeGetSeconds(tr.end)
+                                if s.isFinite && s >= 0 { minAttrStart = min(minAttrStart, s) }
+                                if e.isFinite && e >= 0 { maxAttrEnd = max(maxAttrEnd, e) }
+                            }
+                        }
+                        if minAttrStart < Double.greatestFiniteMagnitude {
+                            startSec = minAttrStart
+                            endSec = max(maxAttrEnd, startSec)
+                        }
+
+                        collected.append(
+                            TranscriptTurn(
+                                index: collected.count,
+                                speaker: "Speaker",
+                                time: TimeFormatting.formatSeconds(startSec),
+                                start: startSec,
+                                end: endSec,
+                                text: text
+                            )
+                        )
+                    }
+                } catch {
+                    // Return whatever finalized turns were collected before error/cancellation
+                }
+                return collected
+            }
+
+            do {
+                if let lastSample = try await analyzer.analyzeSequence(from: audioFile) {
+                    try await analyzer.finalizeAndFinish(through: lastSample)
+                } else {
+                    try await analyzer.finalizeAndFinishThroughEndOfInput()
+                }
+            } catch {
+                await analyzer.cancelAndFinishNow()
+                collectorTask.cancel()
                 return nil
             }
-            tempConvertedURL = normalized.fileURL
-            guard let convertedFile = try? AVAudioFile(forReading: normalized.fileURL) else {
-                return nil
-            }
-            audioFile = convertedFile
+
+            let rawTurns = await collectorTask.value
+            return rawTurns.isEmpty ? nil : rawTurns
         }
 
         progressHandler("Transcribing on-device with Apple Speech…")
 
-        let analyzer = SpeechAnalyzer(
-            modules: [transcriber],
-            options: SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .whileInUse)
-        )
+        // Attempt 1: direct file analysis (fast path for standard M4A/WAV/CBR MP3)
+        var rawTurns = await runSpeechAnalyzer(on: audioFileURL)
 
-        let collectorTask = Task<[TranscriptTurn], Never> {
-            var collected: [TranscriptTurn] = []
-            do {
-                for try await result in transcriber.results {
-                    guard result.isFinal else { continue }
-                    let text = String(result.text.characters)
-                        .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !text.isEmpty else { continue }
-
-                    var startSec = CMTimeGetSeconds(result.range.start)
-                    var endSec = CMTimeGetSeconds(result.range.end)
-                    if !startSec.isFinite || startSec < 0 { startSec = 0 }
-                    if !endSec.isFinite || endSec < startSec { endSec = startSec }
-
-                    // Refine start/end from audioTimeRange attribute runs when available
-                    var minAttrStart = Double.greatestFiniteMagnitude
-                    var maxAttrEnd: Double = 0
-                    for run in result.text.runs {
-                        if let tr = run.audioTimeRange {
-                            let s = CMTimeGetSeconds(tr.start)
-                            let e = CMTimeGetSeconds(tr.end)
-                            if s.isFinite && s >= 0 { minAttrStart = min(minAttrStart, s) }
-                            if e.isFinite && e >= 0 { maxAttrEnd = max(maxAttrEnd, e) }
+        // Attempt 2: normalize VBR MP3 / unusual podcast containers to clean 16 kHz mono M4A and retry
+        if rawTurns == nil {
+            progressHandler("Normalizing audio for on-device transcription…")
+            let normalizedChunks = await compressAudioToM4AChunks(
+                sourceURL: audioFileURL,
+                maxChunkSeconds: 7200,
+                forceTranscode: true
+            )
+            defer {
+                for chunk in normalizedChunks where chunk.fileURL != audioFileURL {
+                    try? FileManager.default.removeItem(at: chunk.fileURL)
+                }
+            }
+            if !normalizedChunks.isEmpty {
+                var stitched: [TranscriptTurn] = []
+                for chunk in normalizedChunks {
+                    progressHandler("Transcribing on-device with Apple Speech…")
+                    if let part = await runSpeechAnalyzer(on: chunk.fileURL) {
+                        for turn in part {
+                            let absStart = turn.start + chunk.startOffset
+                            let absEnd = turn.end + chunk.startOffset
+                            stitched.append(
+                                TranscriptTurn(
+                                    index: stitched.count,
+                                    speaker: turn.speaker,
+                                    time: TimeFormatting.formatSeconds(absStart),
+                                    start: absStart,
+                                    end: absEnd,
+                                    text: turn.text
+                                )
+                            )
                         }
                     }
-                    if minAttrStart < Double.greatestFiniteMagnitude {
-                        startSec = minAttrStart
-                        endSec = max(maxAttrEnd, startSec)
-                    }
-
-                    collected.append(
-                        TranscriptTurn(
-                            index: collected.count,
-                            speaker: "Speaker",
-                            time: TimeFormatting.formatSeconds(startSec),
-                            start: startSec,
-                            end: endSec,
-                            text: text
-                        )
-                    )
                 }
-            } catch {
-                // Return whatever finalized turns were collected before error/cancellation
+                if !stitched.isEmpty {
+                    rawTurns = stitched
+                }
             }
-            return collected
         }
 
-        do {
-            _ = try await analyzer.analyzeSequence(from: audioFile)
-            try await analyzer.finalizeAndFinishThroughEndOfInput()
-        } catch {
-            await analyzer.cancelAndFinishNow()
-            collectorTask.cancel()
-            return nil
-        }
-
-        let rawTurns = await collectorTask.value
-        let merged = mergeShortAdjacentTurns(rawTurns)
+        guard let finalRaw = rawTurns else { return nil }
+        let merged = mergeShortAdjacentTurns(finalRaw)
         guard !merged.isEmpty else { return nil }
         return Result(
             turns: merged,
@@ -1017,7 +1063,8 @@ enum AudioTranscriptionService {
     /// Even a 3-hour stereo MP3 (>200 MB) cleanly splits into small <5 MB chunks without blowing RAM.
     private static func compressAudioToM4AChunks(
         sourceURL: URL,
-        maxChunkSeconds: Double
+        maxChunkSeconds: Double,
+        forceTranscode: Bool = false
     ) async -> [AudioChunk] {
         let asset = AVURLAsset(url: sourceURL)
         let totalDuration: Double
@@ -1030,14 +1077,14 @@ enum AudioTranscriptionService {
 
         let fileSize = (try? FileManager.default.attributesOfItem(atPath: sourceURL.path)[.size] as? Int) ?? 0
         guard totalDuration > 0 else {
-            if fileSize > 0 && fileSize <= 24 * 1024 * 1024 {
+            if !forceTranscode && fileSize > 0 && fileSize <= 24 * 1024 * 1024 {
                 return [AudioChunk(fileURL: sourceURL, startOffset: 0, duration: 0)]
             }
             return []
         }
 
         // Fast path: already small and within single-chunk duration
-        if totalDuration <= maxChunkSeconds && fileSize > 0 && fileSize <= 18 * 1024 * 1024 {
+        if !forceTranscode && totalDuration <= maxChunkSeconds && fileSize > 0 && fileSize <= 18 * 1024 * 1024 {
             return [AudioChunk(fileURL: sourceURL, startOffset: 0, duration: totalDuration)]
         }
 
