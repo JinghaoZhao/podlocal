@@ -17,6 +17,10 @@
 
 set -euo pipefail
 
+# Configuration (Raycast runs scripts in a non-login shell, so ~/.zshrc exports are not loaded):
+# - Works out of the box with a local PodLocal server at http://127.0.0.1:8765.
+# - To use a remote Mac/NAS/Tailscale server or Bearer auth, edit the defaults below
+#   in your local copy of this script (or pass PODLOCAL_URL / PODLOCAL_API_TOKEN in the environment).
 PODLOCAL_URL="${PODLOCAL_URL:-http://127.0.0.1:8765}"
 PODLOCAL_API_TOKEN="${PODLOCAL_API_TOKEN:-}"
 QUESTION="${1:-}"

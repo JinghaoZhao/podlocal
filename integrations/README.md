@@ -16,7 +16,7 @@ Two zero-dependency Raycast Script Commands live in [`integrations/raycast/`](./
 ### 30-Second Setup
 1. Open **Raycast Settings → Extensions → Script Commands → Add Directories**.
 2. Select `integrations/raycast` inside your `podlocal` checkout.
-3. Optional environment variables (for a remote Mac / NAS / Tailscale server):
+3. Optional remote server / Bearer auth (note: Raycast runs scripts in a non-login shell, so `~/.zshrc` exports are not loaded — edit the `PODLOCAL_URL` and `PODLOCAL_API_TOKEN` defaults directly at the top of your local script copy when connecting to a remote Mac / NAS / Tailscale server):
    - `PODLOCAL_URL` (defaults to `http://127.0.0.1:8765`)
    - `PODLOCAL_API_TOKEN` (optional Bearer token if you started `podlocal ui --api-token ...`)
 
