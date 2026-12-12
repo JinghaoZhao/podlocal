@@ -696,7 +696,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--out-dir", default=DEFAULT_EPISODES_DIR, help="Root directory for episode folders (default: episodes).")
     p_run.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper", "cloud"], default="auto", help="ASR backend: auto (MLX -> faster-whisper -> cloud key), mlx, faster-whisper, or cloud.")
     p_run.add_argument("--no-rss-transcript", action="store_true", help="Ignore official RSS <podcast:transcript> and run audio ASR.")
-    p_run.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
+    p_run.add_argument("--backend", choices=["senko", "sortformer", "sherpa-onnx", "auto"], default="senko", help="Diarization backend: senko (CoreML), sortformer (MLX), sherpa-onnx (Linux/Windows/Docker), or auto (default: senko).")
     p_run.add_argument("--language", default=None, help="Optional ASR language hint (e.g. Chinese, English).")
     p_run.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
     p_run.add_argument("--skip-download", action="store_true", help="Do not re-download audio if already present.")
@@ -729,7 +729,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("episode_dir", help="Path to episode directory or audio file.")
     p_tr.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper", "cloud"], default="auto", help="ASR backend: auto, mlx, faster-whisper, or cloud (default: auto).")
     p_tr.add_argument("--no-rss-transcript", action="store_true", help="Ignore official RSS <podcast:transcript> and force audio ASR.")
-    p_tr.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
+    p_tr.add_argument("--backend", choices=["senko", "sortformer", "sherpa-onnx", "auto"], default="senko", help="Diarization backend: senko (CoreML), sortformer (MLX), sherpa-onnx (Linux/Windows/Docker), or auto (default: senko).")
     p_tr.add_argument("--asr-model", default="mlx-community/Qwen3-ASR-1.7B-8bit", help="MLX Qwen3-ASR model ID.")
     p_tr.add_argument("--num-speakers", type=int, default=None, help="Optional expected speaker count.")
     p_tr.add_argument("--language", default=None, help="Optional ASR language hint.")
@@ -822,7 +822,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_watch.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes directory (default: episodes).")
     p_watch.add_argument("--feeds-file", default=None, help="Optional path to feeds.json.")
     p_watch.add_argument("--asr-backend", choices=["auto", "mlx", "faster-whisper", "cloud"], default="auto", help="ASR backend (default: auto).")
-    p_watch.add_argument("--backend", choices=["senko", "sortformer"], default="senko", help="Diarization backend (default: senko).")
+    p_watch.add_argument("--backend", choices=["senko", "sortformer", "sherpa-onnx", "auto"], default="senko", help="Diarization backend: senko (CoreML), sortformer (MLX), sherpa-onnx (Linux/Windows/Docker), or auto (default: senko).")
     p_watch.set_defaults(func=_cmd_watch)
 
     # ask

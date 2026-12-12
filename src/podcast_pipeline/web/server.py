@@ -2136,8 +2136,11 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
             return
 
         backend = str(body.get("backend") or "senko").strip().lower()
-        if backend not in ("senko", "sortformer"):
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Backend must be 'senko' or 'sortformer'"})
+        if backend not in ("senko", "sortformer", "sherpa-onnx", "auto"):
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error": "Backend must be 'senko', 'sortformer', 'sherpa-onnx', or 'auto'"},
+            )
             return
 
         llm = str(body.get("llm") or "auto").strip()

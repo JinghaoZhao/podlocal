@@ -1,10 +1,14 @@
-"""Local Apple Silicon speaker diarization (Senko CoreML CAM++ primary, MLX Sortformer fallback)."""
+"""Local zero-token speaker diarization (Senko CoreML, MLX Sortformer, and cross-platform Sherpa-ONNX)."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
+import tarfile
 import time
+import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -17,7 +21,20 @@ from .audio import format_timestamp, normalize_to_wav, probe_audio
 DEFAULT_DIARIZATION_BACKEND = "senko"
 DEFAULT_SENKO_MODEL_ID = "senko/pyannote-coreml-vad+cam++-embeddings"
 DEFAULT_SORTFORMER_MODEL = "mlx-community/diar_streaming_sortformer_4spk-v2.1-fp16"
+DEFAULT_SHERPA_MODEL_ID = "sherpa-onnx/pyannote-seg-3.0+3dspeaker-eres2net"
 DEFAULT_DIARIZATION_MODEL = DEFAULT_SENKO_MODEL_ID
+SUPPORTED_DIARIZATION_BACKENDS = ("senko", "sortformer", "sherpa-onnx", "auto")
+
+SHERPA_SEG_ARCHIVE_URL = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+    "speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"
+)
+SHERPA_EMB_MODEL_URL = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+    "speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
+)
+SHERPA_SEG_DIRNAME = "sherpa-onnx-pyannote-segmentation-3-0"
+SHERPA_EMB_FILENAME = "3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
 
 
 @dataclass
@@ -479,6 +496,180 @@ def _diarize_with_sortformer(
     )
 
 
+def _sherpa_cache_dir(cache_dir: Optional[Path | str] = None) -> Path:
+    """Return local cache directory for zero-token Sherpa-ONNX diarization weights."""
+    if cache_dir is not None:
+        return Path(cache_dir).expanduser().resolve()
+    env_cache = os.environ.get("PODLOCAL_CACHE_DIR")
+    if env_cache:
+        return Path(env_cache).expanduser().resolve() / "sherpa-onnx"
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    base = Path(xdg).expanduser().resolve() if xdg else Path.home() / ".cache"
+    return base / "podlocal" / "sherpa-onnx"
+
+
+def _download_file_atomic(url: str, dest: Path, *, verbose: bool = True) -> Path:
+    """Download a file atomically via a sibling temporary path."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".{dest.name}.part.{os.getpid()}")
+    if verbose:
+        print(f"[diarize] Downloading {dest.name} (zero HF_TOKEN required) ...")
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "PodLocal/0.5.0"})
+        with urllib.request.urlopen(req, timeout=120) as resp, tmp.open("wb") as out:
+            shutil.copyfileobj(resp, out)
+        tmp.replace(dest)
+    except Exception:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+        raise
+    return dest
+
+
+def _safe_extract_tar_bz2(archive_path: Path, dest_dir: Path) -> None:
+    """Extract a .tar.bz2 archive while blocking path-traversal and link attacks."""
+    dest_root = dest_dir.resolve()
+    with tarfile.open(archive_path, "r:bz2") as tf:
+        members = tf.getmembers()
+        for member in members:
+            if member.issym() or member.islnk():
+                raise ValueError(f"Refusing unsafe link member in archive: {member.name}")
+            member_path = (dest_root / member.name).resolve()
+            if member_path != dest_root and dest_root not in member_path.parents:
+                raise ValueError(f"Refusing unsafe path traversal in archive: {member.name}")
+        tf.extractall(path=dest_root, members=members)
+
+
+def _ensure_sherpa_models(
+    cache_dir: Optional[Path | str] = None,
+    *,
+    verbose: bool = True,
+) -> Tuple[Path, Path]:
+    """Ensure Pyannote 3.0 ONNX segmentation + 3D-Speaker embedding models exist locally."""
+    root = _sherpa_cache_dir(cache_dir)
+    root.mkdir(parents=True, exist_ok=True)
+
+    seg_dir = root / SHERPA_SEG_DIRNAME
+    seg_model = seg_dir / "model.onnx"
+    seg_int8 = seg_dir / "model.int8.onnx"
+    if not seg_model.is_file() and not seg_int8.is_file():
+        archive = root / f"{SHERPA_SEG_DIRNAME}.tar.bz2"
+        _download_file_atomic(SHERPA_SEG_ARCHIVE_URL, archive, verbose=verbose)
+        try:
+            _safe_extract_tar_bz2(archive, root)
+        finally:
+            archive.unlink(missing_ok=True)
+    chosen_seg = seg_model if seg_model.is_file() else seg_int8
+    if not chosen_seg.is_file():
+        raise FileNotFoundError(
+            f"Sherpa-ONNX segmentation model missing after extraction in {seg_dir}"
+        )
+
+    emb_model = root / SHERPA_EMB_FILENAME
+    if not emb_model.is_file():
+        _download_file_atomic(SHERPA_EMB_MODEL_URL, emb_model, verbose=verbose)
+
+    return chosen_seg, emb_model
+
+
+def _diarize_with_sherpa_onnx(
+    wav_path: Path,
+    duration_seconds: float,
+    *,
+    num_speakers: Optional[int] = None,
+    threshold: float = 0.5,
+    min_speaker_total_seconds: float = 5.0,
+    merge_gap_seconds: float = 1.0,
+    cache_dir: Optional[Path | str] = None,
+    verbose: bool = True,
+) -> DiarizationResult:
+    """Run cross-platform zero-token speaker diarization via Sherpa-ONNX (Linux/Windows/macOS CPU & CUDA)."""
+    import sherpa_onnx
+
+    t0 = time.perf_counter()
+    seg_model, emb_model = _ensure_sherpa_models(cache_dir=cache_dir, verbose=verbose)
+
+    try:
+        num_threads = max(1, int(os.environ.get("PODLOCAL_SHERPA_NUM_THREADS") or (os.cpu_count() or 2)))
+    except ValueError:
+        num_threads = 2
+    num_threads = min(num_threads, 8)
+
+    if verbose:
+        print(
+            f"[diarize] Running Sherpa-ONNX Pyannote 3.0 + 3D-Speaker on {wav_path.name} "
+            f"({duration_seconds:.1f}s, threads={num_threads}) ..."
+        )
+
+    cluster_cfg = (
+        sherpa_onnx.FastClusteringConfig(num_clusters=int(num_speakers))
+        if num_speakers is not None and num_speakers > 0
+        else sherpa_onnx.FastClusteringConfig(
+            num_clusters=-1,
+            cluster_threshold=float(threshold),
+        )
+    )
+    config = sherpa_onnx.OfflineSpeakerDiarizationConfig(
+        segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(
+            pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(
+                model=str(seg_model)
+            ),
+            num_threads=num_threads,
+        ),
+        embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(
+            model=str(emb_model),
+            num_threads=num_threads,
+        ),
+        clustering=cluster_cfg,
+        min_duration_on=0.3,
+        min_duration_off=0.5,
+    )
+    if hasattr(config, "validate") and not config.validate():
+        raise RuntimeError("Invalid Sherpa-ONNX OfflineSpeakerDiarizationConfig")
+
+    diarizer = sherpa_onnx.OfflineSpeakerDiarization(config)
+    if hasattr(sherpa_onnx, "read_wave"):
+        samples, sample_rate = sherpa_onnx.read_wave(str(wav_path))
+    else:
+        import soundfile as sf
+
+        data, sample_rate = sf.read(str(wav_path), dtype="float32", always_2d=False)
+        if getattr(data, "ndim", 1) > 1:
+            data = data.mean(axis=1)
+        samples = data.tolist() if hasattr(data, "tolist") else data
+
+    if hasattr(diarizer, "sample_rate") and sample_rate != diarizer.sample_rate:
+        raise ValueError(
+            f"Expected {diarizer.sample_rate}Hz mono WAV for Sherpa-ONNX, got {sample_rate}Hz"
+        )
+
+    raw_result = diarizer.process(samples)
+    ordered = raw_result.sort_by_start_time() if hasattr(raw_result, "sort_by_start_time") else raw_result
+
+    raw_turns: List[Tuple[float, float, str]] = []
+    for seg in ordered:
+        start = float(getattr(seg, "start", 0.0))
+        end = float(getattr(seg, "end", start))
+        spk = getattr(seg, "speaker", 0)
+        if end > start:
+            raw_turns.append((start, end, f"SPEAKER_{spk}"))
+
+    turns, stats = _finalize_turns_and_stats(
+        raw_turns,
+        duration_seconds,
+        merge_gap_seconds=merge_gap_seconds,
+    )
+    elapsed = round(time.perf_counter() - t0, 2)
+    return DiarizationResult(
+        model_id=DEFAULT_SHERPA_MODEL_ID,
+        duration_seconds=round(duration_seconds, 2),
+        elapsed_seconds=elapsed,
+        num_speakers=len(stats),
+        turns=turns,
+        speaker_stats=stats,
+    )
+
+
 def diarize_audio(
     audio_path: Path | str,
     *,
@@ -495,9 +686,9 @@ def diarize_audio(
 ) -> DiarizationResult:
     """Run local speaker diarization on an audio file (zero HF token required).
 
-    Default backend is ``senko`` (CoreML Pyannote VAD + CAM++ global embeddings,
-    unlimited speakers, ~3-8s for a 60-minute episode, zero long-form drift).
-    Pass ``backend="sortformer"`` to use MLX Sortformer v2.1 (<=4 speakers).
+    Default backend is ``senko`` (CoreML Pyannote VAD + CAM++ global embeddings on
+    Apple Silicon), with automatic fallback to MLX ``sortformer`` (<=4 speakers) and
+    cross-platform ``sherpa-onnx`` (Linux/Windows/Docker CPU & CUDA, zero HF_TOKEN).
     """
     if cache_path is not None and not force:
         cpath = Path(cache_path).expanduser().resolve()
@@ -509,7 +700,7 @@ def diarize_audio(
     info = probe_audio(wav_path)
 
     chosen = backend.lower().strip()
-    if chosen == "senko":
+    if chosen in ("senko", "auto"):
         try:
             result = _diarize_with_senko(
                 wav_path,
@@ -519,19 +710,32 @@ def diarize_audio(
                 verbose=verbose,
             )
         except ImportError:
-            if verbose:
-                print("[diarize] senko not installed; falling back to MLX Sortformer.")
-            result = _diarize_with_sortformer(
-                wav_path,
-                info.duration_seconds,
-                model_id=model_id or DEFAULT_SORTFORMER_MODEL,
-                num_speakers=num_speakers,
-                chunk_duration=chunk_duration,
-                threshold=threshold,
-                min_speaker_total_seconds=min_speaker_total_seconds,
-                merge_gap_seconds=merge_gap_seconds,
-                verbose=verbose,
-            )
+            try:
+                if verbose:
+                    print("[diarize] senko not installed; trying MLX Sortformer ...")
+                result = _diarize_with_sortformer(
+                    wav_path,
+                    info.duration_seconds,
+                    model_id=model_id or DEFAULT_SORTFORMER_MODEL,
+                    num_speakers=num_speakers,
+                    chunk_duration=chunk_duration,
+                    threshold=threshold,
+                    min_speaker_total_seconds=min_speaker_total_seconds,
+                    merge_gap_seconds=merge_gap_seconds,
+                    verbose=verbose,
+                )
+            except ImportError:
+                if verbose:
+                    print("[diarize] MLX Sortformer not installed; trying cross-platform Sherpa-ONNX ...")
+                result = _diarize_with_sherpa_onnx(
+                    wav_path,
+                    info.duration_seconds,
+                    num_speakers=num_speakers,
+                    threshold=threshold,
+                    min_speaker_total_seconds=min_speaker_total_seconds,
+                    merge_gap_seconds=merge_gap_seconds,
+                    verbose=verbose,
+                )
     elif chosen == "sortformer":
         result = _diarize_with_sortformer(
             wav_path,
@@ -539,6 +743,16 @@ def diarize_audio(
             model_id=model_id or DEFAULT_SORTFORMER_MODEL,
             num_speakers=num_speakers,
             chunk_duration=chunk_duration,
+            threshold=threshold,
+            min_speaker_total_seconds=min_speaker_total_seconds,
+            merge_gap_seconds=merge_gap_seconds,
+            verbose=verbose,
+        )
+    elif chosen == "sherpa-onnx":
+        result = _diarize_with_sherpa_onnx(
+            wav_path,
+            info.duration_seconds,
+            num_speakers=num_speakers,
             threshold=threshold,
             min_speaker_total_seconds=min_speaker_total_seconds,
             merge_gap_seconds=merge_gap_seconds,
@@ -573,9 +787,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--backend",
-        choices=["senko", "sortformer"],
+        choices=list(SUPPORTED_DIARIZATION_BACKENDS),
         default=DEFAULT_DIARIZATION_BACKEND,
-        help="Diarization backend (default: senko)",
+        help="Diarization backend: senko, sortformer, sherpa-onnx, or auto (default: senko)",
     )
     parser.add_argument("--model", default=None, help="Optional Sortformer repo ID")
     parser.add_argument(

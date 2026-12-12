@@ -22,6 +22,9 @@ dependencies = [
 whisper = [
     "faster-whisper>=1.1.0",
 ]
+diarize-onnx = [
+    "sherpa-onnx>=1.10.0",
+]
 notion = [
     "notion-client>=3.1.0",
 ]

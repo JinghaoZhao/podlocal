@@ -161,6 +161,7 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
   - **Speech Recognition (ASR)**: [`mlx-community/Qwen3-ASR-1.7B-8bit`](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) via `mlx-audio` — `35.91s` for 234 turns / 20,940 chars (~93× RT), excelling at English, Mandarin, Japanese, Korean, and mid-sentence code-switching.
 - **Cross-Platform Fallback (`--asr-backend faster-whisper`, automatic on Linux / Windows / Docker)**:
   - Lazy imports keep zero Apple-specific dependencies outside macOS arm64, using `faster-whisper` (`int8` on CPU / `float16` on NVIDIA CUDA).
+  - **Zero-Token Cross-Platform Speaker Diarization (`--backend sherpa-onnx` or automatic fallback)**: Install `pip install 'podlocal[whisper,diarize-onnx]'` to enable open-weight [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) Pyannote 3.0 segmentation + 3D-Speaker embeddings on Linux, Windows, and Docker with **zero `HF_TOKEN`** required.
 
 ---
 
