@@ -59,7 +59,7 @@ Download the compiled installer for your OS from the latest [GitHub Release](htt
 | **macOS (Apple Silicon & Intel)** | **[`PodLocal-macOS-Universal.dmg`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg)** | Native SwiftUI Universal `.app` — **Developer ID signed & Apple Notarized** (zero Gatekeeper warning, zero browser redirect) |
 | **macOS & iOS / iPadOS Beta** | **[Join Apple TestFlight →](https://testflight.apple.com/join/AHvpt3Fr)** | Official Apple-signed native SwiftUI app for iPhone, iPad & Mac |
 | **Windows (x64)** | **[`PodLocal-Windows-x64-Setup.exe`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Windows-x64-Setup.exe)** | Standalone native-window desktop installer (WebView2, zero Python required) |
-| **Linux (x86_64)** | **[`.AppImage`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Linux-x86_64.AppImage)** · **[`.deb`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Linux-x86_64.deb)** | Standalone native-window desktop app (WebKitGTK, zero Python required) |
+| **Linux (x86_64)** | **[`.AppImage`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-x86_64.AppImage)** · **[`.deb`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Linux-x86_64.deb)** | Standalone native-window desktop app (WebKitGTK, Ubuntu 22.04+ glibc, zero Python required) |
 
 ### 2. Zero-Clone 1-Liner (`uvx` — macOS / Linux)
 Try the full interactive Web Reader in seconds with zero `git clone` and zero venv setup:

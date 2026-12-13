@@ -70,7 +70,7 @@ jobs:
 
   build-linux:
     name: Build Linux x86_64 Standalone App (.AppImage & .deb)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -80,14 +80,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libgtk-3-dev \
-            libwebkit2gtk-4.1-dev \
+            libwebkit2gtk-4.0-dev \
             libgirepository1.0-dev \
             python3-gi \
-            gir1.2-webkit2-4.1 \
+            gir1.2-webkit2-4.0 \
             libcairo2-dev \
             pkg-config \
             fuse \
-            libfuse2t64
+            libfuse2
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -121,7 +121,7 @@ jobs:
         with:
           name: PodLocal-Linux-x86_64
           path: |
-            dist/PodLocal-Linux-x86_64.AppImage
+            dist/PodLocal-x86_64.AppImage
             dist/PodLocal-Linux-x86_64.deb
           if-no-files-found: error
 
@@ -132,7 +132,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           gh release upload "${TAG}" \
-            dist/PodLocal-Linux-x86_64.AppImage \
+            dist/PodLocal-x86_64.AppImage \
             dist/PodLocal-Linux-x86_64.deb \
             --clobber
 

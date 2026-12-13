@@ -78,6 +78,7 @@ APPDIR="${DIST_DIR}/PodLocal.AppDir"
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/bin" \
   "${APPDIR}/usr/share/applications" \
+  "${APPDIR}/usr/share/metainfo" \
   "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 
 cp -a "${BUNDLE_DIR}/." "${APPDIR}/usr/bin/"
@@ -96,14 +97,39 @@ fi
 cat > "${APPDIR}/podlocal.desktop" <<'EOF'
 [Desktop Entry]
 Name=PodLocal
-Comment=Open-source local-first AI podcast client & knowledge base
+Comment=Open-source local-first AI podcast client and knowledge base
 Exec=PodLocal
 Icon=podlocal
 Terminal=false
 Type=Application
-Categories=AudioVideo;Audio;Education;Utility;
+Categories=AudioVideo;Audio;
 EOF
 cp "${APPDIR}/podlocal.desktop" "${APPDIR}/usr/share/applications/podlocal.desktop"
+
+cat > "${APPDIR}/usr/share/metainfo/podlocal.appdata.xml" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.madvincent.podlocal</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>PodLocal</name>
+  <summary>Open-source local-first AI podcast client and knowledge base</summary>
+  <description>
+    <p>PodLocal is a free, private, open-source AI podcast player, transcriber, and knowledge base. Turn long episodes into structured summaries, bilingual transcripts, clickable timestamped Q&amp;A, and exports for Obsidian, Notion, Readwise, Anki, Logseq, and Tana.</p>
+  </description>
+  <launchable type="desktop-id">podlocal.desktop</launchable>
+  <url type="homepage">https://podlocal.madvincent.app</url>
+  <url type="bugtracker">https://github.com/JinghaoZhao/podlocal/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/JinghaoZhao/podlocal/main/assets/webui-reader.png</image>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="${VERSION}" date="$(date -u +%Y-%m-%d)"/>
+  </releases>
+</component>
+EOF
 
 APPIMAGETOOL="${DIST_DIR}/appimagetool-x86_64.AppImage"
 if [[ ! -x "${APPIMAGETOOL}" ]]; then
@@ -111,6 +137,6 @@ if [[ ! -x "${APPIMAGETOOL}" ]]; then
   chmod +x "${APPIMAGETOOL}"
 fi
 
-ARCH=x86_64 "${APPIMAGETOOL}" --appimage-extract-and-run "${APPDIR}" "${DIST_DIR}/PodLocal-Linux-x86_64.AppImage"
+ARCH=x86_64 "${APPIMAGETOOL}" --appimage-extract-and-run "${APPDIR}" "${DIST_DIR}/PodLocal-x86_64.AppImage"
 rm -rf "${APPDIR}" "${APPIMAGETOOL}"
-ls -lh "${DIST_DIR}/PodLocal-Linux-x86_64.deb" "${DIST_DIR}/PodLocal-Linux-x86_64.AppImage"
+ls -lh "${DIST_DIR}/PodLocal-Linux-x86_64.deb" "${DIST_DIR}/PodLocal-x86_64.AppImage"
