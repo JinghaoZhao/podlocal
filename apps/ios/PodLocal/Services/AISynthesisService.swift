@@ -327,6 +327,9 @@ enum AISynthesisService {
             throw SynthesisError.invalidJSON(error.localizedDescription)
         }
 
+        guard let summary = decoded.summary, !summary.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SynthesisError.invalidJSON("Missing summary. Existing notes were kept.")
+        }
         // Attach real Whisper/existing transcript turns onto the generated chapters so synced playback works!
         let mergedChapters = Transcript.chapters(decoded.chapters, with: transcriptSegments)
         return EpisodeNotes(

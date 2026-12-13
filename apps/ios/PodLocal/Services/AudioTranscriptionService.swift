@@ -163,13 +163,13 @@ enum AudioTranscriptionService {
             return nil
         }
 
-        let contentType = (mimeType ?? http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-        let lowerPath = url.path.lowercased()
+        let responseType = http.value(forHTTPHeaderField: "Content-Type") ?? ""
+        guard !responseType.lowercased().contains("html") else { return nil }
+        return parsePublisherTranscript(data, url: url, contentType: (mimeType ?? responseType).lowercased())
+    }
 
-        if contentType.contains("json") || lowerPath.hasSuffix(".json") {
-            let parsed = parsePodcasting2JSON(data)
-            if !parsed.isEmpty { return mergeShortAdjacentTurns(parsed) }
-        }
+    static func parsePublisherTranscript(_ data: Data, url: URL, contentType: String) -> [TranscriptTurn]? {
+        let lowerPath = url.path.lowercased()
 
         guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
             return nil
@@ -177,28 +177,26 @@ enum AudioTranscriptionService {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        // Auto-detect JSON even if MIME header was generic
-        if trimmed.hasPrefix("{") || trimmed.hasPrefix("[") {
+        // A feed can return a JSON error page or a broken subtitle file with HTTP 200.
+        // Falling through to plain text would make that response a permanent transcript.
+        let isJSON = contentType.contains("json") || lowerPath.hasSuffix(".json")
+        if isJSON || trimmed.hasPrefix("{") || trimmed.hasPrefix("[") {
             let parsed = parsePodcasting2JSON(data)
             if !parsed.isEmpty { return mergeShortAdjacentTurns(parsed) }
+            // Bracketed plain-text timestamps are common in publisher transcripts.
+            if isJSON || trimmed.hasPrefix("{") || (try? JSONSerialization.jsonObject(with: data)) != nil { return nil }
         }
-
-        if contentType.contains("vtt") || lowerPath.hasSuffix(".vtt") || trimmed.hasPrefix("WEBVTT") {
+        if contentType.contains("vtt") || contentType.contains("srt") || contentType.contains("subrip")
+            || lowerPath.hasSuffix(".vtt") || lowerPath.hasSuffix(".srt")
+            || trimmed.hasPrefix("WEBVTT") || trimmed.contains("-->") {
             let parsed = parseSRTOrVTT(trimmed)
-            if !parsed.isEmpty { return mergeShortAdjacentTurns(parsed) }
+            return parsed.isEmpty ? nil : mergeShortAdjacentTurns(parsed)
         }
-
-        if contentType.contains("srt") || contentType.contains("subrip") || lowerPath.hasSuffix(".srt") || trimmed.contains("-->") {
-            let parsed = parseSRTOrVTT(trimmed)
-            if !parsed.isEmpty { return mergeShortAdjacentTurns(parsed) }
-        }
-
-        if !contentType.contains("html") && !trimmed.lowercased().hasPrefix("<!doctype html") && !trimmed.lowercased().hasPrefix("<html") {
-            let parsed = parsePlainTextTranscript(trimmed)
-            if !parsed.isEmpty { return parsed }
-        }
-
-        return nil
+        guard !contentType.contains("html"), !contentType.contains("xml"), !contentType.hasPrefix("audio/"),
+              !trimmed.lowercased().hasPrefix("<!doctype"), !trimmed.lowercased().hasPrefix("<html"),
+              !trimmed.hasPrefix("<?xml"), !trimmed.contains("\0") else { return nil }
+        let parsed = parsePlainTextTranscript(trimmed)
+        return parsed.isEmpty ? nil : parsed
     }
 
     private static func parsePodcasting2JSON(_ data: Data) -> [TranscriptTurn] {
@@ -219,6 +217,7 @@ enum AudioTranscriptionService {
             guard !body.isEmpty else { continue }
             let start = doubleValue(seg["startTime"] ?? seg["start"]) ?? 0
             let end = doubleValue(seg["endTime"] ?? seg["end"]) ?? start
+            guard start.isFinite, end.isFinite, start >= 0, end >= start, end < Double(Int.max) else { continue }
             let speaker = ((seg["speaker"] as? String) ?? "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             turns.append(
@@ -264,6 +263,7 @@ enum AudioTranscriptionService {
 
             let start = parseCueTimestamp(startToken)
             let end = parseCueTimestamp(endToken)
+            guard start.isFinite, end.isFinite, start >= 0, end > start, end < Double(Int.max) else { continue }
             let textLines = Array(lines.dropFirst(timeLineIdx + 1))
             let joinedRaw = textLines.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !joinedRaw.isEmpty else { continue }
@@ -310,7 +310,7 @@ enum AudioTranscriptionService {
             .filter { !$0.isEmpty }
         guard !paragraphs.isEmpty else { return [] }
 
-        return paragraphs.prefix(500).enumerated().map { idx, line in
+        return paragraphs.enumerated().map { idx, line in
             TranscriptTurn(
                 index: idx,
                 speaker: "Speaker",
@@ -499,7 +499,8 @@ enum AudioTranscriptionService {
                         )
                     }
                 } catch {
-                    // Return whatever finalized turns were collected before error/cancellation
+                    // Interrupted recognition must not be published as a complete transcript.
+                    return []
                 }
                 return collected
             }
@@ -542,21 +543,20 @@ enum AudioTranscriptionService {
                 var stitched: [TranscriptTurn] = []
                 for chunk in normalizedChunks {
                     progressHandler("Transcribing on-device with Apple Speech…")
-                    if let part = await runSpeechAnalyzer(on: chunk.fileURL) {
-                        for turn in part {
-                            let absStart = turn.start + chunk.startOffset
-                            let absEnd = turn.end + chunk.startOffset
-                            stitched.append(
-                                TranscriptTurn(
-                                    index: stitched.count,
-                                    speaker: turn.speaker,
-                                    time: TimeFormatting.formatSeconds(absStart),
-                                    start: absStart,
-                                    end: absEnd,
-                                    text: turn.text
-                                )
+                    guard let part = await runSpeechAnalyzer(on: chunk.fileURL) else { return nil }
+                    for turn in part {
+                        let absStart = turn.start + chunk.startOffset
+                        let absEnd = turn.end + chunk.startOffset
+                        stitched.append(
+                            TranscriptTurn(
+                                index: stitched.count,
+                                speaker: turn.speaker,
+                                time: TimeFormatting.formatSeconds(absStart),
+                                start: absStart,
+                                end: absEnd,
+                                text: turn.text
                             )
-                        }
+                        )
                     }
                 }
                 if !stitched.isEmpty {
@@ -647,13 +647,12 @@ enum AudioTranscriptionService {
             } else {
                 progressHandler("Transcribing audio via \(preset.name)…")
             }
-            if let partTurns = try? await uploadWhisperChunk(
+            guard let partTurns = try? await uploadWhisperChunk(
                 chunk: chunk,
                 preset: preset,
                 apiKey: apiKey
-            ), !partTurns.isEmpty {
-                allTurns.append(contentsOf: partTurns)
-            }
+            ), !partTurns.isEmpty else { return nil }
+            allTurns.append(contentsOf: partTurns)
         }
 
         let reindexed = mergeShortAdjacentTurns(allTurns)
@@ -677,8 +676,8 @@ enum AudioTranscriptionService {
         guard let url = URL(string: "\(cleanBase)/audio/transcriptions") else { return [] }
 
         let ext = chunk.fileURL.pathExtension.lowercased()
-        let mimeType = (ext == "mp3") ? "audio/mpeg" : "audio/mp4"
-        let filename = (ext == "mp3") ? "chunk.mp3" : "chunk.m4a"
+        let mimeType = audioMIMEType(for: ext)
+        let filename = "chunk." + (ext.isEmpty ? "m4a" : ext)
         let modelName = preset.whisperModel ?? "whisper-large-v3-turbo"
 
         // Try verbose_json first for accurate segment timestamps; fall back to json if model rejects verbose_json
@@ -797,7 +796,7 @@ enum AudioTranscriptionService {
             }
 
             guard let uploaded = try? await uploadFileToGemini(fileURL: chunk.fileURL, apiKey: apiKey) else {
-                continue
+                return nil
             }
             defer {
                 let fileName = uploaded.name
@@ -806,8 +805,8 @@ enum AudioTranscriptionService {
                 }
             }
 
-            if await waitForGeminiFileActive(name: uploaded.name, apiKey: apiKey) {
-                if let turns = try? await requestGeminiAudioTranscript(
+            guard await waitForGeminiFileActive(name: uploaded.name, apiKey: apiKey),
+                  let turns = try? await requestGeminiAudioTranscript(
                     fileURI: uploaded.uri,
                     mimeType: uploaded.mimeType,
                     model: cleanModel,
@@ -815,10 +814,8 @@ enum AudioTranscriptionService {
                     episodeTitle: episode.displayTitle,
                     chunkOffset: chunk.startOffset,
                     chunkDuration: chunk.duration
-                ), !turns.isEmpty {
-                    allTurns.append(contentsOf: turns)
-                }
-            }
+                  ), !turns.isEmpty else { return nil }
+            allTurns.append(contentsOf: turns)
         }
 
         let merged = mergeShortAdjacentTurns(allTurns)
@@ -832,7 +829,7 @@ enum AudioTranscriptionService {
     ) async throws -> (name: String, uri: String, mimeType: String)? {
         guard let fileData = try? Data(contentsOf: fileURL), !fileData.isEmpty else { return nil }
         let ext = fileURL.pathExtension.lowercased()
-        let mimeType = (ext == "mp3") ? "audio/mpeg" : "audio/mp4"
+        let mimeType = audioMIMEType(for: ext)
 
         guard var startComps = URLComponents(string: "https://generativelanguage.googleapis.com/upload/v1beta/files") else {
             return nil
@@ -976,6 +973,7 @@ enum AudioTranscriptionService {
               (200..<300).contains(http.statusCode),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let candidates = root["candidates"] as? [[String: Any]],
+              (candidates.first?["finishReason"] as? String ?? "STOP") == "STOP",
               let content = candidates.first?["content"] as? [String: Any],
               let parts = content["parts"] as? [[String: Any]] else {
             return []
@@ -1048,9 +1046,14 @@ enum AudioTranscriptionService {
         }
     }
 
+    private static func audioMIMEType(for ext: String) -> String {
+        ["mp3": "audio/mpeg", "wav": "audio/wav", "flac": "audio/flac",
+         "ogg": "audio/ogg", "opus": "audio/ogg", "aac": "audio/aac"][ext] ?? "audio/mp4"
+    }
+
     private static func inferAudioExtension(url: URL, mimeType: String?) -> String {
         let ext = url.pathExtension.lowercased()
-        if ["mp3", "m4a", "aac", "wav", "caf", "mp4", "ogg"].contains(ext) {
+        if ["mp3", "m4a", "aac", "wav", "caf", "mp4", "ogg", "flac", "opus", "m4b"].contains(ext) {
             return ext
         }
         let mime = (mimeType ?? "").lowercased()
@@ -1103,6 +1106,7 @@ enum AudioTranscriptionService {
 
             var ok = await transcodeChunkToMonoAAC(asset: asset, timeRange: timeRange, outputURL: outURL)
             if !ok {
+                try? FileManager.default.removeItem(at: outURL)
                 ok = await exportChunkWithAssetExportSession(asset: asset, timeRange: timeRange, outputURL: outURL)
             }
 
@@ -1110,12 +1114,15 @@ enum AudioTranscriptionService {
                 chunks.append(AudioChunk(fileURL: outURL, startOffset: offset, duration: segDuration))
             } else {
                 try? FileManager.default.removeItem(at: outURL)
+                for chunk in chunks { try? FileManager.default.removeItem(at: chunk.fileURL) }
+                chunks.removeAll()
+                break
             }
             offset += segDuration
             partIndex += 1
         }
 
-        if chunks.isEmpty && fileSize > 0 && fileSize <= 24 * 1024 * 1024 {
+        if !forceTranscode && totalDuration <= maxChunkSeconds && chunks.isEmpty && fileSize > 0 && fileSize <= 24 * 1024 * 1024 {
             return [AudioChunk(fileURL: sourceURL, startOffset: 0, duration: totalDuration)]
         }
         return chunks
@@ -1208,7 +1215,7 @@ enum AudioTranscriptionService {
                             box.finished = true
                             box.writerInput.markAsFinished()
                             box.writer.finishWriting {
-                                let success = (box.writer.status == .completed)
+                                let success = box.reader.status == .completed && box.writer.status == .completed
                                 continuation.resume(returning: success)
                             }
                             return

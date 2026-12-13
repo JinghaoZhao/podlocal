@@ -6,6 +6,11 @@ final class LocalLibraryStore: @unchecked Sendable {
     static let shared = LocalLibraryStore()
 
     private let fm = FileManager.default
+    private let storageDirectory: URL?
+
+    init(storageDirectory: URL? = nil) {
+        self.storageDirectory = storageDirectory
+    }
     private let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -14,7 +19,7 @@ final class LocalLibraryStore: @unchecked Sendable {
     private let decoder = JSONDecoder()
 
     private var rootDir: URL {
-        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let base = storageDirectory ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fm.temporaryDirectory
         let dir = base.appendingPathComponent("PodLocal", isDirectory: true)
         if !fm.fileExists(atPath: dir.path) {

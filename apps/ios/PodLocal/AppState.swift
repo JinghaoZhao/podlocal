@@ -1118,13 +1118,8 @@ final class AppState {
 
         let resolvedAudio = overrideAudioURL ?? (Transcript.isAudioLink(cleanedURL) ? cleanedURL : previous?.audioURL)
         // A second share must not replace generated content with an empty import.
-        if let previous {
-            let hasNewSource = (previous.audioURL == nil && resolvedAudio != nil)
-                || (previous.metadata.episode?.transcriptURL == nil && overrideTranscriptURL != nil)
-                || (previous.metadata.episode?.shownotes == nil && !cleanNotes.isEmpty)
-            if previous.status != "saved" || !previous.allTurns.isEmpty || !hasNewSource {
-                return previous
-            }
+        if let previous, Transcript.reuseImport(previous, audio: resolvedAudio, transcript: overrideTranscriptURL, notes: cleanNotes) {
+            return previous
         }
         let coverURL = overrideCoverURL ?? previous?.metadata.episode?.coverURL
         let durSec = (overrideDurationSeconds ?? 0) > 0 ? overrideDurationSeconds : previous?.metadata.episode?.durationSeconds

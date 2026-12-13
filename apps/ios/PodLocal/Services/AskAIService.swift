@@ -127,7 +127,10 @@ enum AskAIService {
     }
 
     private static func retrieveTopPassages(question: String, episodes: [EpisodeDetail], topK: Int) -> [AskCitation] {
-        let queryTokens = tokenize(question)
+        let stopWords: Set<String> = ["the", "of", "to", "in", "at", "and", "or", "is", "this", "that",
+                                      "are", "was", "do", "did", "for", "what", "how", "does", "about", "it"]
+        let queryTokens = Set(tokenize(question)).subtracting(stopWords)
+        guard !queryTokens.isEmpty else { return [] }
         var candidates: [CandidatePassage] = []
 
         for ep in episodes {
@@ -173,7 +176,7 @@ enum AskAIService {
                     CandidatePassage(
                         citation: AskCitation(
                             time: qa.timestamp ?? "00:00",
-                            start: qa.start ?? 0,
+                            start: qa.start ?? TimeFormatting.parseTimestamp(qa.timestamp ?? "00:00"),
                             speaker: "Q&A",
                             snippet: "\(qa.question) — \(qa.answer)",
                             episodeID: ep.episodeID,
@@ -229,7 +232,8 @@ enum AskAIService {
                     score += 1.0
                 }
             }
-            if item.citation.start > 0 {
+            if score > 0 && item.searchableText.localizedCaseInsensitiveContains(question) { score += 8 }
+            if score > 0 && item.citation.start > 0 {
                 score += 0.25
             }
             return (score, item.citation)
@@ -249,9 +253,6 @@ enum AskAIService {
             }
         }
 
-        if unique.isEmpty {
-            return Array(candidates.prefix(min(3, candidates.count)).map(\.citation))
-        }
         return unique
     }
 
@@ -259,9 +260,11 @@ enum AskAIService {
         let lower = text.lowercased()
         var tokens: [String] = []
         var currentASCII = ""
+        var previousCJK: String?
 
         for scalar in lower.unicodeScalars {
             if CharacterSet.alphanumerics.contains(scalar) && scalar.isASCII {
+                previousCJK = nil
                 currentASCII.unicodeScalars.append(scalar)
             } else {
                 if currentASCII.count >= 2 {
@@ -271,19 +274,24 @@ enum AskAIService {
                 if (0x4E00...0x9FFF).contains(scalar.value)
                     || (0x3040...0x30FF).contains(scalar.value)
                     || (0xAC00...0xD7AF).contains(scalar.value) {
-                    tokens.append(String(scalar))
+                    let next = String(scalar)
+                    if let previousCJK { tokens.append(previousCJK + next) }
+                    previousCJK = next
+                } else {
+                    previousCJK = nil
                 }
             }
         }
         if currentASCII.count >= 2 {
             tokens.append(currentASCII)
         }
+        if tokens.isEmpty, let previousCJK { return [previousCJK] }
         return tokens
     }
 
     private static func buildOfflineAnswer(question: String, citations: [AskCitation], mode: AskMode, note: String?) -> String {
         guard !citations.isEmpty else {
-            return "No matching moments found yet. Save episodes from Discover or generate AI notes to search across your library."
+            return "No matching passages. Try another keyword or check whether the episode has a transcript."
         }
         var lines: [String] = []
         if let note {

@@ -454,6 +454,7 @@ public struct EpisodeNotes: Codable, Sendable {
         self.sponsorSegments = sponsorSegments
         self.resources = resources
         self.synthesisSource = synthesisSource
+        self.hasAnyTranslation = Self.containsTranslation(summary, takeaways, chapters)
     }
 
     public init(from decoder: Decoder) throws {
@@ -478,9 +479,13 @@ public struct EpisodeNotes: Codable, Sendable {
         sponsorSegments = (try? c.decode([SponsorSegment].self, forKey: .sponsorSegments)) ?? []
         resources = (try? c.decode([MentionedResource].self, forKey: .resources)) ?? []
         synthesisSource = try? c.decode(String.self, forKey: .synthesisSource)
+        hasAnyTranslation = Self.containsTranslation(summary, takeaways, chapters)
     }
 
-    public var hasAnyTranslation: Bool {
+    // The reader and player check this on every progress update.
+    public let hasAnyTranslation: Bool
+
+    private static func containsTranslation(_ summary: BilingualText?, _ takeaways: [BilingualText], _ chapters: [EpisodeChapter]) -> Bool {
         if let t = summary?.translation, !t.isEmpty { return true }
         if takeaways.contains(where: { !($0.translation ?? "").isEmpty }) { return true }
         if chapters.contains(where: { $0.turns.contains(where: { !($0.translation ?? "").isEmpty }) }) { return true }
@@ -1623,7 +1628,7 @@ public struct ABSConnectionConfig: Codable, Hashable, Sendable {
 
 public enum TimeFormatting {
     public static func formatSeconds(_ totalSeconds: Double) -> String {
-        guard totalSeconds.isFinite && totalSeconds >= 0 else { return "00:00" }
+        guard totalSeconds.isFinite && totalSeconds >= 0 && totalSeconds < Double(Int.max) else { return "00:00" }
         let sec = Int(totalSeconds.rounded())
         let h = sec / 3600
         let m = (sec % 3600) / 60

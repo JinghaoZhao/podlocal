@@ -1,6 +1,14 @@
 import Foundation
 
 enum Transcript {
+    static func reuseImport(_ previous: EpisodeDetail, audio: String?, transcript: String?, notes: String) -> Bool {
+        if previous.status != "saved" || !previous.allTurns.isEmpty { return true }
+        let hasNewSource = (previous.audioURL == nil && audio != nil)
+            || (previous.metadata.episode?.transcriptURL == nil && transcript != nil)
+            || (previous.metadata.episode?.shownotes == nil && !notes.isEmpty)
+        return !hasNewSource
+    }
+
     static func isAudioLink(_ raw: String) -> Bool {
         guard let url = URL(string: raw) else { return false }
         return ["mp3", "m4a", "wav", "aac", "flac", "ogg", "opus", "m4b"].contains(url.pathExtension.lowercased())

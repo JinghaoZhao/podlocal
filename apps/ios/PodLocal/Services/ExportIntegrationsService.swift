@@ -208,6 +208,10 @@ enum ExportIntegrationsService {
     }
 
     static func exportToNotion(_ detail: EpisodeDetail) async throws -> ExportOutcome {
+        try await exportToNotion(detail, session: .shared)
+    }
+
+    static func exportToNotion(_ detail: EpisodeDetail, session: URLSession) async throws -> ExportOutcome {
         let cfg = SharedConfigStore.shared
         let token = cfg.notionToken
         let parentID = cfg.notionParentID
@@ -222,7 +226,7 @@ enum ExportIntegrationsService {
         if parentType == "database" {
             parentDict = ["database_id": parentID]
             properties = await buildNotionDatabaseProperties(
-                databaseID: parentID,
+                session: session, databaseID: parentID,
                 token: token,
                 detail: detail
             )
@@ -261,7 +265,7 @@ enum ExportIntegrationsService {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        let (data, resp) = try await session.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw IntegrationError.httpFailure(http.statusCode, parseNotionError(data: data, status: http.statusCode))
         }
@@ -285,7 +289,7 @@ enum ExportIntegrationsService {
                 patchReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 patchReq.httpBody = try JSONSerialization.data(withJSONObject: ["children": batch])
                 do {
-                    let (responseData, response) = try await URLSession.shared.data(for: patchReq)
+                    let (responseData, response) = try await session.data(for: patchReq)
                     let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                     guard (200..<300).contains(code) else {
                         throw IntegrationError.httpFailure(code, parseNotionError(data: responseData, status: code))
@@ -301,7 +305,7 @@ enum ExportIntegrationsService {
     }
 
     private static func buildNotionDatabaseProperties(
-        databaseID: String,
+        session: URLSession, databaseID: String,
         token: String,
         detail: EpisodeDetail
     ) async -> [String: Any] {
@@ -314,7 +318,7 @@ enum ExportIntegrationsService {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             req.setValue("2022-06-28", forHTTPHeaderField: "Notion-Version")
 
-            if let (data, resp) = try? await URLSession.shared.data(for: req),
+            if let (data, resp) = try? await session.data(for: req),
                let http = resp as? HTTPURLResponse,
                (200..<300).contains(http.statusCode),
                let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
