@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Build PodLocal-Linux-x86_64.deb and PodLocal-Linux-x86_64.AppImage from dist/PodLocal
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+DIST_DIR="${REPO_ROOT}/dist"
+BUNDLE_DIR="${DIST_DIR}/PodLocal"
+ICON_PNG="${DIST_DIR}/podlocal-256.png"
+
+VERSION="$(python3 - <<PY
+import re
+from pathlib import Path
+m = re.search(r'^version\s*=\s*"([^"]+)"', Path("${REPO_ROOT}/pyproject.toml").read_text(), re.M)
+print(m.group(1) if m else "0.6.0")
+PY
+)"
+
+if [[ ! -x "${BUNDLE_DIR}/PodLocal" ]]; then
+  echo "Missing PyInstaller output at ${BUNDLE_DIR}/PodLocal" >&2
+  exit 1
+fi
+
+# ----------------------------------------------------------------------------
+# 1. Build Debian package (.deb)
+# ----------------------------------------------------------------------------
+DEB_ROOT="${DIST_DIR}/deb-pkg"
+rm -rf "${DEB_ROOT}"
+mkdir -p "${DEB_ROOT}/DEBIAN" \
+  "${DEB_ROOT}/opt/podlocal" \
+  "${DEB_ROOT}/usr/bin" \
+  "${DEB_ROOT}/usr/share/applications" \
+  "${DEB_ROOT}/usr/share/icons/hicolor/256x256/apps"
+
+cp -a "${BUNDLE_DIR}/." "${DEB_ROOT}/opt/podlocal/"
+cat > "${DEB_ROOT}/usr/bin/podlocal-desktop" <<'EOF'
+#!/usr/bin/env bash
+exec /opt/podlocal/PodLocal "$@"
+EOF
+chmod 755 "${DEB_ROOT}/usr/bin/podlocal-desktop"
+
+if [[ -f "${ICON_PNG}" ]]; then
+  cp "${ICON_PNG}" "${DEB_ROOT}/usr/share/icons/hicolor/256x256/apps/podlocal.png"
+fi
+
+cat > "${DEB_ROOT}/usr/share/applications/podlocal.desktop" <<'EOF'
+[Desktop Entry]
+Name=PodLocal
+Comment=Open-source local-first AI podcast client & knowledge base
+Exec=/usr/bin/podlocal-desktop
+Icon=podlocal
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Education;Utility;
+StartupWMClass=PodLocal
+EOF
+
+cat > "${DEB_ROOT}/DEBIAN/control" <<EOF
+Package: podlocal
+Version: ${VERSION}
+Section: sound
+Priority: optional
+Architecture: amd64
+Maintainer: Jinghao Zhao <https://github.com/JinghaoZhao/podlocal>
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37
+Description: Open-source local-first AI podcast client and knowledge base
+ Standalone desktop application for local podcast transcription, bilingual
+ notes, cross-episode Ask Your Library search, and 11 PKM exports.
+EOF
+
+dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${DIST_DIR}/PodLocal-Linux-x86_64.deb"
+rm -rf "${DEB_ROOT}"
+
+# ----------------------------------------------------------------------------
+# 2. Build portable AppImage
+# ----------------------------------------------------------------------------
+APPDIR="${DIST_DIR}/PodLocal.AppDir"
+rm -rf "${APPDIR}"
+mkdir -p "${APPDIR}/usr/bin" \
+  "${APPDIR}/usr/share/applications" \
+  "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
+
+cp -a "${BUNDLE_DIR}/." "${APPDIR}/usr/bin/"
+cat > "${APPDIR}/AppRun" <<'EOF'
+#!/usr/bin/env bash
+HERE="$(dirname "$(readlink -f "${0}")")"
+exec "${HERE}/usr/bin/PodLocal" "$@"
+EOF
+chmod 755 "${APPDIR}/AppRun"
+
+if [[ -f "${ICON_PNG}" ]]; then
+  cp "${ICON_PNG}" "${APPDIR}/podlocal.png"
+  cp "${ICON_PNG}" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/podlocal.png"
+fi
+
+cat > "${APPDIR}/podlocal.desktop" <<'EOF'
+[Desktop Entry]
+Name=PodLocal
+Comment=Open-source local-first AI podcast client & knowledge base
+Exec=PodLocal
+Icon=podlocal
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Education;Utility;
+EOF
+cp "${APPDIR}/podlocal.desktop" "${APPDIR}/usr/share/applications/podlocal.desktop"
+
+APPIMAGETOOL="${DIST_DIR}/appimagetool-x86_64.AppImage"
+if [[ ! -x "${APPIMAGETOOL}" ]]; then
+  curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o "${APPIMAGETOOL}"
+  chmod +x "${APPIMAGETOOL}"
+fi
+
+ARCH=x86_64 "${APPIMAGETOOL}" --appimage-extract-and-run "${APPDIR}" "${DIST_DIR}/PodLocal-Linux-x86_64.AppImage"
+rm -rf "${APPDIR}" "${APPIMAGETOOL}"
+ls -lh "${DIST_DIR}/PodLocal-Linux-x86_64.deb" "${DIST_DIR}/PodLocal-Linux-x86_64.AppImage"

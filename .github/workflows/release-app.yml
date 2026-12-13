@@ -1,4 +1,4 @@
-name: Release macOS App
+name: Release Desktop Apps (macOS, Windows, Linux)
 
 on:
   push:
@@ -9,37 +9,146 @@ permissions:
   contents: write
 
 jobs:
-  build-macos-app:
-    name: Build PodLocal.app (macOS Apple Silicon)
-    runs-on: macos-15
+  build-windows:
+    name: Build Windows x64 Standalone Installer (.exe)
+    runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build & Zip PodLocal.app
-        run: |
-          chmod +x packaging/macos/build_macos_app.sh
-          bash packaging/macos/build_macos_app.sh --zip
-          ls -lh dist/PodLocal-macOS-AppleSilicon.zip
-          unzip -l dist/PodLocal-macOS-AppleSilicon.zip | grep -E "Info\.plist|PodLocal\.icns|MacOS/PodLocal"
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      - name: Upload workflow artifact
+      - name: Install PodLocal + standalone desktop runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[whisper]" pywebview pyinstaller pillow
+
+      - name: Generate app icons
+        run: python packaging/desktop/build_desktop_assets.py
+
+      - name: Bundle standalone native-window PodLocal.exe (PyInstaller)
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir `
+            --name PodLocal `
+            --icon dist/podlocal.ico `
+            --add-data "src/podcast_pipeline/web/static;podcast_pipeline/web/static" `
+            --collect-all webview `
+            --hidden-import podcast_pipeline.web.server `
+            packaging/desktop/podlocal_desktop.py
+
+      - name: Build Windows Setup Wizard (Inno Setup)
+        shell: pwsh
+        run: |
+          $version = (python -c "import re, pathlib; m=re.search(r'^version\s*=\s*\"([^\"]+)\"', pathlib.Path('pyproject.toml').read_text(), re.M); print(m.group(1) if m else '0.6.0')").Trim()
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $iscc = $candidate }
+          } else {
+            $iscc = $iscc.Source
+          }
+          & $iscc "/DMyAppVersion=$version" packaging/desktop/installer.iss
+          Get-Item dist\PodLocal-Windows-x64-Setup.exe
+
+      - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PodLocal-macOS-AppleSilicon
-          path: dist/PodLocal-macOS-AppleSilicon.zip
+          name: PodLocal-Windows-x64-Setup
+          path: dist/PodLocal-Windows-x64-Setup.exe
           if-no-files-found: error
 
-      - name: Attach PodLocal.app zip to GitHub Release
+      - name: Attach Windows installer to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release upload "$tag" dist/PodLocal-Windows-x64-Setup.exe --clobber
+
+  build-linux:
+    name: Build Linux x86_64 Standalone App (.AppImage & .deb)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install WebKitGTK & packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libgirepository1.0-dev \
+            python3-gi \
+            gir1.2-webkit2-4.1 \
+            libcairo2-dev \
+            pkg-config \
+            fuse \
+            libfuse2t64
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PodLocal + standalone desktop runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[whisper]" pywebview PyGObject pyinstaller pillow
+
+      - name: Generate app icons
+        run: python packaging/desktop/build_desktop_assets.py
+
+      - name: Bundle standalone native-window PodLocal (PyInstaller)
+        run: |
+          pyinstaller --noconfirm --clean --onedir \
+            --name PodLocal \
+            --add-data "src/podcast_pipeline/web/static:podcast_pipeline/web/static" \
+            --collect-all webview \
+            --hidden-import podcast_pipeline.web.server \
+            packaging/desktop/podlocal_desktop.py
+
+      - name: Build .deb and .AppImage packages
+        run: |
+          chmod +x packaging/desktop/build_linux_packages.sh
+          bash packaging/desktop/build_linux_packages.sh
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PodLocal-Linux-x86_64
+          path: |
+            dist/PodLocal-Linux-x86_64.AppImage
+            dist/PodLocal-Linux-x86_64.deb
+          if-no-files-found: error
+
+      - name: Attach Linux packages to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/PodLocal-macOS-AppleSilicon.zip --clobber
-          else
-            gh release create "${TAG}" dist/PodLocal-macOS-AppleSilicon.zip \
-              --title "PodLocal ${TAG}" \
-              --generate-notes
-          fi
+          gh release upload "${TAG}" \
+            dist/PodLocal-Linux-x86_64.AppImage \
+            dist/PodLocal-Linux-x86_64.deb \
+            --clobber
+
+  verify-macos-swiftui:
+    name: Verify Native macOS SwiftUI (Mac Catalyst) Compilation
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Apple project & build unsigned compile check
+        run: |
+          cd apps/ios
+          python3 scripts/validate_ios_release.py
+          xcodebuild -project PodLocal.xcodeproj -scheme PodLocal \
+            -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build | tail -n 30

@@ -19,8 +19,10 @@ def main() -> None:
     assert "madvincent.ai.podlocal" in pbx_text
     assert "madvincent.ai.podlocal.shareextension" in pbx_text
     assert "CODE_SIGN_STYLE = Automatic;" in pbx_text
-    assert "MARKETING_VERSION = 1.5;" in pbx_text, "Expected MARKETING_VERSION = 1.5"
-    assert "CURRENT_PROJECT_VERSION = 8;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 8"
+    assert "MARKETING_VERSION = 1.6;" in pbx_text, "Expected MARKETING_VERSION = 1.6"
+    assert "CURRENT_PROJECT_VERSION = 9;" in pbx_text, "Expected CURRENT_PROJECT_VERSION = 9"
+    assert "SUPPORTS_MACCATALYST = YES;" in pbx_text, "Expected SUPPORTS_MACCATALYST = YES"
+    assert (IOS_ROOT / "PodLocal/PodLocalMac.entitlements").is_file(), "Missing PodLocalMac.entitlements"
     for required_swift in [
         "PodLocalMotion.swift",
         "EpisodeDownloadManager.swift",

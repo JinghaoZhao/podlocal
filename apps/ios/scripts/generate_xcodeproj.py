@@ -16,8 +16,9 @@ SCHEMES_DIR = PROJ_DIR / "xcshareddata" / "xcschemes"
 
 TEAM_ID = "P7WLRKTBY3"
 DEPLOYMENT_TARGET = "17.0"
-MARKETING_VERSION = "1.5"
-BUILD_NUMBER = "8"
+MACOS_DEPLOYMENT_TARGET = "15.0"
+MARKETING_VERSION = "1.6"
+BUILD_NUMBER = "9"
 
 
 def uid(seed: str) -> str:
@@ -135,7 +136,7 @@ def generate() -> None:
 
     build_file_lines.append(
         f"\t\t{embed_ext_build_file} /* PodLocalShareExtension.appex in Embed Foundation Extensions */ = "
-        f"{{isa = PBXBuildFile; fileRef = {ext_product_id} /* PodLocalShareExtension.appex */; settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }}; }};"
+        f"{{isa = PBXBuildFile; fileRef = {ext_product_id} /* PodLocalShareExtension.appex */; platformFilter = ios; settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }}; }};"
     )
     build_file_lines.append(
         f"\t\t{appintents_bf_id} /* AppIntents.framework in Frameworks */ = "
@@ -389,6 +390,7 @@ def generate() -> None:
 /* Begin PBXTargetDependency section */
 		{ext_target_dep} /* PBXTargetDependency */ = {{
 			isa = PBXTargetDependency;
+			platformFilter = ios;
 			target = {ext_target_id} /* PodLocalShareExtension */;
 			targetProxy = {ext_container_proxy} /* PBXContainerItemProxy */;
 		}};
@@ -448,13 +450,17 @@ def generate() -> None:
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PodLocal/PodLocal.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = PodLocal/PodLocalMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = {TEAM_ID};
+				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Configuration/PodLocal-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = PodLocal;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -464,10 +470,12 @@ def generate() -> None:
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = {MACOS_DEPLOYMENT_TARGET};
 				PRODUCT_BUNDLE_IDENTIFIER = madvincent.ai.podlocal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			}};
@@ -479,13 +487,17 @@ def generate() -> None:
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PodLocal/PodLocalRelease.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = PodLocal/PodLocalMac.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = {TEAM_ID};
+				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Configuration/PodLocal-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = PodLocal;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -495,10 +507,12 @@ def generate() -> None:
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = {MACOS_DEPLOYMENT_TARGET};
 				PRODUCT_BUNDLE_IDENTIFIER = madvincent.ai.podlocal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			}};

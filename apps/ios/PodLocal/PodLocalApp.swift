@@ -28,6 +28,37 @@ struct PodLocalApp: App {
                 .task {
                     await appState.syncWithServer()
                 }
+                #if targetEnvironment(macCatalyst)
+                .frame(minWidth: 920, minHeight: 640)
+                #endif
         }
+        #if targetEnvironment(macCatalyst)
+        .defaultSize(width: 1180, height: 780)
+        .commands {
+            CommandMenu("Playback") {
+                Button("Play / Pause") {
+                    appState.player.togglePlayPause()
+                }
+                .keyboardShortcut("p", modifiers: .command)
+
+                Button("Skip Back 15s") {
+                    appState.player.skipBackward()
+                }
+                .keyboardShortcut("[", modifiers: .command)
+
+                Button("Skip Forward 30s") {
+                    appState.player.skipForward()
+                }
+                .keyboardShortcut("]", modifiers: .command)
+
+                Divider()
+
+                Button("Sync Library") {
+                    Task { await appState.syncWithServer() }
+                }
+                .keyboardShortcut("r", modifiers: .command)
+            }
+        }
+        #endif
     }
 }
