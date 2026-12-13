@@ -42,7 +42,7 @@ jobs:
       - name: Build Windows Setup Wizard (Inno Setup)
         shell: pwsh
         run: |
-          $version = (python -c "import re, pathlib; m=re.search(r'^version\s*=\s*\"([^\"]+)\"', pathlib.Path('pyproject.toml').read_text(), re.M); print(m.group(1) if m else '0.6.0')").Trim()
+          $version = (Select-String -Path pyproject.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
           if (-not $iscc) {
             $candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
