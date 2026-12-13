@@ -410,7 +410,7 @@ struct LibraryView: View {
                     pendingDeleteEpisode = nil
                 }
             } message: {
-                Text("This removes the saved episode, offline audio, and AI notes from your iPhone.")
+                Text("This removes the saved episode, offline audio, and AI notes from this device.")
             }
             .confirmationDialog(
                 "Clear Up Next Queue?",
@@ -659,7 +659,7 @@ struct LibraryView: View {
                         EpisodeRowCard(
                             card: ep,
                             isLocalSaved: appState.isLocalEpisode(id: ep.episodeID),
-                            isGenerating: appState.generatingEpisodeIDs.contains(ep.episodeID),
+                            generationStatus: appState.generationStatusByEpisode[ep.episodeID],
                             isDownloaded: isDownloaded,
                             isCurrentlyPlaying: isPlayingThis,
                             userClipsCount: appState.userClipsCount(for: ep.episodeID),
@@ -806,7 +806,8 @@ struct LibraryView: View {
                     if access { fileURL.stopAccessingSecurityScopedResource() }
                 }
                 do {
-                    _ = try await appState.importLocalAudioFile(from: fileURL)
+                    let imported = try await appState.importLocalAudioFile(from: fileURL)
+                    routedEpisodeCard = imported.toSummaryCard()
                     showAddURLSheet = false
                 } catch {
                     appState.showBanner("Audio import failed: \(error.localizedDescription)")
@@ -979,7 +980,7 @@ struct LibraryView: View {
                 if appState.serverConnected {
                     Section {
                         Picker("Destination", selection: $addTargetServer) {
-                            Text("On This iPhone").tag(false)
+                            Text("On This Device").tag(false)
                             Text("Mac / Server").tag(true)
                         }
                         .pickerStyle(.segmented)
@@ -1104,11 +1105,7 @@ struct LibraryView: View {
                                 showOptionalDetails = false
                                 showPrivateFeedAuth = false
                                 showAddURLSheet = false
-                                if SharedConfigStore.shared.isActiveAIReady {
-                                    await appState.generateAINotesOnDevice(for: detail.episodeID)
-                                } else {
-                                    appState.showBanner("Saved \"\(detail.displayTitle)\"! Add a free Gemini or Groq key in Settings for AI notes.")
-                                }
+                                await appState.openImportedEpisode(detail)
                             }
                         } label: {
                             HStack(spacing: 6) {
@@ -1118,7 +1115,7 @@ struct LibraryView: View {
                                         .padding(.trailing, 4)
                                 }
                                 Image(systemName: "sparkles")
-                                Text("Save & Analyze on iPhone")
+                                Text(SharedConfigStore.shared.isActiveAIReady ? "Save & Analyze" : "Save & Transcribe")
                                     .fontWeight(.semibold)
                                 Spacer()
                             }
@@ -1149,7 +1146,7 @@ struct LibraryView: View {
 private struct EpisodeRowCard: View {
     let card: EpisodeSummaryCard
     let isLocalSaved: Bool
-    let isGenerating: Bool
+    let generationStatus: String?
     let isDownloaded: Bool
     let isCurrentlyPlaying: Bool
     let userClipsCount: Int
@@ -1204,11 +1201,11 @@ private struct EpisodeRowCard: View {
                     .foregroundStyle(progress?.isPlayed == true ? .secondary : .primary)
                     .lineLimit(2)
 
-                if isGenerating {
+                if let generationStatus {
                     HStack(spacing: 6) {
                         ProgressView()
                             .controlSize(.mini)
-                        Text("Generating AI notes…")
+                        Text(generationStatus)
                             .font(.caption)
                             .foregroundStyle(PodLocalTheme.primary)
                     }

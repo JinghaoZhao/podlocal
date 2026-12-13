@@ -170,6 +170,7 @@ public struct EpisodeDetail: Codable, Identifiable, Sendable {
         self.audioURL = audioURL
         self.metadata = metadata
         self.notes = notes
+        self.allTurns = Self.timeline(notes)
         self.availableExports = availableExports
     }
 
@@ -182,6 +183,7 @@ public struct EpisodeDetail: Codable, Identifiable, Sendable {
         audioURL = try? c.decode(String.self, forKey: .audioURL)
         metadata = (try? c.decode(EpisodeMetadata.self, forKey: .metadata)) ?? EpisodeMetadata()
         notes = (try? c.decode(EpisodeNotes.self, forKey: .notes)) ?? EpisodeNotes()
+        allTurns = Self.timeline(notes)
         availableExports = (try? c.decode([String].self, forKey: .availableExports)) ?? []
     }
 
@@ -242,8 +244,15 @@ public struct EpisodeDetail: Codable, Identifiable, Sendable {
         return TimeFormatting.formatSeconds(durationSeconds)
     }
 
-    public var allTurns: [TranscriptTurn] {
-        notes.chapters.flatMap(\.turns)
+    // Immutable derived index, omitted from CodingKeys. Reuse the chapter's storage when possible.
+    public let allTurns: [TranscriptTurn]
+
+    private static func timeline(_ notes: EpisodeNotes) -> [TranscriptTurn] {
+        let turns = notes.chapters.count == 1 ? notes.chapters[0].turns : notes.chapters.flatMap(\.turns)
+        for i in turns.indices.dropFirst() where turns[i].start < turns[i - 1].start {
+            return turns.sorted { $0.start < $1.start }
+        }
+        return turns
     }
 }
 
@@ -458,7 +467,14 @@ public struct EpisodeNotes: Codable, Sendable {
         keywords = (try? c.decode([EpisodeKeyword].self, forKey: .keywords)) ?? []
         highlights = (try? c.decode([EpisodeHighlight].self, forKey: .highlights)) ?? []
         mindmap = (try? c.decode([MindmapPart].self, forKey: .mindmap)) ?? []
-        chapters = (try? c.decode([EpisodeChapter].self, forKey: .chapters)) ?? []
+        let decodedChapters = (try? c.decode([EpisodeChapter].self, forKey: .chapters)) ?? []
+        // Older builds inserted a synthetic Shownotes line, blocking real transcription on retry.
+        if decodedChapters.count == 1, let ch = decodedChapters.first, ch.title == "Episode Shownotes",
+           ch.turns.count == 1, let turn = ch.turns.first, turn.speaker == "Shownotes", turn.start == 0, turn.end == 0 {
+            chapters = []
+        } else {
+            chapters = decodedChapters
+        }
         sponsorSegments = (try? c.decode([SponsorSegment].self, forKey: .sponsorSegments)) ?? []
         resources = (try? c.decode([MentionedResource].self, forKey: .resources)) ?? []
         synthesisSource = try? c.decode(String.self, forKey: .synthesisSource)

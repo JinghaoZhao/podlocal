@@ -143,7 +143,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Transcription & Bilingual Notes")
                 } footer: {
-                    Text("Official RSS transcripts are always used first when available. On iOS 26+, Apple Speech transcribes audio locally for free (no extra API key needed); Gemini, Groq, and OpenAI keys also support full long-audio transcription.")
+                    Text("Official RSS transcripts are always used first when available. Apple Speech runs locally on supported devices. Cloud transcription uses a Gemini, Groq, or OpenAI key.")
                 }
 
                 // 5. Downloads, Storage & OPML Import
@@ -343,7 +343,7 @@ struct SettingsView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Downloaded audio files will be removed from this iPhone. Your notes and saved clips stay untouched.")
+                Text("Downloaded audio files will be removed from this device. Your notes and saved clips stay untouched.")
             }
             .fileImporter(
                 isPresented: $showOPMLImporter,
@@ -721,7 +721,7 @@ private struct AudiobookshelfSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Clears saved server address and API token from this device. Local episodes stay on your iPhone.")
+            Text("Clears saved server address and API token from this device. Local episodes stay on this device.")
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -808,6 +808,7 @@ private struct CompanionServerView: View {
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
 
+                #if !targetEnvironment(macCatalyst)
                 if Self.isLocalhostURL(serverURL) {
                     Label(
                         "On iPhone, localhost points to the phone itself. Use your Mac/NAS LAN IP (e.g. http://192.168.1.10:8765) or Tailscale IP.",
@@ -816,6 +817,7 @@ private struct CompanionServerView: View {
                     .font(.caption)
                     .foregroundStyle(PodLocalTheme.clipTint)
                 }
+                #endif
 
                 SecureField("Optional Bearer Token (Keychain)", text: $serverToken)
                     .textInputAutocapitalization(.never)
@@ -861,7 +863,7 @@ private struct CompanionServerView: View {
             } header: {
                 Text("Server Address")
             } footer: {
-                Text("PodLocal works 100% standalone on iPhone. Optionally connect a Mac, NAS, or Docker PodLocal server over Wi-Fi or Tailscale to sync your desktop library and run Apple Silicon local transcription.")
+                Text("PodLocal works standalone. Optionally connect a Mac, NAS, or Docker PodLocal server over Wi-Fi or Tailscale to sync your desktop library and run Apple Silicon local transcription.")
             }
 
             Section("Quick Start on Mac / NAS") {
@@ -911,7 +913,7 @@ private struct CompanionServerView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Clears saved server address and token. Local episodes stay on your iPhone.")
+            Text("Clears saved server address and token. Local episodes stay on this device.")
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -1205,7 +1207,7 @@ private struct ProviderSetupSheet: View {
                         } else if preset.supportsWhisper {
                             Text("All-in-one: \(preset.name) supports both long-audio Whisper transcription and AI notes with this single key.")
                         } else {
-                            Text("No second API key needed: on iOS 26+, PodLocal automatically transcribes podcast audio on-device for free before sending text to \(preset.name).")
+                            Text("On supported devices, choose on-device transcription to send only text to \(preset.name).")
                         }
                     }
                 } else {
@@ -1342,6 +1344,7 @@ private struct ProviderSetupSheet: View {
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
 
+                        #if !targetEnvironment(macCatalyst)
                         if baseURL.lowercased().contains("localhost") || baseURL.lowercased().contains("127.0.0.1") {
                             Label(
                                 "On iPhone, localhost refers to the phone itself — use your Mac/NAS LAN or Tailscale IP (e.g. http://192.168.1.10:11434/v1).",
@@ -1350,6 +1353,7 @@ private struct ProviderSetupSheet: View {
                             .font(.caption)
                             .foregroundStyle(PodLocalTheme.clipTint)
                         }
+                        #endif
 
                         if baseURL != preset.defaultBaseURL {
                             Button("Reset to Default URL") {

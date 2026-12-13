@@ -478,30 +478,7 @@ final class AudioPlayerEngine {
     // MARK: - Live Transcript & Chapter Sync Helpers
 
     func activeTurn(in turns: [TranscriptTurn]) -> TranscriptTurn? {
-        guard !turns.isEmpty else { return nil }
-        let t = currentTime
-
-        var candidateIndex: Int?
-        for idx in turns.indices {
-            if turns[idx].start <= t + 0.12 {
-                candidateIndex = idx
-            } else {
-                break
-            }
-        }
-
-        guard let idx = candidateIndex else { return nil }
-        let turn = turns[idx]
-
-        let nextStart: Double? = (idx + 1 < turns.count) ? turns[idx + 1].start : nil
-        let effectiveEnd = max(turn.end, turn.start + 1.0)
-        if t <= effectiveEnd + 1.5 {
-            return turn
-        }
-        if let nextStart, t < nextStart && (nextStart - effectiveEnd) <= 8.0 {
-            return turn
-        }
-        return nil
+        Transcript.activeTurn(in: turns, at: currentTime)
     }
 
     func activeChapter(in chapters: [EpisodeChapter]) -> EpisodeChapter? {

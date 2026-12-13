@@ -1543,7 +1543,7 @@ struct NowPlayingSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Generate Structured AI Notes")
                                         .font(.subheadline.weight(.bold))
-                                    Text("Extract Summary, Takeaways, Q&A, Glossary & Mindmap right on your iPhone.")
+                                    Text("Extract Summary, Takeaways, Q&A, Glossary & Mindmap for this episode.")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -1618,7 +1618,7 @@ struct NowPlayingSheet: View {
                 containerWidth: containerWidth,
                 icon: "text.alignleft",
                 title: "No Synced Transcript Yet",
-                message: "Transcribe directly on your iPhone (free on iOS 26+ or via official RSS transcript), or generate full AI Notes.",
+                message: "Get the publisher transcript, transcribe audio, or generate AI notes.",
                 allowDirectTranscribe: true
             )
         } else {

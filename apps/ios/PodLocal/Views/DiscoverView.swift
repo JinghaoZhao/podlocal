@@ -393,6 +393,7 @@ struct ShowEpisodesView: View {
     @State private var errorMessage: String?
     @State private var selectedPreviewEpisode: RSSEpisode?
     @State private var readerRouteCard: EpisodeSummaryCard?
+    @State private var useAI = false
 
     private var isSubscribed: Bool {
         appState.isSubscribed(feedURL: podcast.feedUrl)
@@ -497,6 +498,9 @@ struct ShowEpisodesView: View {
                 Color.clear.frame(height: 72)
             }
         }
+        .onChange(of: appState.settingsVersion, initial: true) { _, _ in
+            useAI = SharedConfigStore.shared.isActiveAIReady
+        }
         .navigationTitle("Episodes")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $readerRouteCard) { card in
@@ -525,6 +529,10 @@ struct ShowEpisodesView: View {
         let epID = appState.localID(for: ep)
         let savedDetail = appState.episodeDetails[epID]
         let isGenerating = appState.generatingEpisodeIDs.contains(epID)
+        let useServer = !useAI && appState.serverConnected
+        let canRead = savedDetail?.status == "synthesized" || (savedDetail?.allTurns.isEmpty == false && !useAI)
+        let canTranscribe = ep.audioURL != nil || ep.transcriptURL != nil
+        let readOnly = canRead || (!useAI && !useServer && !canTranscribe)
         let progress = appState.progress(for: epID)
         let dlState = appState.downloadState(for: epID)
         let isCurrentlyPlaying = appState.player.currentTrack?.id == epID && appState.player.isPlaying
@@ -620,18 +628,18 @@ struct ShowEpisodesView: View {
                 Button {
                     PodLocalHaptics.impact(.medium)
                     let detail = appState.saveRSSEpisodeToLibrary(ep, silent: true)
-                    Task {
-                        if SharedConfigStore.shared.isActiveAIReady {
-                            await appState.generateAINotesOnDevice(for: detail.episodeID, shownotes: ep.shownotes)
-                        } else if appState.serverConnected {
-                            let target = ep.linkURL ?? ep.audioURL ?? podcast.feedUrl ?? ""
-                            _ = await appState.submitURLToServer(target)
-                        } else {
-                            appState.showBanner(
-                                "Saved! Add a free AI key for 1-tap notes.",
-                                actionTitle: "Set Up"
-                            ) {
-                                appState.selectedTab = 3
+                    if readOnly {
+                        readerRouteCard = detail.toSummaryCard()
+                    } else if useServer {
+                        let target = ep.linkURL ?? ep.audioURL ?? podcast.feedUrl ?? ""
+                        Task { _ = await appState.submitURLToServer(target) }
+                    } else {
+                        readerRouteCard = detail.toSummaryCard()
+                        Task {
+                            if useAI {
+                                await appState.generateAINotesOnDevice(for: detail.episodeID, shownotes: ep.shownotes)
+                            } else {
+                                await appState.transcribeOnlyOnDevice(for: detail.episodeID)
                             }
                         }
                     }
@@ -641,9 +649,9 @@ struct ShowEpisodesView: View {
                             .controlSize(.mini)
                     } else {
                         HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
+                            Image(systemName: readOnly ? "book" : (useAI || useServer ? "sparkles" : "waveform"))
                                 .font(.caption2)
-                            Text("AI Notes")
+                            Text(readOnly ? "Read" : (useAI || useServer ? "AI Notes" : "Transcribe"))
                                 .font(.caption.weight(.semibold))
                         }
                     }
@@ -855,34 +863,40 @@ struct RSSEpisodeDetailSheet: View {
                         }
                         .buttonStyle(.bordered)
 
-                        Button {
-                            PodLocalHaptics.impact(.medium)
-                            let detail = appState.saveRSSEpisodeToLibrary(episode, silent: true)
-                            Task {
-                                if SharedConfigStore.shared.isActiveAIReady {
-                                    await appState.generateAINotesOnDevice(for: detail.episodeID, shownotes: episode.shownotes)
-                                } else {
-                                    await appState.transcribeOnlyOnDevice(for: detail.episodeID)
+                        let useAI = SharedConfigStore.shared.isActiveAIReady
+                        let needsTranscript = savedDetail?.allTurns.isEmpty != false &&
+                            (episode.audioURL != nil || episode.transcriptURL != nil)
+                        if savedDetail?.status != "synthesized" && (useAI || needsTranscript) {
+                            Button {
+                                PodLocalHaptics.impact(.medium)
+                                let detail = appState.saveRSSEpisodeToLibrary(episode, silent: true)
+                                Task {
+                                    if useAI {
+                                        await appState.generateAINotesOnDevice(for: detail.episodeID, shownotes: episode.shownotes)
+                                    } else {
+                                        await appState.transcribeOnlyOnDevice(for: detail.episodeID)
+                                    }
                                 }
+                                if let onOpenSavedReader {
+                                    onOpenSavedReader(detail.toSummaryCard())
+                                } else {
+                                    appState.selectedTab = 0
+                                    appState.navigateToEpisodeID = detail.episodeID
+                                    dismiss()
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "sparkles")
+                                    Text(useAI ? "AI Notes" : "Transcribe")
+                                }
+                                .font(.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 7)
                             }
-                            if let onOpenSavedReader {
-                                onOpenSavedReader(detail.toSummaryCard())
-                            } else {
-                                appState.selectedTab = 0
-                                appState.navigateToEpisodeID = detail.episodeID
-                                dismiss()
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "sparkles")
-                                Text(SharedConfigStore.shared.isActiveAIReady ? "AI Notes" : "Transcribe")
-                            }
-                            .font(.caption.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
+                            .buttonStyle(.bordered)
+                            .tint(PodLocalTheme.primary)
+                            .disabled(appState.generatingEpisodeIDs.contains(episodeID))
                         }
-                        .buttonStyle(.bordered)
-                        .tint(PodLocalTheme.primary)
                     }
 
                     // Auto-Detected Clickable Timestamps from Shownotes

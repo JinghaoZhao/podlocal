@@ -35,7 +35,8 @@ final class AppState {
     var pendingSharedItems: [PendingSharedItem] = []
 
     // Standalone on-iPhone AI generation state
-    var generatingEpisodeIDs: Set<String> = []
+    private var generationTokens: [String: UUID] = [:]
+    var generatingEpisodeIDs: Dictionary<String, UUID>.Keys { generationTokens.keys }
     var generationStatusByEpisode: [String: String] = [:]
 
     // Player & navigation coordination with @ios-player-builder
@@ -974,6 +975,14 @@ final class AppState {
         consumeMatchingPendingSharedItem(url: rawURL.trimmingCharacters(in: .whitespacesAndNewlines))
         consumeMatchingPendingSharedItem(url: cleaned)
 
+        if let saved = episodeDetails[stableLocalID(prefix: "url", raw: cleaned)],
+           saved.status == "synthesized" || !saved.allTurns.isEmpty {
+            return saved
+        }
+        // Do not download a complete audio file into the RSS parser. Keep signed query parameters.
+        if Transcript.isAudioLink(cleaned) {
+            return saveURLEpisodeToLibrary(url: cleaned, title: effectiveTitle, shownotes: shownotes)
+        }
         let lowerURL = cleaned.lowercased()
 
         // 1. Apple Podcasts show OR exact episode link (`?i=<trackId>`)
@@ -1005,8 +1014,7 @@ final class AppState {
         }
 
         // 3. Direct webpage (Xiaoyuzhou, Spotify, Overcast, Pocket Casts, Substack, Castro, Snipd, web players)
-        let looksLikeDirectAudio = lowerURL.hasSuffix(".mp3") || lowerURL.hasSuffix(".m4a") || lowerURL.hasSuffix(".wav")
-        if !looksLikeDirectAudio, let og = await PodcastDiscoveryService.fetchWebpageMetadata(urlString: cleaned) {
+        if let og = await PodcastDiscoveryService.fetchWebpageMetadata(urlString: cleaned) {
             let resolvedTitle = og.title ?? effectiveTitle
             let resolvedNotes = [shownotes, og.shownotes, og.description]
                 .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -1040,8 +1048,7 @@ final class AppState {
         }
 
         // 4. Fallback: try cross-platform RSS lookup if we at least have a shared title (e.g. Spotify share text without OG fetch)
-        if !looksLikeDirectAudio,
-           let effectiveTitle, effectiveTitle.count >= 4,
+        if let effectiveTitle, effectiveTitle.count >= 4,
            let rssMatch = await PodcastDiscoveryService.resolvePublicRSSMatch(
                episodeTitle: effectiveTitle,
                podcastTitle: nil
@@ -1062,9 +1069,15 @@ final class AppState {
         selectedTab = 0
         showBanner("Importing shared podcast episode…")
         let detail = await resolveAndSaveURL(url: rawURL, title: title)
-        navigateToEpisodeID = detail.episodeID
+        await openImportedEpisode(detail)
+    }
 
-        if SharedConfigStore.shared.isActiveAIReady {
+    func openImportedEpisode(_ detail: EpisodeDetail) async {
+        selectedTab = 0
+        navigateToEpisodeID = detail.episodeID
+        if detail.status == "synthesized" {
+            showBanner("Opened existing notes")
+        } else if SharedConfigStore.shared.isActiveAIReady {
             await generateAINotesOnDevice(for: detail.episodeID)
         } else if detail.allTurns.isEmpty && (detail.audioURL != nil || detail.metadata.episode?.transcriptURL != nil) {
             await transcribeOnlyOnDevice(for: detail.episodeID)
@@ -1088,22 +1101,33 @@ final class AppState {
         let cleanedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
         consumeMatchingPendingSharedItem(url: cleanedURL)
         let epID = stableLocalID(prefix: "url", raw: cleanedURL)
+        let previous = episodeDetails[epID]
         let fallbackTitle = (title?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? previous?.displayTitle
             ?? URL(string: cleanedURL)?.lastPathComponent.replacingOccurrences(of: "-", with: " ").capitalized
             ?? "Saved Podcast Episode"
         let hostName = (overridePodcastTitle?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? previous?.podcastTitle
             ?? URL(string: cleanedURL)?.host?.replacingOccurrences(of: "www.", with: "")
             ?? "Podcast"
-        let cleanNotes = shownotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let incomingNotes = shownotes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanNotes = incomingNotes.isEmpty ? (previous?.metadata.episode?.shownotes ?? "") : incomingNotes
         if !cleanNotes.isEmpty {
             shownotesByEpisode[epID] = cleanNotes
         }
 
-        let isDirectAudio = cleanedURL.lowercased().hasSuffix(".mp3")
-            || cleanedURL.lowercased().hasSuffix(".m4a")
-            || cleanedURL.lowercased().hasSuffix(".wav")
-        let resolvedAudio = overrideAudioURL ?? (isDirectAudio ? cleanedURL : nil)
-        let durSec = (overrideDurationSeconds ?? 0) > 0 ? overrideDurationSeconds : nil
+        let resolvedAudio = overrideAudioURL ?? (Transcript.isAudioLink(cleanedURL) ? cleanedURL : previous?.audioURL)
+        // A second share must not replace generated content with an empty import.
+        if let previous {
+            let hasNewSource = (previous.audioURL == nil && resolvedAudio != nil)
+                || (previous.metadata.episode?.transcriptURL == nil && overrideTranscriptURL != nil)
+                || (previous.metadata.episode?.shownotes == nil && !cleanNotes.isEmpty)
+            if previous.status != "saved" || !previous.allTurns.isEmpty || !hasNewSource {
+                return previous
+            }
+        }
+        let coverURL = overrideCoverURL ?? previous?.metadata.episode?.coverURL
+        let durSec = (overrideDurationSeconds ?? 0) > 0 ? overrideDurationSeconds : previous?.metadata.episode?.durationSeconds
         let durFmt = durSec.map { TimeFormatting.formatSeconds($0) }
 
         let detail = EpisodeDetail(
@@ -1116,15 +1140,15 @@ final class AppState {
                 sourcePlatform: hostName,
                 episodeID: epID,
                 canonicalURL: cleanedURL,
-                podcast: PodcastMeta(title: hostName, description: cleanNotes.isEmpty ? nil : cleanNotes, coverURL: overrideCoverURL),
+                podcast: PodcastMeta(title: hostName, description: cleanNotes.isEmpty ? nil : cleanNotes, coverURL: coverURL),
                 episode: EpisodeMeta(
                     title: fallbackTitle,
                     durationSeconds: durSec,
                     durationFormatted: durFmt,
-                    coverURL: overrideCoverURL,
+                    coverURL: coverURL,
                     shownotes: cleanNotes.isEmpty ? nil : cleanNotes,
-                    transcriptURL: overrideTranscriptURL,
-                    transcriptType: overrideTranscriptType
+                    transcriptURL: overrideTranscriptURL ?? previous?.metadata.episode?.transcriptURL,
+                    transcriptType: overrideTranscriptType ?? previous?.metadata.episode?.transcriptType
                 ),
                 audio: resolvedAudio != nil ? AudioMeta(url: resolvedAudio, measuredDurationSeconds: durSec) : nil
             ),
@@ -1167,8 +1191,33 @@ final class AppState {
         return merged
     }
 
+    private func finishGeneration(_ id: String, token: UUID) {
+        guard generationTokens[id] == token else { return }
+        generationTokens[id] = nil
+        generationStatusByEpisode[id] = nil
+    }
+
+    private func publishAnalysis(_ updated: EpisodeDetail) -> EpisodeDetail {
+        let merged = mergeUserClips(into: updated)
+        if !merged.isDemo {
+            LocalLibraryStore.shared.saveEpisode(updated)
+            if localSavedEpisodeIDs.insert(updated.episodeID).inserted {
+                savedEpisodeOrder.insert(updated.episodeID, at: 0)
+            }
+        }
+        episodeDetails[updated.episodeID] = merged
+        if player.currentTrack?.id == updated.episodeID { activeEpisodeDetail = merged }
+        rebuildEpisodeList()
+        return merged
+    }
+
     func generateAINotesOnDevice(for episodeID: String, shownotes: String? = nil) async {
-        guard !generatingEpisodeIDs.contains(episodeID) else { return }
+        guard generationTokens[episodeID] == nil else { return }
+        let token = UUID()
+        generationTokens[episodeID] = token
+        generationStatusByEpisode[episodeID] = "Preparing AI synthesis…"
+        defer { finishGeneration(episodeID, token: token) }
+
         if episodeDetails[episodeID] == nil, activeEpisodeDetail?.episodeID == episodeID {
             _ = persistActiveStreamingEpisodeIfNeeded()
         }
@@ -1176,13 +1225,7 @@ final class AppState {
             showBanner("Episode not found.")
             return
         }
-
-        generatingEpisodeIDs.insert(episodeID)
-        generationStatusByEpisode[episodeID] = "Preparing AI synthesis…"
-        defer {
-            generatingEpisodeIDs.remove(episodeID)
-            generationStatusByEpisode.removeValue(forKey: episodeID)
-        }
+        guard generationTokens[episodeID] == token else { return }
 
         let sourceNotes = shownotes
             ?? current.metadata.episode?.shownotes
@@ -1196,42 +1239,47 @@ final class AppState {
             let generatedNotes = try await AISynthesisService.synthesizePodwiseNotes(
                 for: current,
                 shownotesText: sourceNotes,
+                onTranscript: { [weak self] result in
+                    guard let self, self.generationTokens[episodeID] == token else { throw CancellationError() }
+                    self.saveTranscript(result, for: current)
+                },
                 localAudioFileURL: localAudio
             ) { [weak self] step in
                 Task { @MainActor [weak self] in
+                    guard self?.generationTokens[episodeID] == token else { return }
                     self?.generationStatusByEpisode[episodeID] = step
                 }
             }
 
-            let updated = current.withUpdatedNotes(generatedNotes, status: "synthesized")
-            let merged = mergeUserClips(into: updated)
-
-            if !merged.isDemo {
-                LocalLibraryStore.shared.saveEpisode(updated)
-                if !localSavedEpisodeIDs.contains(episodeID) {
-                    savedEpisodeOrder.insert(episodeID, at: 0)
-                }
-                localSavedEpisodeIDs.insert(episodeID)
-            }
-            episodeDetails[episodeID] = merged
-            if player.currentTrack?.id == episodeID {
-                activeEpisodeDetail = merged
-            }
-            rebuildEpisodeList()
-            let autoSynced = await ExportIntegrationsService.autoExportIfEnabled(merged)
-            if autoSynced.isEmpty {
+            guard generationTokens[episodeID] == token else { return }
+            let merged = publishAnalysis(current.withUpdatedNotes(generatedNotes, status: "synthesized"))
+            let export = await ExportIntegrationsService.autoExportIfEnabled(merged)
+            guard generationTokens[episodeID] == token else { return }
+            if !export.failed.isEmpty {
+                showBanner("Notes ready · Could not finish syncing to " + export.failed.joined(separator: " & "))
+            } else if export.synced.isEmpty {
                 showBanner("AI notes ready for \"\(merged.displayTitle)\"")
             } else {
-                showBanner("AI notes ready · Synced to \(autoSynced.joined(separator: " & "))")
+                showBanner("AI notes ready · Synced to \(export.synced.joined(separator: " & "))")
             }
         } catch {
-            showBanner(error.localizedDescription)
+            guard generationTokens[episodeID] == token else { return }
+            if current.allTurns.isEmpty, episodeDetails[episodeID]?.allTurns.isEmpty == false {
+                showBanner("Transcript ready. AI notes failed: " + error.localizedDescription)
+            } else {
+                showBanner(error.localizedDescription)
+            }
         }
     }
 
     /// Standalone zero-API-key audio transcription (RSS transcript → On-device Apple Speech iOS 26+ → single-key cloud fallback).
     func transcribeOnlyOnDevice(for episodeID: String) async {
-        guard !generatingEpisodeIDs.contains(episodeID) else { return }
+        guard generationTokens[episodeID] == nil else { return }
+        let token = UUID()
+        generationTokens[episodeID] = token
+        generationStatusByEpisode[episodeID] = "Preparing transcription…"
+        defer { finishGeneration(episodeID, token: token) }
+
         if episodeDetails[episodeID] == nil, activeEpisodeDetail?.episodeID == episodeID {
             _ = persistActiveStreamingEpisodeIfNeeded()
         }
@@ -1239,12 +1287,10 @@ final class AppState {
             showBanner("Episode not found.")
             return
         }
-
-        generatingEpisodeIDs.insert(episodeID)
-        generationStatusByEpisode[episodeID] = "Preparing transcription…"
-        defer {
-            generatingEpisodeIDs.remove(episodeID)
-            generationStatusByEpisode.removeValue(forKey: episodeID)
+        guard generationTokens[episodeID] == token else { return }
+        guard current.allTurns.isEmpty else {
+            showBanner("Transcript already available")
+            return
         }
 
         let localAudio = downloads.localFileURL(for: episodeID)
@@ -1253,54 +1299,35 @@ final class AppState {
             localAudioFileURL: localAudio,
             progressHandler: { [weak self] step in
                 Task { @MainActor [weak self] in
+                    guard self?.generationTokens[episodeID] == token else { return }
                     self?.generationStatusByEpisode[episodeID] = step
                 }
             }
         ), !result.turns.isEmpty else {
+            guard generationTokens[episodeID] == token else { return }
             if AudioTranscriptionService.isOnDeviceSpeechSupported {
                 showBanner("Could not transcribe this audio. Try downloading the episode first or check your connection.")
             } else {
-                showBanner("On-device transcription requires iOS 26+, or add a Gemini / Groq / OpenAI key in Settings.")
+                showBanner("Apple Speech is unavailable here. Check the transcription options in Settings.")
             }
             return
         }
 
-        let uniqueSpeakers = Array(Set(result.turns.map(\.speaker))).sorted()
-        let chapters: [EpisodeChapter]
-        if current.notes.chapters.isEmpty {
-            chapters = [
-                EpisodeChapter(
-                    title: "Full Transcript",
-                    time: "00:00",
-                    start: 0,
-                    turns: result.turns
-                )
-            ]
-        } else {
-            let sortedChapters = current.notes.chapters.sorted { ($0.start ?? 0) < ($1.start ?? 0) }
-            var buckets: [[TranscriptTurn]] = Array(repeating: [], count: sortedChapters.count)
-            for turn in result.turns {
-                var targetIdx = 0
-                for (i, ch) in sortedChapters.enumerated() {
-                    if (ch.start ?? 0) <= turn.start + 1 {
-                        targetIdx = i
-                    }
-                }
-                buckets[targetIdx].append(turn)
-            }
-            chapters = sortedChapters.enumerated().map { idx, ch in
-                EpisodeChapter(
-                    title: ch.title,
-                    titleZh: ch.titleZh,
-                    time: ch.time ?? TimeFormatting.formatSeconds(ch.start ?? 0),
-                    start: ch.start ?? 0,
-                    summary: ch.summary,
-                    summaryZh: ch.summaryZh,
-                    turns: buckets[idx]
-                )
-            }
+        guard generationTokens[episodeID] == token else { return }
+        saveTranscript(result, for: current)
+        let sourceLabel: String
+        switch result.source {
+        case "rss_transcript": sourceLabel = "Official RSS transcript loaded"
+        case "on_device_speech": sourceLabel = "On-device transcript ready (\(result.turns.count) lines)"
+        case "gemini_audio": sourceLabel = "Gemini audio transcript ready (\(result.turns.count) lines)"
+        default: sourceLabel = "Transcript ready (\(result.turns.count) lines)"
         }
+        showBanner(sourceLabel)
+    }
 
+    private func saveTranscript(_ result: AudioTranscriptionService.Result, for current: EpisodeDetail) {
+        let uniqueSpeakers = Array(Set(result.turns.map(\.speaker))).sorted()
+        let chapters = Transcript.chapters(current.notes.chapters, with: result.turns)
         let updatedNotes = EpisodeNotes(
             isBilingual: current.notes.isBilingual,
             targetLanguage: current.notes.targetLanguage ?? SharedConfigStore.shared.targetLanguage,
@@ -1318,33 +1345,14 @@ final class AppState {
         )
 
         let updated = current.withUpdatedNotes(updatedNotes, status: current.status == "saved" ? "transcribed" : current.status)
-        let merged = mergeUserClips(into: updated)
-
-        if !merged.isDemo {
-            LocalLibraryStore.shared.saveEpisode(updated)
-            if !localSavedEpisodeIDs.contains(episodeID) {
-                savedEpisodeOrder.insert(episodeID, at: 0)
-            }
-            localSavedEpisodeIDs.insert(episodeID)
-        }
-        episodeDetails[episodeID] = merged
-        if player.currentTrack?.id == episodeID {
-            activeEpisodeDetail = merged
-        }
-        rebuildEpisodeList()
-
-        let sourceLabel: String
-        switch result.source {
-        case "rss_transcript": sourceLabel = "Official RSS transcript loaded"
-        case "on_device_speech": sourceLabel = "On-device transcript ready (\(result.turns.count) lines)"
-        case "gemini_audio": sourceLabel = "Gemini audio transcript ready (\(result.turns.count) lines)"
-        default: sourceLabel = "Transcript ready (\(result.turns.count) lines)"
-        }
-        showBanner(sourceLabel)
+        _ = publishAnalysis(updated)
     }
 
     func deleteLocalEpisode(id: String) {
         guard localSavedEpisodeIDs.contains(id) else { return }
+        generationTokens[id] = nil
+        generationStatusByEpisode[id] = nil
+        shownotesByEpisode[id] = nil
         LocalLibraryStore.shared.deleteEpisode(id: id)
         downloads.deleteDownload(for: id)
         removeFromQueue(episodeID: id)
@@ -1544,6 +1552,9 @@ final class AppState {
 
     private func mergeUserClips(into detail: EpisodeDetail) -> EpisodeDetail {
         let userClips = userClipsByEpisode[detail.episodeID] ?? []
+        if userClips.isEmpty && !detail.notes.highlights.contains(where: { $0.isUserClip == true }) {
+            return detail
+        }
         let baseHighlights = detail.notes.highlights.filter { $0.isUserClip != true }
         let baseIDs = Set(baseHighlights.map(\.id))
         let dedupedClips = userClips.filter { !baseIDs.contains($0.id) }

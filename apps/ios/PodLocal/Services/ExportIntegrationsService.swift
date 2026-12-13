@@ -144,7 +144,7 @@ enum ExportIntegrationsService {
         if opened {
             return ExportOutcome(message: "Opened note in Obsidian")
         }
-        throw IntegrationError.appUnavailable("Obsidian isn't installed on this iPhone. Install Obsidian or pick an iCloud Vault folder in Settings → Export Integrations.")
+        throw IntegrationError.appUnavailable("Obsidian isn't installed on this device. Install Obsidian or pick an iCloud Vault folder in Settings → Export Integrations.")
     }
 
     // MARK: - 2. Notion Direct API (Auto Schema Detection + Rich Native Blocks)
@@ -235,11 +235,9 @@ enum ExportIntegrationsService {
             ]
         }
 
-        let allBlocks = buildNotionBlocks(for: detail)
-        let firstBatch = Array(allBlocks.prefix(95))
-        let overflowBatches = stride(from: 95, to: allBlocks.count, by: 95).map { idx in
-            Array(allBlocks[idx..<min(idx + 95, allBlocks.count)])
-        }
+        let batches = try NotionBlocks.batches(buildNotionBlocks(for: detail))
+        let firstBatch = batches.first ?? []
+        let overflowBatches = batches.dropFirst()
 
         var payload: [String: Any] = [
             "parent": parentDict,
@@ -273,16 +271,28 @@ enum ExportIntegrationsService {
         let pageURL = (createdObj?["url"] as? String).flatMap { URL(string: $0) }
 
         // Append overflow blocks (>95 blocks) in subsequent PATCH calls
-        if let pageID, !overflowBatches.isEmpty {
+        if !overflowBatches.isEmpty {
+            guard let pageID, !pageID.isEmpty,
+                  let appendURL = URL(string: "https://api.notion.com/v1/blocks/\(pageID)/children") else {
+                throw IntegrationError.httpFailure(0, "Incomplete Notion export. No page ID returned.")
+            }
             for batch in overflowBatches {
-                guard let appendURL = URL(string: "https://api.notion.com/v1/blocks/\(pageID)/children") else { break }
+                try await Task.sleep(for: .milliseconds(350))
                 var patchReq = URLRequest(url: appendURL, timeoutInterval: 25)
                 patchReq.httpMethod = "PATCH"
                 patchReq.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
                 patchReq.setValue("2022-06-28", forHTTPHeaderField: "Notion-Version")
                 patchReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                patchReq.httpBody = try? JSONSerialization.data(withJSONObject: ["children": batch])
-                _ = try? await URLSession.shared.data(for: patchReq)
+                patchReq.httpBody = try JSONSerialization.data(withJSONObject: ["children": batch])
+                do {
+                    let (responseData, response) = try await URLSession.shared.data(for: patchReq)
+                    let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    guard (200..<300).contains(code) else {
+                        throw IntegrationError.httpFailure(code, parseNotionError(data: responseData, status: code))
+                    }
+                } catch {
+                    throw IntegrationError.httpFailure(0, "Notion page created, but export is incomplete. " + error.localizedDescription)
+                }
             }
         }
 
@@ -488,27 +498,9 @@ enum ExportIntegrationsService {
             }
         }
 
-        // Optional Full Transcript inside a Toggle block
         if includeTranscript && !d.allTurns.isEmpty {
-            let turnChildren: [[String: Any]] = d.allTurns.prefix(80).map { turn in
-                var line = "[\(turn.time)] \(turn.speaker): \(turn.text)"
-                if includeBilingual, let tr = turn.translation, !tr.isEmpty {
-                    line += "\n\(tr)"
-                }
-                return [
-                    "object": "block",
-                    "type": "paragraph",
-                    "paragraph": ["rich_text": richText(line)]
-                ]
-            }
-            blocks.append([
-                "object": "block",
-                "type": "toggle",
-                "toggle": [
-                    "rich_text": richText("Full Transcript (\(d.allTurns.count) lines)", bold: true),
-                    "children": turnChildren
-                ]
-            ])
+            blocks.append(heading2("Full Transcript (\(d.allTurns.count) lines)"))
+            blocks += NotionBlocks.transcript(d.allTurns, bilingual: includeBilingual)
         }
 
         return blocks
@@ -729,7 +721,7 @@ enum ExportIntegrationsService {
         if opened {
             return ExportOutcome(message: "Opened note in Bear")
         }
-        throw IntegrationError.appUnavailable("Bear isn't installed on this iPhone.")
+        throw IntegrationError.appUnavailable("Bear isn't installed on this device.")
     }
 
     static func openInAnkiMobile(_ detail: EpisodeDetail) async throws -> ExportOutcome {
@@ -772,27 +764,25 @@ enum ExportIntegrationsService {
 
     // MARK: - 6. Auto-Export After AI Synthesis
 
-    static func autoExportIfEnabled(_ detail: EpisodeDetail) async -> [String] {
+    static func autoExportIfEnabled(_ detail: EpisodeDetail) async -> (synced: [String], failed: [String]) {
         let cfg = SharedConfigStore.shared
-        guard cfg.autoExportAfterSynthesis else { return [] }
-
+        guard cfg.autoExportAfterSynthesis else { return ([], []) }
         var synced: [String] = []
-        if cfg.hasObsidianVaultFolder {
-            if (try? await exportToObsidian(detail)) != nil {
-                synced.append("Obsidian")
+        var failed: [String] = []
+        let targets: [(Bool, String, (EpisodeDetail) async throws -> ExportOutcome)] = [
+            (cfg.hasObsidianVaultFolder, "Obsidian", exportToObsidian),
+            (cfg.hasNotionConfigured, "Notion", exportToNotion),
+            (cfg.hasReadwiseConfigured, "Readwise", exportToReadwise)
+        ]
+        for (enabled, name, send) in targets where enabled {
+            do {
+                _ = try await send(detail)
+                synced.append(name)
+            } catch {
+                failed.append(name)
             }
         }
-        if cfg.hasNotionConfigured {
-            if (try? await exportToNotion(detail)) != nil {
-                synced.append("Notion")
-            }
-        }
-        if cfg.hasReadwiseConfigured {
-            if (try? await exportToReadwise(detail)) != nil {
-                synced.append("Readwise")
-            }
-        }
-        return synced
+        return (synced, failed)
     }
 
     // MARK: - Rendering & URL Helpers
