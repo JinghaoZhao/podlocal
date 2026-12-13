@@ -77,14 +77,33 @@ rm -rf "${DEB_ROOT}"
 APPDIR="${DIST_DIR}/PodLocal.AppDir"
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/bin" \
+  "${APPDIR}/usr/lib" \
   "${APPDIR}/usr/share/applications" \
   "${APPDIR}/usr/share/metainfo" \
   "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 
 cp -a "${BUNDLE_DIR}/." "${APPDIR}/usr/bin/"
+
+# Bundle Qt6 xcb helper libraries so the AppImage runs on minimal Linux distros
+# without requiring host libxcb-cursor0 / GTK / WebKit2 packages.
+for pattern in \
+  "libxcb-cursor.so*" \
+  "libxcb-icccm.so*" \
+  "libxcb-image.so*" \
+  "libxcb-keysyms.so*" \
+  "libxcb-render-util.so*" \
+  "libxcb-shape.so*" \
+  "libxcb-xinerama.so*" \
+  "libxcb-xkb.so*" \
+  "libxkbcommon-x11.so*" \
+  "libxkbcommon.so*"; do
+  find /usr/lib/x86_64-linux-gnu -maxdepth 1 -name "${pattern}" -exec cp -a {} "${APPDIR}/usr/lib/" \; 2>/dev/null || true
+done
+
 cat > "${APPDIR}/AppRun" <<'EOF'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "${0}")")"
+export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH:-}"
 exec "${HERE}/usr/bin/PodLocal" "$@"
 EOF
 chmod 755 "${APPDIR}/AppRun"

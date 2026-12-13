@@ -85,7 +85,13 @@ jobs:
             libegl1 \
             libxkbcommon-x11-0 \
             libnss3 \
+            libxcb-icccm4 \
+            libxcb-image0 \
+            libxcb-keysyms1 \
+            libxcb-render-util0 \
+            libxcb-shape0 \
             libxcb-xinerama0 \
+            libxcb-xkb1 \
             libxcb-cursor0 \
             xvfb
 
@@ -126,8 +132,10 @@ jobs:
           timeout 10s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run
           RC=$?
           echo "AppImage xvfb smoke exit code: $RC"
-          # Exit 124 = still running cleanly after 10s (window stayed alive!)
-          test "$RC" -eq 124
+          if [ "$RC" -ne 124 ]; then
+            QT_DEBUG_PLUGINS=1 timeout 8s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run || true
+            exit 1
+          fi
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
