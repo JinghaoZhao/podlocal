@@ -79,6 +79,15 @@ def main() -> int:
     _wait_for_health(url, timeout_s=15.0)
 
     try:
+        if sys.platform.startswith("linux"):
+            # Use bundled Qt6 WebEngine on Linux so AppImage/.deb never depends on host GTK/WebKit2
+            os.environ.setdefault("PYWEBVIEW_GUI", "qt")
+            os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+            os.environ.setdefault(
+                "QTWEBENGINE_CHROMIUM_FLAGS",
+                "--no-sandbox --disable-gpu --disable-dev-shm-usage",
+            )
+
         import webview
 
         window = webview.create_window(
@@ -89,7 +98,10 @@ def main() -> int:
             min_size=(920, 640),
             text_select=True,
         )
-        webview.start(debug=False)
+        start_kwargs = {"debug": False}
+        if sys.platform.startswith("linux"):
+            start_kwargs["gui"] = "qt"
+        webview.start(**start_kwargs)
         _ = window
     finally:
         try:

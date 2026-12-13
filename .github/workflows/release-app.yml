@@ -75,39 +75,43 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install WebKitGTK & packaging tools
+      - name: Install AppImage packaging & headless smoke-test tools
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libgtk-3-dev \
-            libwebkit2gtk-4.0-dev \
-            libgirepository1.0-dev \
-            python3-gi \
-            gir1.2-webkit2-4.0 \
-            libcairo2-dev \
-            pkg-config \
             fuse \
-            libfuse2
+            libfuse2 \
+            libgl1 \
+            libegl1 \
+            libxkbcommon-x11-0 \
+            libnss3 \
+            libxcb-xinerama0 \
+            libxcb-cursor0 \
+            xvfb
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install PodLocal + standalone desktop runtime
+      - name: Install PodLocal + self-contained Qt6 WebEngine desktop runtime
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[whisper]" pywebview "PyGObject<3.52" pyinstaller pillow
+          python -m pip install -e ".[whisper]" pywebview PyQt6 PyQt6-WebEngine qtpy pyinstaller pillow
 
       - name: Generate app icons
         run: python packaging/desktop/build_desktop_assets.py
 
-      - name: Bundle standalone native-window PodLocal (PyInstaller)
+      - name: Bundle standalone native-window PodLocal (PyInstaller + bundled Qt6)
         run: |
           pyinstaller --noconfirm --clean --onedir \
             --name PodLocal \
             --add-data "src/podcast_pipeline/web/static:podcast_pipeline/web/static" \
             --collect-all webview \
+            --collect-all PyQt6 \
+            --hidden-import qtpy \
+            --hidden-import PyQt6.QtWebEngineCore \
+            --hidden-import PyQt6.QtWebEngineWidgets \
             --hidden-import podcast_pipeline.web.server \
             packaging/desktop/podlocal_desktop.py
 
@@ -115,6 +119,15 @@ jobs:
         run: |
           chmod +x packaging/desktop/build_linux_packages.sh
           bash packaging/desktop/build_linux_packages.sh
+
+      - name: Smoke-test AppImage startup offline under Xvfb
+        run: |
+          set +e
+          timeout 10s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run
+          RC=$?
+          echo "AppImage xvfb smoke exit code: $RC"
+          # Exit 124 = still running cleanly after 10s (window stayed alive!)
+          test "$RC" -eq 124
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4

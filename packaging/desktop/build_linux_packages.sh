@@ -62,7 +62,7 @@ Section: sound
 Priority: optional
 Architecture: amd64
 Maintainer: Jinghao Zhao <https://github.com/JinghaoZhao/podlocal>
-Depends: libgtk-3-0, libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37
+Depends: libgl1, libxkbcommon-x11-0, libnss3
 Description: Open-source local-first AI podcast client and knowledge base
  Standalone desktop application for local podcast transcription, bilingual
  notes, cross-episode Ask Your Library search, and 11 PKM exports.
