@@ -97,7 +97,7 @@ jobs:
       - name: Install PodLocal + standalone desktop runtime
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[whisper]" pywebview PyGObject pyinstaller pillow
+          python -m pip install -e ".[whisper]" pywebview "PyGObject<3.52" pyinstaller pillow
 
       - name: Generate app icons
         run: python packaging/desktop/build_desktop_assets.py
