@@ -16,7 +16,7 @@
 
 **English** | [简体中文](./README_CN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
-<h3><a href="https://podlocal.madvincent.app/">🚀 Try Live Interactive Demo</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 Join iOS Public Beta (TestFlight) →</a></h3>
+<h3><a href="https://podlocal.madvincent.app/demo/">🚀 Try Live Sample Note (Zero Install)</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 Join iOS &amp; macOS Beta (TestFlight) →</a></h3>
 
 </div>
 
@@ -24,9 +24,11 @@
 
 **PodLocal** turns any podcast into a fast, private, searchable knowledge base — **100% local and self-hosted**, with **zero monthly subscriptions**, **zero cloud transcription APIs**, and **zero vendor lock-in**.
 
-### What's New in `v0.4.0` — AI-Native Global Podcast Client
+### What's New in `v0.6.1` — Native Desktop Apps, Zero-Token Cross-Platform Diarization & Raycast
 
-- **Download & Run Everywhere**: Double-clickable macOS **`PodLocal.app`** (`PodLocal-macOS-AppleSilicon.zip` on [Releases](https://github.com/JinghaoZhao/podlocal/releases)), 1-line `install.sh`, zero-clone `uvx`, multi-arch **Docker** (`linux/amd64` + `linux/arm64` + `--profile ollama`), **Mobile PWA** (Lock Screen `MediaSession`), and native **SwiftUI iOS App** (`apps/ios/`, [**Join Public TestFlight Beta →**](https://testflight.apple.com/join/AHvpt3Fr)).
+- **Native Compiled Installers (Zero Browser Popups, Zero Gatekeeper Warnings)**: Apple-notarized Universal SwiftUI **`PodLocal-macOS-Universal.dmg`** (`arm64 + x86_64`), **Windows x64** (`PodLocal-Windows-x64-Setup.exe`), **Linux x86_64** (`PodLocal-x86_64.AppImage` & `.deb` with bundled Qt6), **macOS + iOS/iPadOS TestFlight** ([**Join Public Beta →**](https://testflight.apple.com/join/AHvpt3Fr)), 1-line `install.sh`, zero-clone `uvx`, and multi-arch **Docker** (`linux/amd64` + `linux/arm64` + `--profile ollama`).
+- **Zero-Token Diarization Everywhere**: CoreML **Senko** on Apple Silicon + **sherpa-onnx** (Pyannote 3.0 ONNX + 3D-Speaker ERes2Net) on Linux/Windows/Docker — zero `HF_TOKEN`, zero gated approvals.
+- **Raycast & Apple Shortcuts**: Capture any podcast URL or query your entire library straight from Raycast (`integrations/raycast/`) or Siri / Apple Shortcuts.
 - **Built-in Podcast Search & Universal Inputs**: Discover any show via Apple iTunes right inside PodLocal (`🔍 Discover` or `podlocal search`), subscribe via RSS / OPML auto-watch (`podlocal watch`), or paste links from **Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Podbean, Castbox, Transistor, Buzzsprout, Snipd, YouTube, Xiaoyuzhou, RSS, and local audio**.
 - **14 AI Platforms Visual Setup (`⚙️ Settings` / `⌘,`)**: 1-click presets & direct API key links for **Ollama (Free Local), Google Gemini (Free Tier), Groq (Ultra-Fast Free Tier), OpenRouter (300+ models), OpenAI, Anthropic, xAI Grok, Together AI, Mistral AI, DeepSeek, SiliconFlow, LM Studio, vLLM/MLX-LM/llama.cpp, and Custom** — with live **`Test Connection`** and masked `0600` local storage (`~/.podlocal/config.json`).
 - **Universal 9-Language Bilingual Mode (`--target-lang`)**: Optional side-by-side translation to **English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português**, or clean **Monolingual (`none`)** — ideal for international podcast research and language immersion.
@@ -37,7 +39,7 @@
 
 ## Interactive Web Reader Preview
 
-> **[Launch the Live Interactive Demo →](https://podlocal.madvincent.app/)** *(zero install — explore `⚙️ Settings` presets, **Ask This Episode (`⌘J`)** with clickable `[MM:SS]` citations, synced audio, dynamic multi-language toggle, collapsible Mindmap, `⌘K` search, and 1-click Obsidian/Notion/Logseq/Anki/Readwise/Tana exports right in your browser!)*
+> **[Open a Real Playable Sample Note →](https://podlocal.madvincent.app/demo/)** *(zero install — explore a real bundled PodLocal episode with bilingual EN/中文 toggle, clickable `[MM:SS]` audio scrubbing, collapsible Mindmap, offline Ask This Episode search, and 1-click `.md` / `notes.json` download right in your browser!)*
 
 <div align="center">
   <img src="./assets/webui-reader.png" alt="PodLocal Interactive Web Reader — Light Mode with Synced Audio Player and Bilingual Notes" width="100%" />
@@ -59,7 +61,7 @@ Download the compiled installer for your OS from the latest [GitHub Release](htt
 | **macOS (Apple Silicon & Intel)** | **[`PodLocal-macOS-Universal.dmg`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg)** | Native SwiftUI Universal `.app` — **Developer ID signed & Apple Notarized** (zero Gatekeeper warning, zero browser redirect) |
 | **macOS & iOS / iPadOS Beta** | **[Join Apple TestFlight →](https://testflight.apple.com/join/AHvpt3Fr)** | Official Apple-signed native SwiftUI app for iPhone, iPad & Mac |
 | **Windows (x64)** | **[`PodLocal-Windows-x64-Setup.exe`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Windows-x64-Setup.exe)** | Standalone native-window desktop installer (WebView2, zero Python required) |
-| **Linux (x86_64)** | **[`.AppImage`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-x86_64.AppImage)** · **[`.deb`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Linux-x86_64.deb)** | Standalone native-window desktop app (WebKitGTK, Ubuntu 22.04+ glibc, zero Python required) |
+| **Linux (x86_64)** | **[`.AppImage`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-x86_64.AppImage)** · **[`.deb`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Linux-x86_64.deb)** | Standalone native-window desktop app (bundled PyQt6 + QtWebEngine, Ubuntu 22.04+ glibc, zero Python required) |
 
 ### 2. Zero-Clone 1-Liner (`uvx` — macOS / Linux)
 Try the full interactive Web Reader in seconds with zero `git clone` and zero venv setup:

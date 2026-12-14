@@ -16,7 +16,7 @@
 
 [English](./README.md) | **简体中文** | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
-<h3><a href="https://podlocal.madvincent.app/">🚀 在线交互式 Demo（零安装）</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 加入 iOS 公开测试（TestFlight）→</a></h3>
+<h3><a href="https://podlocal.madvincent.app/demo/">🚀 在线查看真实笔记示例（零安装）</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 加入 iOS / macOS 公测（TestFlight）→</a></h3>
 
 </div>
 
@@ -24,9 +24,11 @@
 
 **PodLocal** 把完整的 **Podwise / Snipd** 体验搬到你自己的设备与私有服务器 —— **零月费订阅、零云端语音 API、零 HuggingFace Token、零平台锁定**。
 
-### `v0.4.0` 全新升级亮点
+### `v0.6.1` 全新升级亮点
 
-- **开箱即用，全端覆盖**：提供 **macOS 双击即用 `PodLocal.app`**（在 [Releases](https://github.com/JinghaoZhao/podlocal/releases) 下载 `PodLocal-macOS-AppleSilicon.zip`）、一行 `install.sh`、零克隆 `uvx`、多架构 **Docker**（`linux/amd64` + `linux/arm64` + `--profile ollama`）、**移动端 PWA**（支持锁屏播放控制），以及原生 **SwiftUI iOS 客户端**（`apps/ios/`，[**立即加入 TestFlight 公测 →**](https://testflight.apple.com/join/AHvpt3Fr)）。
+- **全平台原生独立安装包（零安全拦截、不弹浏览器）**：提供苹果开发者公证的通用版 **`PodLocal-macOS-Universal.dmg`**（Apple Silicon + Intel）、**Windows `.exe`**、**Linux `.AppImage` / `.deb`**（内置 Qt6）、**iOS / macOS TestFlight 公测**（[**立即加入 →**](https://testflight.apple.com/join/AHvpt3Fr)）、一行 `install.sh`、零克隆 `uvx` 与多架构 **Docker**（`linux/amd64` + `linux/arm64` + `--profile ollama`）。
+- **全平台零 Token 说话人分离**：Apple Silicon 原生 CoreML **Senko** + Linux/Windows/Docker 端 **sherpa-onnx**（Pyannote 3.0 ONNX + 3D-Speaker ERes2Net），全程零 `HF_TOKEN`。
+- **Raycast & Apple Shortcuts 集成**：支持通过 Raycast Script Commands（`integrations/raycast/`）或 Siri 快捷指令一键收录播客或向播客库提问。
 - **内置播客搜索 + 全平台输入**：在界面内直接搜索全球与中文播客（`🔍 Discover` 或 `podlocal search "硅谷101"`）、导入 OPML 开启 `podlocal watch` 自动追更，同时支持 **小宇宙、Apple Podcasts、Spotify、Overcast、Pocket Casts、Castro、Substack、Podbean、Castbox、Transistor、Buzzsprout、Snipd、YouTube、RSS 及本地音频**。
 - **14 家 AI 平台可视化一键配置（`⚙️ Settings` / `⌘,`）**：无需手改环境变量，点选即可切换 **Ollama（免费本地）、DeepSeek、硅基流动 SiliconFlow（国内友好免费额度）、Google Gemini（免费额度）、Groq、OpenRouter（300+ 模型）、OpenAI、Anthropic (Claude)、xAI (Grok)、Together AI、Mistral、LM Studio、vLLM/MLX-LM、自定义接口**，内置免费 Key 申请入口与 **实时「测试连接」**。
 - **9 种语言通用双语精读（`--target-lang`）**：英文播客自动呈现 Podwise 标志性的 **紫底 `purple_bg` 中英双语对照**，同样支持翻译为 **日本語、한국어、Español、Français、Deutsch、Português、English** 或纯单语模式（`none`）。
@@ -37,7 +39,7 @@
 
 ## 交互式 Web 阅读器预览
 
-> **[点击在线体验交互式 Demo →](https://podlocal.madvincent.app/)** *（无需安装，直接在浏览器体验 `⚙️ Settings` 14 家 AI 预设、**Ask This Episode（`⌘J`）** 带时间戳跳转的播客问答、同步音频播放、中英双语紫底切换、折叠思维导图、`⌘K` 全文搜索与 11 种导出！）*
+> **[点击打开真实可播放的示例笔记 →](https://podlocal.madvincent.app/demo/)** *（零安装，直接在浏览器体验完整内置双语单集笔记、点击 `[MM:SS]` 时间戳音频跳转、中英双语紫底切换、折叠思维导图、离线关键词溯源搜索与一键下载 `.md` / `notes.json`！）*
 
 <div align="center">
   <img src="./assets/webui-reader.png" alt="PodLocal 交互式 Web 阅读器 — 浅色模式（同步音频播放器 + 中英双语紫底摘要）" width="100%" />
@@ -51,8 +53,12 @@
 
 ## 下载与运行
 
-### 1. macOS Apple Silicon 客户端（双击即用，无需敲命令）
-前往最新 [GitHub Release](https://github.com/JinghaoZhao/podlocal/releases) 下载 **`PodLocal-macOS-AppleSilicon.zip`**，解压后直接双击 **`PodLocal.app`**，即可自动启动本地服务并打开浏览器 `http://127.0.0.1:8765`。
+### 1. 原生桌面安装包（独立窗口，零安全拦截）
+前往最新 [GitHub Release](https://github.com/JinghaoZhao/podlocal/releases/latest) 直接下载对应平台安装包：
+- **macOS (Apple Silicon & Intel)**：[`PodLocal-macOS-Universal.dmg`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg)（原生 SwiftUI 通用应用，已获苹果 Developer ID 签名与公证，双击即用不弹浏览器）
+- **iOS / iPadOS / macOS 公测**：[加入 Apple TestFlight →](https://testflight.apple.com/join/AHvpt3Fr)
+- **Windows (x64)**：[`PodLocal-Windows-x64-Setup.exe`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Windows-x64-Setup.exe)（独立桌面窗口，免装 Python）
+- **Linux (x86_64)**：[`.AppImage`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-x86_64.AppImage) · [`.deb`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Linux-x86_64.deb)（内置 Qt6 独立窗口，兼容 Ubuntu 22.04+）
 
 ### 2. 零克隆一行体验（`uvx` — macOS / Linux）
 无需 `git clone`、无需手动建虚拟环境，一行命令立刻在本地体验完整阅读器：

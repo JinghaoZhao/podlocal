@@ -14,7 +14,7 @@
 
 [English](./README.md) | [简体中文](./README_CN.md) | **日本語** | [한국어](./README_KO.md)
 
-<h3><a href="https://podlocal.madvincent.app/">🚀 インタラクティブ Demo を試す</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 iOS パブリックベータ (TestFlight) →</a></h3>
+<h3><a href="https://podlocal.madvincent.app/demo/">🚀 実際のサンプルノートを見る（インストール不要）</a> &nbsp;·&nbsp; <a href="https://testflight.apple.com/join/AHvpt3Fr">📱 iOS パブリックベータ (TestFlight) →</a></h3>
 
 </div>
 
