@@ -165,6 +165,7 @@
 
         <nav class="nav-links" aria-label="Primary">
           <a href="#story">体验</a>
+          <a href="../demo/">示例笔记</a>
           <a href="#compare">对比</a>
           <a href="#start">下载</a>
         </nav>
@@ -207,7 +208,18 @@
           </div>
 
           <a class="nav-cta" href="#start">免费下载</a>
+          <button type="button" class="nav-menu-toggle" data-nav-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="打开菜单"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
         </div>
+      </div>
+      <div class="mobile-drawer" id="mobile-drawer" hidden>
+        <nav class="mobile-drawer-links" aria-label="Mobile">
+          <a href="#story">核心体验</a>
+          <a href="../demo/" class="drawer-highlight">查看真实笔记示例 →</a>
+          <a href="#compare">功能对比</a>
+          <a href="#start">免费下载</a>
+          <a href="../support/#iphone-ai-setup">iPhone 配置指南</a>
+          <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </nav>
       </div>
     </header>
 
@@ -218,8 +230,9 @@
             <h1 class="hero-title">听过的好播客，再也不忘。</h1>
             <p class="hero-sub">在你的 Mac 与 iPhone 上私密整理核心要点、双语字幕与原声时间戳笔记，永久免费无需订阅。</p>
             <div class="hero-actions">
-              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">免费下载 Mac 版</a>
-              <a class="btn-secondary" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">加入 iOS TestFlight 公测</a>
+              <a class="btn-primary" data-cta="mac" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">免费下载 Mac 版</a>
+              <a class="btn-secondary" data-cta="ios" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">加入 iOS TestFlight 公测</a>
+              <a class="btn-tertiary" data-cta="demo" href="../demo/">查看真实笔记示例</a>
             </div>
           </div>
         </div>
@@ -287,6 +300,7 @@
                     <button type="button" class="ts-btn" data-ts="12:40">12:40 留住三条收获</button>
                     <button type="button" class="ts-btn" data-ts="27:15">27:15 守住清晨专注</button>
                   </div>
+                  <p class="panel-demo-hint">交互预览 · <a class="inline-link" href="../demo/">打开带原声播放的完整示例笔记 →</a></p>
                 </div>
                 <script type="application/json" id="ask-data">[{"pill": "三个日常习惯", "answer": "守住早晨最安静的前两小时，听完播客立刻记下三条核心收获，每天下午不带手机散步二十分钟。", "cites": [{"time": "12:40", "label": "12:40 留住三条收获"}, {"time": "27:15", "label": "27:15 守住清晨专注"}]}, {"pill": "如何避免透支", "answer": "倦怠往往不是因为努力，而是注意力被撕碎且看不到终点。中午之前，只聚焦完成一件真正重要的事。", "cites": [{"time": "34:12", "label": "34:12 注意力碎片化"}, {"time": "38:50", "label": "38:50 设定清晰终点"}]}, {"pill": "核心总结", "answer": "你缺的不是更多播客，而是把已经打动你的灵感稳稳留下来，让好想法在时间里慢慢复利。", "cites": [{"time": "04:15", "label": "04:15 开篇核心观点"}, {"time": "52:30", "label": "52:30 结尾行动建议"}]}]</script>
               </div>
@@ -321,7 +335,7 @@
                 </tr>
                 <tr>
                   <th scope="row">隐私安全</th>
-                  <td class="col-us">全部留在本地设备</td>
+                  <td class="col-us">端侧本地转写；Mac 支持全本地 AI，iPhone 可填自有 Key</td>
                   <td>上传云端服务器</td>
                   <td>上传云端服务器</td>
                 </tr>
@@ -353,11 +367,11 @@
         <div class="container">
           <div class="band-head reveal">
             <h2 class="band-title">Mac 与 iPhone，免费开始。</h2>
-            <p class="band-sub">无需注册账号，无需绑定银行卡，打开就能用。</p>
+            <p class="band-sub">无需注册账号、无需绑卡。内置示例与端侧转写开箱即用；iPhone 独立生成自有节目 AI 笔记需粘贴免费 Gemini/Groq Key（约 2 分钟）——<a class="inline-link" href="../support/#iphone-ai-setup">查看 3 步图文指南 →</a></p>
           </div>
 
           <div class="start-grid">
-            <article class="start-card is-primary reveal">
+            <article class="start-card is-primary reveal" data-card="mac">
               <div>
                 <h3>Mac 免费桌面版</h3>
                 <p>下载后双击即可使用，在你的 Mac 上私密整理长播客，一小时节目不到一分钟生成完整笔记。</p>
@@ -365,7 +379,7 @@
               <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">免费下载 Mac 版</a>
             </article>
 
-            <article class="start-card reveal">
+            <article class="start-card reveal" data-card="ios">
               <div>
                 <h3>iPhone 随身版</h3>
                 <p>通勤路上也能边听边看双语字幕，轻点一下即可收藏金句片段，随时随地回听灵感。</p>
@@ -396,7 +410,7 @@
 
             <details class="faq-item reveal">
               <summary class="faq-q">普通用户不会写代码，也能轻松上手吗？</summary>
-              <p class="faq-a">完全没问题。在 Mac 上下载安装包后双击即可使用，在 iPhone 上也能直接随身收听与收藏金句，无需任何代码或复杂配置。</p>
+              <p class="faq-a">完全没问题。Mac 下载苹果公证安装包双击即用，转写与可选本地 Ollama 笔记均在本机完成。iPhone 打开即可听播客、体验内置完整示例并使用端侧 Apple Speech 转写；若在无 Mac 服务器时为新节目生成 AI 摘要，只需在设置中粘贴一次免费 Gemini 或 Groq Key（<a class="inline-link" href="../support/#iphone-ai-setup">2 分钟配置指南 →</a>）。</p>
             </details>
 
             <details class="faq-item reveal">
@@ -406,7 +420,7 @@
 
             <details class="faq-item reveal">
               <summary class="faq-q">我的录音和笔记会被上传吗？安全吗？</summary>
-              <p class="faq-a">不会。你的收听记录、转写文稿和个人笔记默认全部保存在本地设备中，无需注册账号，也没有任何追踪收集；随时可以一键导出到你常用的笔记软件。</p>
+              <p class="faq-a">你的音频、文稿与笔记保存在本地设备中，无需账号且零追踪。Mac 可配合本地 Ollama 实现 100% 离线 AI 总结；iPhone 独立模式若填写自有 Gemini/Groq Key，文稿会由手机直连你选择的模型服务商（绝不经过 PodLocal 服务器），并可随时导出到 Notion、Obsidian 等工具。</p>
             </details>
           </div>
         </div>

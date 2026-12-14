@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Sample Note — PodLocal Interactive Web Demo</title>
+  <meta name="description" content="Try a real read-only PodLocal episode note right in your browser: bilingual EN/ZH toggle, clickable timestamps with playable audio preview, interactive mindmap, offline Ask This Episode search, and Markdown export." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/demo/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta name="theme-color" content="#07111c" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Live Sample Note — PodLocal Interactive Web Demo" />
+  <meta property="og:description" content="Explore a real PodLocal bundled episode note with zero install: takeaways, bilingual EN/ZH reading, mindmap, glossary, offline Q&A search, and timestamped audio playback." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/demo/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/og-card.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07111c;
+      --bg-deep: #040b12;
+      --surface: rgba(11, 25, 40, 0.78);
+      --surface-elev: rgba(15, 34, 54, 0.92);
+      --border: rgba(218, 234, 248, 0.13);
+      --border-strong: rgba(232, 184, 102, 0.42);
+      --text: #f5f3ee;
+      --text-muted: #a9bccd;
+      --accent: #e8b866;
+      --accent-hover: #f3c97c;
+      --accent-ink: #07111c;
+      --accent-tint: rgba(232, 184, 102, 0.14);
+      --zh-bg: rgba(139, 92, 246, 0.11);
+      --zh-border: rgba(167, 139, 250, 0.28);
+      --zh-text: #dfd5ff;
+      --font-display: "Bricolage Grotesque", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      --font-body: "Inter", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      --radius: 18px;
+      --radius-sm: 10px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font-body); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding-bottom: 112px;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(21, 56, 79, 0.42), transparent 65%),
+        radial-gradient(ellipse 50% 40% at 90% 80%, rgba(232, 184, 102, 0.06), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; color: inherit; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(7, 17, 28, 0.88);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+    }
+    .topbar-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: -0.025em;
+      flex-shrink: 0;
+    }
+    .brand-badge {
+      font-family: var(--font-body);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-tint);
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+    }
+    .top-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+    .top-links a:hover { color: var(--text); }
+    .top-cta {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 0.875rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 180ms var(--ease);
+    }
+    .top-cta:hover { background: var(--accent-hover); }
+
+    .shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 40px;
+    }
+
+    .demo-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: rgba(14, 34, 52, 0.72);
+      border: 1px solid var(--border-strong);
+      margin-bottom: 24px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+    .demo-banner strong { color: var(--text); }
+    .ep-switcher {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(4, 11, 18, 0.7);
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+    .ep-tab {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.825rem;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+    .ep-tab.is-active {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .ep-hero {
+      display: grid;
+      grid-template-columns: 152px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+      padding: 26px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+    .ep-cover {
+      width: 152px;
+      height: 152px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      object-fit: cover;
+    }
+    .ep-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      font-size: 0.875rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .ep-meta-muted { color: var(--text-muted); font-weight: 500; }
+    .ep-title {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2.1rem);
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+    }
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tag-chip {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(245, 243, 238, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .hero-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .seg-control {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 11px;
+      background: rgba(4, 11, 18, 0.68);
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.825rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+    .seg-btn.is-active {
+      background: var(--accent-tint);
+      color: var(--accent);
+    }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(7, 17, 28, 0.65);
+      color: var(--text);
+      font-size: 0.825rem;
+      font-weight: 500;
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+    .action-btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(18, 40, 62, 0.85);
+    }
+
+    .section-nav {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 8px;
+      padding: 6px 0 18px;
+      scrollbar-width: none;
+    }
+    .section-nav::-webkit-scrollbar { display: none; }
+    .jump-pill {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(11, 25, 40, 0.62);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: border-color 160ms var(--ease), color 160ms var(--ease);
+    }
+    .jump-pill:hover { color: var(--accent); border-color: var(--border-strong); }
+
+    .card {
+      padding: 26px 28px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .card h2 {
+      margin: 0 0 16px;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .count-badge {
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(245, 243, 238, 0.06);
+      border: 1px solid var(--border);
+    }
+
+    .orig-text { margin: 0; color: var(--text); }
+    .orig-text + .orig-text { margin-top: 12px; }
+    .zh-block {
+      margin: 10px 0 0;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--zh-bg);
+      border-left: 3px solid var(--zh-border);
+      color: var(--zh-text);
+      font-size: 0.95rem;
+      line-height: 1.72;
+    }
+    body[data-view="orig"] .zh-block { display: none; }
+    body[data-view="zh"] .has-zh .orig-text { display: none; }
+    body[data-view="zh"] .has-zh .zh-block { margin-top: 0; }
+
+    .takeaway-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .takeaway-item {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .takeaway-item:last-child { padding-bottom: 0; border-bottom: 0; }
+    .takeaway-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--accent-tint);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .highlight-list { display: flex; flex-direction: column; gap: 14px; }
+    .highlight-item {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: rgba(4, 11, 18, 0.45);
+      border: 1px solid var(--border);
+    }
+    .highlight-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .speaker-name {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .ts-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--accent-tint);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 140ms var(--ease);
+    }
+    .ts-chip:hover, .ts-chip.is-playing {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* Interactive Offline Ask Box */
+    .ask-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .ask-input {
+      flex: 1;
+      min-width: 0;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(4, 11, 18, 0.65);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    .ask-input:focus { border-color: var(--accent); outline: none; }
+    .ask-submit {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 11px;
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+    .ask-suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .suggest-pill {
+      border: 1px solid var(--border);
+      background: rgba(245, 243, 238, 0.05);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: border-color 160ms var(--ease), color 160ms var(--ease);
+    }
+    .suggest-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .ask-results { display: flex; flex-direction: column; gap: 10px; }
+    .ask-hit {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(4, 11, 18, 0.55);
+      border: 1px solid var(--border);
+    }
+    .ask-hit-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+      font-size: 0.85rem;
+    }
+    .ask-note { font-size: 0.85rem; color: var(--text-muted); margin: 0 0 12px; }
+
+    /* Mindmap */
+    .mindmap-part {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(4, 11, 18, 0.42);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .mindmap-part summary {
+      padding: 14px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mindmap-part summary::-webkit-details-marker { display: none; }
+    .mindmap-part summary::after { content: "+"; color: var(--accent); font-size: 1.15rem; }
+    .mindmap-part[open] summary::after { content: "−"; }
+    .mindmap-body { padding: 0 16px 16px; border-top: 1px solid var(--border); }
+    .mm-chap { margin-top: 14px; }
+    .mm-chap-title { font-weight: 600; color: var(--accent); font-size: 0.95rem; margin-bottom: 6px; }
+    .mm-bullets { margin: 0; padding-left: 18px; color: var(--text-muted); font-size: 0.92rem; }
+    .mm-bullets li { margin-bottom: 6px; }
+
+    /* Q&A and Glossary */
+    .qa-item {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .qa-item:first-child { padding-top: 0; }
+    .qa-item:last-child { padding-bottom: 0; border-bottom: 0; }
+    .qa-q { font-weight: 600; color: var(--text); margin-bottom: 8px; }
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .gloss-card {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(4, 11, 18, 0.48);
+      border: 1px solid var(--border);
+    }
+    .gloss-term { font-weight: 700; color: var(--accent); margin-bottom: 4px; font-size: 0.95rem; }
+    .gloss-desc { margin: 0; font-size: 0.88rem; color: var(--text-muted); }
+
+    /* Transcript */
+    .transcript-filter {
+      width: 100%;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(4, 11, 18, 0.65);
+      color: var(--text);
+      font-size: 0.92rem;
+      margin-bottom: 18px;
+      font-family: inherit;
+    }
+    .chapter-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(232, 184, 102, 0.08);
+      border: 1px solid var(--border-strong);
+      margin: 22px 0 12px;
+    }
+    .chapter-head:first-of-type { margin-top: 0; }
+    .chapter-title { font-weight: 700; font-size: 0.98rem; color: var(--text); }
+    .turn-row {
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
+    }
+    .turn-row + .turn-row { margin-top: 6px; }
+    .turn-row.is-active {
+      background: rgba(232, 184, 102, 0.09);
+      border-color: var(--border-strong);
+    }
+    .turn-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    /* Bottom Install CTA */
+    .install-card {
+      padding: 26px 28px;
+      border-radius: var(--radius);
+      background: rgba(14, 34, 52, 0.82);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .install-card h3 { margin: 0 0 6px; font-family: var(--font-display); font-size: 1.3rem; }
+    .install-card p { margin: 0; color: var(--text-muted); font-size: 0.95rem; max-width: 52ch; }
+    .install-card a.inline-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .install-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn-brass {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(7, 17, 28, 0.65);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    /* Sticky Real Audio Bar */
+    .player-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      background: rgba(6, 15, 25, 0.94);
+      border-top: 1px solid var(--border-strong);
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
+      padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .player-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+    }
+    .play-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 1rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .player-mid { min-width: 0; }
+    .player-caption {
+      font-size: 0.82rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 5px;
+    }
+    .player-caption span { color: var(--text-muted); }
+    .scrub-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .scrub-range {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .speed-btn {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(11, 25, 40, 0.7);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 720px) {
+      .top-links { display: none; }
+      .ep-hero { grid-template-columns: 1fr; padding: 20px; }
+      .ep-cover { width: 108px; height: 108px; }
+      .card { padding: 20px 18px; }
+      .ask-form { flex-direction: column; }
+      .install-btns [data-dl="ios"] { order: 1; background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+      .install-btns [data-dl="mac"] { order: 2; background: rgba(7, 17, 28, 0.65); color: var(--text); border: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body data-view="bilingual">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <img src="../icon.svg" alt="" width="24" height="24" />
+        <span>PodLocal</span>
+        <span class="brand-badge">Live Sample</span>
+      </a>
+      <nav class="top-links" aria-label="Primary">
+        <a href="../">Home</a>
+        <a href="../support/#iphone-ai-setup">iPhone Setup</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+      <a class="top-cta" href="../#start">Get PodLocal</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="demo-banner">
+      <div>
+        <strong>Zero-install read-only sample</strong> — generated directly from PodLocal's bundled demo note JSON. Click any timestamp to jump and play the audio preview, toggle languages, or search offline.
+      </div>
+      <div class="ep-switcher" role="tablist" aria-label="Choose demo episode">
+        <button type="button" role="tab" class="ep-tab is-active" aria-selected="true" data-ep="demo-apple-silicon-local-podwise">EN + 中文 (55:57)</button>
+        <button type="button" role="tab" class="ep-tab" aria-selected="false" data-ep="demo-mlx-edge-agents-zh">中文单集 (42:18)</button>
+      </div>
+    </div>
+
+    <section class="ep-hero" id="ep-hero">
+      <img class="ep-cover" id="ep-cover" alt="Episode cover artwork" />
+      <div>
+        <div class="ep-meta-row">
+          <span id="ep-podcast">Silicon &amp; Signal</span>
+          <span class="ep-meta-muted" id="ep-duration">55:57</span>
+          <span class="ep-meta-muted" id="ep-speakers"></span>
+        </div>
+        <h1 class="ep-title" id="ep-title">Loading sample episode…</h1>
+        <div class="tag-row" id="ep-tags"></div>
+        <div class="hero-controls">
+          <div class="seg-control" id="view-toggle" role="tablist" aria-label="Reading language mode">
+            <button type="button" role="tab" class="seg-btn is-active" aria-selected="true" data-set-view="bilingual">Bilingual</button>
+            <button type="button" role="tab" class="seg-btn" aria-selected="false" data-set-view="orig">English</button>
+            <button type="button" role="tab" class="seg-btn" aria-selected="false" data-set-view="zh">中文</button>
+          </div>
+          <button type="button" class="action-btn" id="btn-export-md">↓ Sample Markdown (.md)</button>
+          <button type="button" class="action-btn" id="btn-export-json">↓ Raw notes.json</button>
+        </div>
+      </div>
+    </section>
+
+    <nav class="section-nav" aria-label="Note sections">
+      <a class="jump-pill" href="#summary">Summary</a>
+      <a class="jump-pill" href="#takeaways">Takeaways</a>
+      <a class="jump-pill" href="#highlights">Highlights</a>
+      <a class="jump-pill" href="#ask">Ask Episode</a>
+      <a class="jump-pill" href="#mindmap">Mindmap</a>
+      <a class="jump-pill" href="#qa">Q&amp;A</a>
+      <a class="jump-pill" href="#glossary">Glossary</a>
+      <a class="jump-pill" href="#transcript">Transcript</a>
+    </nav>
+
+    <section class="card" id="summary">
+      <h2>Executive Summary</h2>
+      <div id="summary-body"></div>
+    </section>
+
+    <section class="card" id="takeaways">
+      <h2>Key Takeaways <span class="count-badge" id="takeaway-count"></span></h2>
+      <ol class="takeaway-list" id="takeaway-list"></ol>
+    </section>
+
+    <section class="card" id="highlights">
+      <h2>Timestamped Highlights <span class="count-badge" id="highlight-count"></span></h2>
+      <div class="highlight-list" id="highlight-list"></div>
+    </section>
+
+    <section class="card" id="ask">
+      <h2>Ask This Episode <span class="count-badge">100% Offline Search</span></h2>
+      <p class="ask-note">Try searching this note completely offline right here in your browser (just like PodLocal's zero-API-key offline BM25 search), then click any citation chip to jump straight to that moment.</p>
+      <form class="ask-form" id="ask-form">
+        <input class="ask-input" id="ask-input" type="search" placeholder="Ask about Senko, unified memory, HF_TOKEN, Obsidian, batching…" aria-label="Search this episode" />
+        <button type="submit" class="ask-submit">Search</button>
+      </form>
+      <div class="ask-suggestions" id="ask-suggestions"></div>
+      <div class="ask-results" id="ask-results"></div>
+    </section>
+
+    <section class="card" id="mindmap">
+      <h2>Interactive Mindmap</h2>
+      <div id="mindmap-body"></div>
+    </section>
+
+    <section class="card" id="qa">
+      <h2>Deep Q&amp;A <span class="count-badge" id="qa-count"></span></h2>
+      <div id="qa-body"></div>
+    </section>
+
+    <section class="card" id="glossary">
+      <h2>Key Terms &amp; Glossary <span class="count-badge" id="glossary-count"></span></h2>
+      <div class="glossary-grid" id="glossary-grid"></div>
+    </section>
+
+    <section class="card" id="transcript">
+      <h2>Chaptered Transcript <span class="count-badge" id="turn-count"></span></h2>
+      <input class="transcript-filter" id="transcript-filter" type="search" placeholder="Filter transcript by keyword or speaker…" aria-label="Filter transcript" />
+      <div id="transcript-body"></div>
+    </section>
+
+    <section class="install-card">
+      <div>
+        <h3>Want this on your own podcasts?</h3>
+        <p>Free on Mac (notarized `.dmg`, 100% local transcription &amp; optional local Ollama notes) and iPhone (bundled demos &amp; on-device Apple Speech work with no key; AI notes on your own episodes use your own free Gemini/Groq key — <a class="inline-link" href="../support/#iphone-ai-setup">3-step iPhone guide →</a>).</p>
+      </div>
+      <div class="install-btns">
+        <a class="btn-brass" data-dl="mac" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">Download for Mac</a>
+        <a class="btn-ghost" data-dl="ios" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">Join iOS TestFlight</a>
+      </div>
+    </section>
+  </main>
+
+  <div class="player-dock" role="region" aria-label="Sample audio player">
+    <div class="player-inner">
+      <button type="button" class="play-btn" id="play-toggle" aria-label="Play audio preview">▶</button>
+      <div class="player-mid">
+        <div class="player-caption" id="player-caption">
+          Ready · <span>Click any [MM:SS] chip above to seek &amp; play the bundled acoustic preview</span>
+        </div>
+        <div class="scrub-row">
+          <span id="time-now">00:00</span>
+          <input type="range" class="scrub-range" id="scrub-range" min="0" max="100" value="0" step="0.1" aria-label="Audio playback progress" />
+          <span id="time-total">00:24</span>
+        </div>
+      </div>
+      <button type="button" class="speed-btn" id="speed-btn" aria-label="Playback speed">1×</button>
+    </div>
+    <audio id="demo-audio" preload="metadata"></audio>
+  </div>
+
+  <script>
+    const EPISODES = {
+      'demo-apple-silicon-local-podwise': {
+        json: './data/demo-apple-silicon-local-podwise.json',
+        audio: './audio/demo-apple-silicon-local-podwise.m4a',
+        suggestions: ['Why diarize-first?', 'Zero HF_TOKEN', '75× unified memory', 'Obsidian export'],
+      },
+      'demo-mlx-edge-agents-zh': {
+        json: './data/demo-mlx-edge-agents-zh.json',
+        audio: './audio/demo-mlx-edge-agents-zh.m4a',
+        suggestions: ['Ollama 内存需求', 'Obsidian 双链', 'MLX 量化'],
+      },
+    };
+
+    const state = {
+      epId: 'demo-apple-silicon-local-podwise',
+      data: null,
+      turns: [],
+      episodeDuration: 3357,
+      speeds: [1, 1.25, 1.5, 2],
+      speedIdx: 0,
+    };
+
+    const audio = document.getElementById('demo-audio');
+    const playToggle = document.getElementById('play-toggle');
+    const scrubRange = document.getElementById('scrub-range');
+    const timeNow = document.getElementById('time-now');
+    const timeTotal = document.getElementById('time-total');
+    const playerCaption = document.getElementById('player-caption');
+    const speedBtn = document.getElementById('speed-btn');
+
+    function esc(str) {
+      return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function fmtClock(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function parseTimestamp(str) {
+      if (typeof str === 'number') return str;
+      const parts = String(str || '').trim().split(':').map(Number);
+      if (parts.some(Number.isNaN)) return 0;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return parts[0] || 0;
+    }
+
+    function renderBiBlock(text, translation, isParagraphs = false) {
+      const hasZh = Boolean(translation && String(translation).trim());
+      const cls = hasZh ? 'has-zh' : '';
+      const origHtml = isParagraphs
+        ? String(text || '').split(/\n\n+/).map((p) => `<p class="orig-text">${esc(p)}</p>`).join('')
+        : `<p class="orig-text">${esc(text)}</p>`;
+      const zhHtml = hasZh
+        ? `<div class="zh-block">${String(translation).split(/\n\n+/).map((p) => `<div>${esc(p)}</div>`).join('<div style="height:8px"></div>')}</div>`
+        : '';
+      return `<div class="${cls}">${origHtml}${zhHtml}</div>`;
+    }
+
+    function jumpToTimestamp(seconds, label, speaker, shouldScroll = true) {
+      const epDur = state.episodeDuration || 3357;
+      const ratio = Math.min(0.95, Math.max(0, seconds / epDur));
+      const previewDur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 24;
+      const targetAudioSec = Math.max(0, Math.min(previewDur - 0.5, ratio * previewDur));
+
+      const startPlayback = () => {
+        try { audio.currentTime = targetAudioSec; } catch (_) {}
+        audio.play().catch(() => {});
+      };
+
+      if (audio.readyState >= 1) {
+        startPlayback();
+      } else {
+        audio.addEventListener('loadedmetadata', startPlayback, { once: true });
+        audio.load();
+      }
+
+      playerCaption.innerHTML = `<strong>[${esc(label || fmtClock(seconds))}]</strong> ${speaker ? `${esc(speaker)} · ` : ''}<span>Playing sample audio preview (${fmtClock(targetAudioSec)} / ${fmtClock(previewDur)})</span>`;
+
+      document.querySelectorAll('.turn-row.is-active').forEach((el) => el.classList.remove('is-active'));
+      document.querySelectorAll('.ts-chip.is-playing').forEach((el) => el.classList.remove('is-playing'));
+
+      let bestTurn = null;
+      let bestDiff = Infinity;
+      state.turns.forEach((t) => {
+        const diff = Math.abs((t.start || 0) - seconds);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestTurn = t;
+        }
+      });
+
+      if (bestTurn) {
+        const turnEl = document.getElementById(`turn-${bestTurn.index}`);
+        if (turnEl) {
+          turnEl.classList.add('is-active');
+          if (shouldScroll) {
+            turnEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      }
+
+      document.querySelectorAll(`.ts-chip[data-sec="${Math.round(seconds)}"]`).forEach((el) => el.classList.add('is-playing'));
+    }
+
+    function renderEpisode(data) {
+      state.data = data;
+      const meta = data.metadata || {};
+      const ep = meta.episode || {};
+      const pod = meta.podcast || {};
+      const notes = data.notes || {};
+      const isBilingual = Boolean(notes.is_bilingual);
+
+      state.episodeDuration = ep.duration_seconds || 3357;
+
+      document.getElementById('ep-cover').src = ep.cover_url || pod.cover_url || '../icon.svg';
+      document.getElementById('ep-podcast').textContent = pod.title || 'PodLocal Sample';
+      document.getElementById('ep-duration').textContent = ep.duration_formatted || '';
+      document.getElementById('ep-speakers').textContent = (notes.speakers || []).join(' & ');
+      document.getElementById('ep-title').textContent = ep.title || '';
+
+      const tagsEl = document.getElementById('ep-tags');
+      tagsEl.innerHTML = (ep.labels || []).map((t) => `<span class="tag-chip">${esc(t)}</span>`).join('');
+
+      const viewToggle = document.getElementById('view-toggle');
+      viewToggle.style.display = isBilingual ? 'inline-flex' : 'none';
+      if (!isBilingual) {
+        document.body.dataset.view = 'bilingual';
+      }
+
+      // Summary
+      const sum = notes.summary || {};
+      document.getElementById('summary-body').innerHTML = renderBiBlock(sum.text, sum.translation, true);
+
+      // Takeaways
+      const takeaways = notes.takeaways || [];
+      document.getElementById('takeaway-count').textContent = `${takeaways.length} items`;
+      document.getElementById('takeaway-list').innerHTML = takeaways.map((item, idx) => `
+        <li class="takeaway-item">
+          <span class="takeaway-num">${idx + 1}</span>
+          ${renderBiBlock(item.text, item.translation)}
+        </li>
+      `).join('');
+
+      // Highlights
+      const highlights = notes.highlights || [];
+      document.getElementById('highlight-count').textContent = `${highlights.length} quotes`;
+      document.getElementById('highlight-list').innerHTML = highlights.map((h) => `
+        <article class="highlight-item">
+          <div class="highlight-head">
+            <span class="speaker-name">${esc(h.speaker || 'Speaker')}</span>
+            <button type="button" class="ts-chip" data-sec="${Math.round(h.start || 0)}" data-label="${esc(h.time || fmtClock(h.start))}" data-speaker="${esc(h.speaker || '')}">▶ ${esc(h.time || fmtClock(h.start))}</button>
+          </div>
+          ${renderBiBlock(h.text, h.translation)}
+        </article>
+      `).join('');
+
+      // Mindmap
+      const mindmap = notes.mindmap || [];
+      document.getElementById('mindmap-body').innerHTML = mindmap.map((part, idx) => `
+        <details class="mindmap-part" ${idx === 0 ? 'open' : ''}>
+          <summary>
+            <span>${esc(part.title)}${part.title_zh ? ` <span style="color:var(--zh-text);font-weight:500;">· ${esc(part.title_zh)}</span>` : ''}</span>
+          </summary>
+          <div class="mindmap-body">
+            ${(part.chapters || []).map((ch) => `
+              <div class="mm-chap">
+                <div class="mm-chap-title">${esc(ch.title)}${ch.title_zh ? ` — ${esc(ch.title_zh)}` : ''}</div>
+                <ul class="mm-bullets">
+                  ${(ch.bullets || []).map((b) => `<li>${esc(b.text)}${b.translation ? `<div style="color:var(--zh-text);opacity:0.9;">${esc(b.translation)}</div>` : ''}</li>`).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      `).join('');
+
+      // Q&A
+      const qas = notes.qas || [];
+      document.getElementById('qa-count').textContent = `${qas.length} Q&As`;
+      document.getElementById('qa-body').innerHTML = qas.map((qa) => `
+        <article class="qa-item">
+          <div class="qa-q">Q: ${esc(qa.question)}${qa.question_zh ? `<div style="color:var(--zh-text);font-weight:500;margin-top:4px;">${esc(qa.question_zh)}</div>` : ''}</div>
+          ${renderBiBlock(qa.answer, qa.answer_zh)}
+        </article>
+      `).join('');
+
+      // Glossary
+      const keywords = notes.keywords || [];
+      document.getElementById('glossary-count').textContent = `${keywords.length} terms`;
+      document.getElementById('glossary-grid').innerHTML = keywords.map((kw) => `
+        <div class="gloss-card">
+          <div class="gloss-term">${esc(kw.term)}${kw.term_zh ? ` · <span style="color:var(--zh-text);font-weight:500;">${esc(kw.term_zh)}</span>` : ''}</div>
+          <p class="gloss-desc">${esc(kw.description)}</p>
+          ${kw.description_zh ? `<p class="gloss-desc" style="color:var(--zh-text);margin-top:6px;">${esc(kw.description_zh)}</p>` : ''}
+        </div>
+      `).join('');
+
+      // Transcript & flat turns
+      const chapters = notes.chapters || [];
+      state.turns = [];
+      chapters.forEach((ch) => {
+        (ch.turns || []).forEach((t) => state.turns.push({ ...t, chapterTitle: ch.title }));
+      });
+      document.getElementById('turn-count').textContent = `${state.turns.length} turns`;
+      renderTranscript('');
+
+      // Ask suggestions
+      const suggs = EPISODES[state.epId].suggestions || [];
+      document.getElementById('ask-suggestions').innerHTML = suggs.map((q) => `<button type="button" class="suggest-pill" data-q="${esc(q)}">${esc(q)}</button>`).join('');
+      runOfflineSearch(suggs[0] || '');
+
+      // Audio source
+      audio.src = EPISODES[state.epId].audio;
+      audio.load();
+      playToggle.textContent = '▶';
+    }
+
+    function renderTranscript(query) {
+      const q = (query || '').trim().toLowerCase();
+      const chapters = (state.data && state.data.notes && state.data.notes.chapters) || [];
+      const html = chapters.map((ch) => {
+        const matchingTurns = (ch.turns || []).filter((t) => {
+          if (!q) return true;
+          return [t.speaker, t.text, t.translation, t.time].some((f) => String(f || '').toLowerCase().includes(q));
+        });
+        if (!matchingTurns.length) return '';
+        return `
+          <div class="chapter-head">
+            <div class="chapter-title">${esc(ch.title)}${ch.title_zh ? ` <span style="color:var(--zh-text);font-weight:500;">· ${esc(ch.title_zh)}</span>` : ''}</div>
+            <button type="button" class="ts-chip" data-sec="${Math.round(ch.start || 0)}" data-label="${esc(ch.time || fmtClock(ch.start))}" data-speaker="Chapter">▶ ${esc(ch.time || fmtClock(ch.start))}</button>
+          </div>
+          ${matchingTurns.map((t) => `
+            <div class="turn-row" id="turn-${t.index}">
+              <div class="turn-head">
+                <span class="speaker-name">${esc(t.speaker || 'Speaker')}</span>
+                <button type="button" class="ts-chip" data-sec="${Math.round(t.start || 0)}" data-label="${esc(t.time || fmtClock(t.start))}" data-speaker="${esc(t.speaker || '')}">▶ ${esc(t.time || fmtClock(t.start))}</button>
+              </div>
+              ${renderBiBlock(t.text, t.translation)}
+            </div>
+          `).join('')}
+        `;
+      }).join('');
+      document.getElementById('transcript-body').innerHTML = html || '<p style="color:var(--text-muted)">No transcript turns matched that filter.</p>';
+    }
+
+    function runOfflineSearch(rawQuery) {
+      const q = String(rawQuery || '').trim();
+      const resultsEl = document.getElementById('ask-results');
+      if (!q) {
+        resultsEl.innerHTML = '';
+        return;
+      }
+      const tokens = q.toLowerCase().split(/[\s?？,，、。!！]+/).filter((w) => w.length >= 2);
+      const scored = state.turns.map((t) => {
+        const hay = `${t.speaker || ''} ${t.text || ''} ${t.translation || ''} ${t.chapterTitle || ''}`.toLowerCase();
+        let score = 0;
+        if (hay.includes(q.toLowerCase())) score += 5;
+        tokens.forEach((tok) => { if (hay.includes(tok)) score += 2; });
+        return { turn: t, score };
+      }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+
+      if (!scored.length) {
+        resultsEl.innerHTML = `<p class="ask-note">No direct match for “${esc(q)}” in this episode. Try terms like <strong>Senko</strong>, <strong>MLX</strong>, <strong>Obsidian</strong>, or <strong>HF_TOKEN</strong>.</p>`;
+        return;
+      }
+
+      resultsEl.innerHTML = scored.map(({ turn }) => `
+        <div class="ask-hit">
+          <div class="ask-hit-meta">
+            <span class="speaker-name">${esc(turn.speaker)}</span>
+            <button type="button" class="ts-chip" data-sec="${Math.round(turn.start || 0)}" data-label="${esc(turn.time || fmtClock(turn.start))}" data-speaker="${esc(turn.speaker || '')}">▶ ${esc(turn.time || fmtClock(turn.start))}</button>
+          </div>
+          ${renderBiBlock(turn.text, turn.translation)}
+        </div>
+      `).join('');
+    }
+
+    function buildMarkdownExport(data) {
+      const ep = data.metadata.episode;
+      const pod = data.metadata.podcast;
+      const n = data.notes;
+      const lines = [
+        '---',
+        `title: "${(ep.title || '').replace(/"/g, '\\"')}"`,
+        `podcast: "${(pod.title || '').replace(/"/g, '\\"')}"`,
+        `duration: "${ep.duration_formatted || ''}"`,
+        `tags: [${(ep.labels || []).map((l) => `"${l}"`).join(', ')}]`,
+        'generated_by: PodLocal',
+        '---',
+        '',
+        `# ${ep.title}`,
+        '',
+        '## Summary',
+        n.summary?.text || '',
+        ...(n.summary?.translation ? ['', '> ' + n.summary.translation.replace(/\n+/g, '\n> ')] : []),
+        '',
+        '## Key Takeaways',
+        ...(n.takeaways || []).map((t, i) => `${i + 1}. ${t.text}${t.translation ? `\n   - ${t.translation}` : ''}`),
+        '',
+        '## Highlights',
+        ...(n.highlights || []).map((h) => `- **[${h.time}] ${h.speaker}**: ${h.text}${h.translation ? `\n  > ${h.translation}` : ''}`),
+        '',
+        '## Transcript',
+        ...(n.chapters || []).flatMap((ch) => [
+          `\n### [${ch.time}] ${ch.title}`,
+          ...(ch.turns || []).map((t) => `- **[${t.time}] ${t.speaker}**: ${t.text}${t.translation ? `\n  > ${t.translation}` : ''}`),
+        ]),
+      ];
+      return lines.join('\n');
+    }
+
+    function triggerDownload(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function loadEpisode(epId) {
+      state.epId = epId;
+      document.querySelectorAll('.ep-tab').forEach((btn) => {
+        const active = btn.dataset.ep === epId;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      const res = await fetch(EPISODES[epId].json);
+      const data = await res.json();
+      renderEpisode(data);
+
+      const params = new URLSearchParams(window.location.search);
+      const tParam = params.get('t') || (window.location.hash.startsWith('#t=') ? window.location.hash.slice(3) : '');
+      if (tParam) {
+        const sec = parseTimestamp(tParam);
+        const best = state.turns.reduce((acc, cur) => (!acc || Math.abs(cur.start - sec) < Math.abs(acc.start - sec)) ? cur : acc, null);
+        if (best) {
+          const el = document.getElementById(`turn-${best.index}`);
+          if (el) {
+            el.classList.add('is-active');
+            setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 220);
+          }
+          playerCaption.innerHTML = `<strong>[${esc(best.time)}]</strong> ${esc(best.speaker)} · <span>Press ▶ to play sample audio preview</span>`;
+        }
+      }
+    }
+
+    // Event wiring
+    document.addEventListener('click', (event) => {
+      const tsBtn = event.target.closest('.ts-chip');
+      if (tsBtn) {
+        jumpToTimestamp(Number(tsBtn.dataset.sec || 0), tsBtn.dataset.label, tsBtn.dataset.speaker, true);
+        return;
+      }
+      const epTab = event.target.closest('.ep-tab');
+      if (epTab && epTab.dataset.ep) {
+        loadEpisode(epTab.dataset.ep);
+        return;
+      }
+      const viewBtn = event.target.closest('[data-set-view]');
+      if (viewBtn) {
+        const v = viewBtn.dataset.setView;
+        document.body.dataset.view = v;
+        document.querySelectorAll('[data-set-view]').forEach((b) => {
+          const active = b === viewBtn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        return;
+      }
+      const sugg = event.target.closest('.suggest-pill');
+      if (sugg) {
+        const q = sugg.dataset.q || '';
+        document.getElementById('ask-input').value = q;
+        runOfflineSearch(q);
+      }
+    });
+
+    document.getElementById('ask-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runOfflineSearch(document.getElementById('ask-input').value);
+    });
+
+    document.getElementById('transcript-filter').addEventListener('input', (e) => {
+      renderTranscript(e.target.value);
+    });
+
+    document.getElementById('btn-export-md').addEventListener('click', () => {
+      if (!state.data) return;
+      triggerDownload(`${state.epId}.md`, buildMarkdownExport(state.data), 'text/markdown;charset=utf-8');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      if (!state.data) return;
+      triggerDownload(`${state.epId}.json`, JSON.stringify(state.data, null, 2), 'application/json;charset=utf-8');
+    });
+
+    playToggle.addEventListener('click', () => {
+      if (audio.paused) {
+        audio.play().catch(() => {});
+      } else {
+        audio.pause();
+      }
+    });
+
+    speedBtn.addEventListener('click', () => {
+      state.speedIdx = (state.speedIdx + 1) % state.speeds.length;
+      const rate = state.speeds[state.speedIdx];
+      audio.playbackRate = rate;
+      speedBtn.textContent = `${rate}×`;
+    });
+
+    audio.addEventListener('play', () => { playToggle.textContent = '❚❚'; playToggle.setAttribute('aria-label', 'Pause audio preview'); });
+    audio.addEventListener('pause', () => { playToggle.textContent = '▶'; playToggle.setAttribute('aria-label', 'Play audio preview'); });
+    audio.addEventListener('loadedmetadata', () => {
+      timeTotal.textContent = fmtClock(audio.duration);
+      scrubRange.max = String(audio.duration || 24);
+    });
+    audio.addEventListener('timeupdate', () => {
+      timeNow.textContent = fmtClock(audio.currentTime);
+      scrubRange.value = String(audio.currentTime || 0);
+    });
+    scrubRange.addEventListener('input', () => {
+      audio.currentTime = Number(scrubRange.value || 0);
+    });
+
+    loadEpisode(state.epId);
+  </script>
+</body>
+</html>

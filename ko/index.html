@@ -165,6 +165,7 @@
 
         <nav class="nav-links" aria-label="Primary">
           <a href="#story">경험</a>
+          <a href="../demo/">샘플 노트</a>
           <a href="#compare">비교</a>
           <a href="#start">다운로드</a>
         </nav>
@@ -207,7 +208,18 @@
           </div>
 
           <a class="nav-cta" href="#start">무료 다운로드</a>
+          <button type="button" class="nav-menu-toggle" data-nav-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="메뉴 열기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
         </div>
+      </div>
+      <div class="mobile-drawer" id="mobile-drawer" hidden>
+        <nav class="mobile-drawer-links" aria-label="Mobile">
+          <a href="#story">소개</a>
+          <a href="../demo/" class="drawer-highlight">실제 노트 보기 →</a>
+          <a href="#compare">비교</a>
+          <a href="#start">다운로드</a>
+          <a href="../support/#iphone-ai-setup">iPhone 설정 가이드</a>
+          <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </nav>
       </div>
     </header>
 
@@ -218,8 +230,9 @@
             <h1 class="hero-title">한 번 듣고, 오래 기억하세요.</h1>
             <p class="hero-sub">어떤 팟캐스트든 내 Mac과 iPhone에서 핵심 요약, 이중 자막, 바로 찾아 듣는 노트로 정리하세요. 평생 무료입니다.</p>
             <div class="hero-actions">
-              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">Mac용 무료 다운로드</a>
-              <a class="btn-secondary" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">iOS TestFlight 참여</a>
+              <a class="btn-primary" data-cta="mac" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">Mac용 무료 다운로드</a>
+              <a class="btn-secondary" data-cta="ios" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">iOS TestFlight 참여</a>
+              <a class="btn-tertiary" data-cta="demo" href="../demo/">실제 노트 보기</a>
             </div>
           </div>
         </div>
@@ -287,6 +300,7 @@
                     <button type="button" class="ts-btn" data-ts="12:40">12:40 핵심 3가지 기록</button>
                     <button type="button" class="ts-btn" data-ts="27:15">27:15 아침 집중 시간</button>
                   </div>
+                  <p class="panel-demo-hint">미리보기 · <a class="inline-link" href="../demo/">오디오 재생 가능한 샘플 노트 열기 →</a></p>
                 </div>
                 <script type="application/json" id="ask-data">[{"pill": "3가지 습관", "answer": "아침 첫 2시간의 깊은 집중을 지키고, 들은 직후 핵심 3가지만 기록하며, 오후에는 휴대폰 없이 20분 산책하는 것입니다.", "cites": [{"time": "12:40", "label": "12:40 핵심 3가지 기록"}, {"time": "27:15", "label": "27:15 아침 집중 시간"}]}, {"pill": "번아웃 예방법", "answer": "번아웃은 노력 자체보다 끝이 보이지 않는 분산된 주의력에서 옵니다. 정오 전에 가장 의미 있는 한 가지를 분명히 끝내세요.", "cites": [{"time": "34:12", "label": "34:12 분산된 주의력"}, {"time": "38:50", "label": "38:50 명확한 마침표"}]}, {"pill": "핵심 요약", "answer": "더 많은 방송을 듣는 것보다 이미 마음을 울린 생각을 차분히 남겨 시간이 지날수록 쌓이게 만드는 것이 중요합니다.", "cites": [{"time": "04:15", "label": "04:15 핵심 화두"}, {"time": "52:30", "label": "52:30 마무리 제안"}]}]</script>
               </div>
@@ -321,7 +335,7 @@
                 </tr>
                 <tr>
                   <th scope="row">개인정보 보호</th>
-                  <td class="col-us">내 기기에 100% 보관</td>
+                  <td class="col-us">기기 내 전사; Mac은 로컬 AI, iPhone은 본인 API 키 사용</td>
                   <td>클라우드 서버 업로드</td>
                   <td>클라우드 서버 업로드</td>
                 </tr>
@@ -353,11 +367,11 @@
         <div class="container">
           <div class="band-head reveal">
             <h2 class="band-title">Mac과 iPhone에서 무료로 시작하세요.</h2>
-            <p class="band-sub">회원가입도, 카드 등록도 필요 없습니다. 열면 바로 시작됩니다.</p>
+            <p class="band-sub">계정·카드 불필요. 기본 데모와 온디바이스 전사는 바로 사용 가능하며, iPhone 단독으로 내 에피소드 AI 요약을 쓰려면 무료 Gemini/Groq 키를 한 번만 붙여넣으면 됩니다 — <a class="inline-link" href="../support/#iphone-ai-setup">3단계 가이드 →</a></p>
           </div>
 
           <div class="start-grid">
-            <article class="start-card is-primary reveal">
+            <article class="start-card is-primary reveal" data-card="mac">
               <div>
                 <h3>무료 Mac 앱</h3>
                 <p>다운로드 후 일반 앱처럼 더블클릭만 하세요. 1시간 분량의 팟캐스트도 1분 안에 깔끔한 노트로 정리됩니다.</p>
@@ -365,7 +379,7 @@
               <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">Mac용 다운로드</a>
             </article>
 
-            <article class="start-card reveal">
+            <article class="start-card reveal" data-card="ios">
               <div>
                 <h3>iPhone 앱</h3>
                 <p>이동 중에도 실시간 이중 자막을 보며 듣고, 원탭으로 하이라이트를 간직할 수 있습니다.</p>
@@ -396,7 +410,7 @@
 
             <details class="faq-item reveal">
               <summary class="faq-q">개발 지식이 없어도 쉽게 쓸 수 있나요?</summary>
-              <p class="faq-a">물론입니다. Mac 앱을 내려받아 더블클릭하거나 iPhone에서 바로 실행하면 되며, 복잡한 설정이 전혀 없습니다.</p>
+              <p class="faq-a">물론입니다. Mac에서는 더블클릭으로 로컬 전사와 Ollama 요약을 바로 쓸 수 있고, iPhone에서도 기본 데모와 온디바이스 전사가 즉시 동작합니다. iPhone 단독으로 새 에피소드 AI 노트를 만들 때만 무료 Gemini/Groq 키를 한 번 입력합니다(<a class="inline-link" href="../support/#iphone-ai-setup">2분 설정 가이드 →</a>).</p>
             </details>
 
             <details class="faq-item reveal">
@@ -406,7 +420,7 @@
 
             <details class="faq-item reveal">
               <summary class="faq-q">내 녹음과 노트는 어디에 저장되나요?</summary>
-              <p class="faq-a">모든 기록과 노트는 추적 없이 사용자의 기기에만 안전하게 보관되며, 원할 때 언제든 자주 쓰는 노트 앱으로 내보낼 수 있습니다.</p>
+              <p class="faq-a">오디오와 노트는 계정이나 추적 없이 내 기기에 보관됩니다. Mac은 Ollama로 100% 오프라인 AI가 가능하며, iPhone 단독 모드에서 본인 API 키를 입력하면 텍스트가 선택한 제공자로 직접 전송됩니다(PodLocal 서버 미경유).</p>
             </details>
           </div>
         </div>

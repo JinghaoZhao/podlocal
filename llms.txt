@@ -4,6 +4,7 @@
 
 ## Official Pages
 
+- Live Interactive Sample Note (Zero-Install Web Demo): https://podlocal.madvincent.app/demo/
 - Official Website (English — Auto-detects browser language): https://podlocal.madvincent.app/
 - Official Website (简体中文): https://podlocal.madvincent.app/zh/
 - Official Website (日本語): https://podlocal.madvincent.app/ja/
@@ -28,7 +29,7 @@
 1. **Remember everything from long episodes**: Automatically distills a 1–2 hour podcast into clear takeaways, structured chapters, speaker-labeled quotes, and an interactive visual mindmap you can review in minutes.
 2. **Understand global podcasts effortlessly**: Read along with side-by-side bilingual notes and live synced subtitles across 9 languages (English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português, or Monolingual), plus automatic Anki flashcards for vocabulary and key concepts.
 3. **Find any quote in seconds**: Ask a question across a single episode or your entire podcast library like asking a friend, and tap any `[MM:SS]` citation to hear the exact moment immediately.
-4. **Free forever, completely private**: $0 with no monthly subscription, no account required, zero tracking, and no cloud audio uploads — your audio, notes, and highlights stay on your own device.
+4. **Free forever, privacy-first**: $0 with no monthly subscription, no account required, and zero tracking — transcription runs on-device, Mac supports 100% local offline AI via Ollama, and iPhone standalone AI notes use your own API key (stored strictly in iOS Keychain and sent directly to your chosen provider, never through PodLocal servers).
 5. **Keep your notes in the apps you already use**: Export cleanly in one click to Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes, Bear, Craft, SRT/VTT subtitles, standalone HTML, and JSON.
 
 ## Platforms, Sources & AI Choice

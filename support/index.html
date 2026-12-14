@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Support &amp; FAQ — PodLocal</title>
-  <meta name="description" content="Get help with PodLocal: iOS standalone setup, Bring-Your-Own AI keys, Apple Silicon Mac / Docker companion server, and open-source issue tracker." />
+  <title>Support &amp; iPhone AI Setup Guide — PodLocal</title>
+  <meta name="description" content="Step-by-step setup guide for PodLocal on iPhone and Mac: bundled demo episodes, free Google Gemini / Groq API keys in iOS Keychain, and optional 100% local Apple Silicon / Docker server." />
   <link rel="canonical" href="https://podlocal.madvincent.app/support/" />
   <link rel="icon" type="image/svg+xml" href="../icon.svg" />
   <style>
     :root {
       --bg: #FAF9F6;
       --surface: #FFFFFF;
-      --border: rgba(15, 23, 42, 0.08);
+      --border: rgba(15, 23, 42, 0.09);
       --text: #111827;
       --muted: #525866;
       --accent: #5B3DF5;
@@ -19,13 +19,13 @@
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0E0F14;
-        --surface: #181A22;
-        --border: rgba(255, 255, 255, 0.08);
-        --text: #F5F5F7;
-        --muted: #A1A7B8;
-        --accent: #9E8CFF;
-        --brass: #F5B731;
+        --bg: #07111c;
+        --surface: #0d1c2c;
+        --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee;
+        --muted: #a9bccd;
+        --accent: #e8b866;
+        --brass: #e8b866;
       }
     }
     * { box-sizing: border-box; }
@@ -38,12 +38,13 @@
       -webkit-font-smoothing: antialiased;
     }
     .wrap {
-      max-width: 720px;
+      max-width: 780px;
       margin: 0 auto;
       padding: 40px 20px 72px;
     }
     nav {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 36px;
@@ -61,7 +62,8 @@
     }
     .nav-links {
       display: flex;
-      gap: 18px;
+      flex-wrap: wrap;
+      gap: 16px;
       font-size: 14px;
     }
     .nav-links a {
@@ -87,30 +89,88 @@
       border-radius: 18px;
       padding: 24px 26px;
       margin-bottom: 18px;
+      scroll-margin-top: 24px;
     }
     h2 {
-      font-size: 18px;
+      font-size: 19px;
       margin: 0 0 10px;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
     p, li {
       color: var(--muted);
       font-size: 15px;
     }
-    ul {
+    ul, ol {
       padding-left: 20px;
       margin: 8px 0 0;
     }
-    li { margin-bottom: 6px; }
+    li { margin-bottom: 8px; }
     strong { color: var(--text); }
     a { color: var(--accent); }
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
-      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
       padding: 2px 6px;
       border-radius: 6px;
       color: var(--text);
+    }
+    .guide-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(210px, 0.85fr);
+      gap: 24px;
+      align-items: start;
+      margin-top: 14px;
+    }
+    .step-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .step-list li {
+      margin: 0;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+    }
+    .step-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .shot-figure {
+      margin: 0;
+      text-align: center;
+    }
+    .shot-figure img {
+      width: 100%;
+      max-width: 260px;
+      margin: 0 auto;
+      display: block;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
+    }
+    .shot-figure figcaption {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .note-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--muted);
     }
     .cta-row {
       display: flex;
@@ -128,12 +188,19 @@
       font-weight: 600;
       font-size: 14px;
       background: var(--accent);
-      color: #fff;
+      color: #07111c;
+    }
+    @media (prefers-color-scheme: light) {
+      .btn { color: #ffffff; }
     }
     .btn.secondary {
       background: transparent;
       color: var(--text);
       border: 1px solid var(--border);
+    }
+    @media (max-width: 680px) {
+      .guide-grid { grid-template-columns: 1fr; }
+      .card { padding: 20px; }
     }
   </style>
 </head>
@@ -146,38 +213,62 @@
       </a>
       <div class="nav-links">
         <a href="../">Home</a>
+        <a href="../demo/">Sample Note</a>
         <a href="../privacy/">Privacy</a>
         <a href="../support/" class="active">Support</a>
         <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </div>
     </nav>
 
-    <h1>PodLocal Support</h1>
-    <p class="meta">Open-source, local-first AI podcast player &amp; knowledge studio for iOS, macOS, Docker, and AI agents.</p>
+    <h1>PodLocal Support &amp; Setup Guide</h1>
+    <p class="meta">Clear expectations for Mac, iPhone, and self-hosted setups — no hidden subscriptions, no telemetry.</p>
 
-    <div class="card">
-      <h2>Quick Start on iOS (Zero Server Needed)</h2>
+    <div class="card" id="iphone-ai-setup">
+      <h2>iPhone AI Notes: 3-Step Setup (~2 Minutes)</h2>
+      <p>Out of the box on iPhone, you can listen to any podcast, explore the <strong>bundled demo episodes</strong> (with full notes, mindmap, and bilingual transcript), run <strong>on-device Apple Speech transcription</strong>, and use <strong>offline BM25 keyword search</strong> with zero keys. To generate AI takeaways or Ask AI on your own new episodes without a Mac server, add a free API key once:</p>
+
+      <div class="guide-grid">
+        <ol class="step-list">
+          <li>
+            <div class="step-tag">Step 1 · Grab a free key</div>
+            <div>Open <strong>Settings → Direct BYO AI</strong> in PodLocal on iPhone and tap <strong>Get Free Gemini Key</strong> (Google AI Studio) or pick <strong>Groq</strong> — both have generous free tiers and require no credit card.</div>
+          </li>
+          <li>
+            <div class="step-tag">Step 2 · Paste &amp; save to Keychain</div>
+            <div>Paste the key into PodLocal and tap <strong>Save Key to Keychain</strong>. PodLocal verifies it automatically and populates the latest model list for you.</div>
+          </li>
+          <li>
+            <div class="step-tag">Step 3 · Generate notes on any episode</div>
+            <div>Open any episode from Apple Podcasts, RSS, Xiaoyuzhou, or local audio and tap <strong>Generate Notes</strong>. Your key stays strictly in your iOS Keychain; transcript text is sent only directly from your iPhone to the AI provider you chose (never to PodLocal servers).</div>
+          </li>
+        </ol>
+
+        <figure class="shot-figure">
+          <img src="../assets/web/ios-settings.jpg" alt="PodLocal iPhone Settings screen showing Self-Hosted PodLocal Server and Direct BYO AI key setup" loading="lazy" />
+          <figcaption>Settings → Direct BYO AI on iPhone (keys stored only in iOS Keychain).</figcaption>
+        </figure>
+      </div>
+
+      <div class="note-box">
+        <strong>Want 100% offline AI with zero external API calls?</strong> Run PodLocal on your Mac (with local Ollama) or connect your iPhone to your Mac/Docker companion server below.
+      </div>
+    </div>
+
+    <div class="card" id="local-server">
+      <h2>100% Local on Mac / Optional Companion Server</h2>
       <ul>
-        <li><strong>Listen Immediately:</strong> Browse real-time Apple Podcasts Top Charts across 8 countries, subscribe to any RSS / Xiaoyuzhou / Patreon private feed, or import local audio files.</li>
-        <li><strong>Enable AI Notes &amp; Ask AI:</strong> Open <strong>Settings → AI Provider</strong>, pick a provider (Google Gemini &amp; Groq offer free tiers), paste your API key, and PodLocal automatically activates it and loads the latest models.</li>
-        <li><strong>Private by Design:</strong> API keys stay exclusively inside your iOS Keychain.</li>
+        <li><strong>Standalone Mac App:</strong> Download the Apple-notarized <a href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">PodLocal-macOS-Universal.dmg</a> and double-click it. Transcription runs locally on Apple Silicon and you can point summaries at local Ollama so nothing ever leaves your Mac.</li>
+        <li><strong>Sync Mac / NAS to iPhone:</strong> Run <code>podlocal ui --host 0.0.0.0 --port 8765</code> on your Mac or Docker host, then enter your LAN or Tailscale URL under <strong>Settings → Self-Hosted PodLocal Server</strong> on iPhone.</li>
       </ul>
     </div>
 
     <div class="card">
-      <h2>Optional Apple Silicon Mac / NAS Companion Server</h2>
-      <p>Want 75× real-time local MLX speaker-diarized transcription on your own Mac or Docker NAS? Run:</p>
-      <p><code>podlocal ui --host 0.0.0.0 --port 8765</code></p>
-      <p>Then enter your LAN or Tailscale URL under <strong>Settings → Self-Hosted PodLocal Server</strong> to sync your full library.</p>
-    </div>
-
-    <div class="card">
       <h2>Bug Reports, Feature Requests &amp; Contact</h2>
-      <p>Found a bug, RSS feed edge case, or feature idea? Open a GitHub Issue or Discussion and we will respond quickly.</p>
+      <p>Found a bug, RSS feed edge case, or feature idea? Open a GitHub Issue or email directly.</p>
       <div class="cta-row">
-        <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">Join iOS TestFlight Beta ↗</a>
+        <a class="btn" href="../demo/">Try Live Sample Note →</a>
+        <a class="btn secondary" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">Join iOS TestFlight Beta ↗</a>
         <a class="btn secondary" href="https://github.com/JinghaoZhao/podlocal/issues/new" target="_blank" rel="noopener noreferrer">Report an Issue ↗</a>
-        <a class="btn secondary" href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
         <a class="btn secondary" href="mailto:jhzsea@gmail.com">Email Maintainer</a>
       </div>
     </div>

@@ -165,6 +165,7 @@
 
         <nav class="nav-links" aria-label="Primary">
           <a href="#story">Découvrir</a>
+          <a href="../demo/">Note exemple</a>
           <a href="#compare">Comparer</a>
           <a href="#start">Télécharger</a>
         </nav>
@@ -207,7 +208,18 @@
           </div>
 
           <a class="nav-cta" href="#start">Télécharger</a>
+          <button type="button" class="nav-menu-toggle" data-nav-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Ouvrir le menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
         </div>
+      </div>
+      <div class="mobile-drawer" id="mobile-drawer" hidden>
+        <nav class="mobile-drawer-links" aria-label="Mobile">
+          <a href="#story">Découvrir</a>
+          <a href="../demo/" class="drawer-highlight">Voir une vraie note →</a>
+          <a href="#compare">Comparer</a>
+          <a href="#start">Télécharger</a>
+          <a href="../support/#iphone-ai-setup">Guide iPhone</a>
+          <a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </nav>
       </div>
     </header>
 
@@ -218,8 +230,9 @@
             <h1 class="hero-title">Écoutez une fois. Retenez toujours.</h1>
             <p class="hero-sub">Transformez chaque podcast en notes claires, sous-titres bilingues et réponses instantanées sur Mac et iPhone, gratuitement.</p>
             <div class="hero-actions">
-              <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">Télécharger pour Mac</a>
-              <a class="btn-secondary" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">Rejoindre TestFlight (iOS)</a>
+              <a class="btn-primary" data-cta="mac" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">Télécharger pour Mac</a>
+              <a class="btn-secondary" data-cta="ios" href="https://testflight.apple.com/join/AHvpt3Fr" target="_blank" rel="noopener noreferrer">Rejoindre TestFlight (iOS)</a>
+              <a class="btn-tertiary" data-cta="demo" href="../demo/">Voir une vraie note</a>
             </div>
           </div>
         </div>
@@ -287,6 +300,7 @@
                     <button type="button" class="ts-btn" data-ts="12:40">12:40 Trois idées clés</button>
                     <button type="button" class="ts-btn" data-ts="27:15">27:15 Calme matinal</button>
                   </div>
+                  <p class="panel-demo-hint">Aperçu interactif · <a class="inline-link" href="../demo/">Ouvrir la vraie note avec audio →</a></p>
                 </div>
                 <script type="application/json" id="ask-data">[{"pill": "Trois habitudes", "answer": "Protégez vos deux premières heures calmes le matin, notez trois idées juste après l'écoute et marchez 20 minutes sans téléphone l'après-midi.", "cites": [{"time": "12:40", "label": "12:40 Trois idées clés"}, {"time": "27:15", "label": "27:15 Calme matinal"}]}, {"pill": "Éviter l'épuisement", "answer": "L'épuisement vient rarement de l'effort, mais d'une attention dispersée sans fin claire. Choisissez une priorité réelle avant midi.", "cites": [{"time": "34:12", "label": "34:12 Attention dispersée"}, {"time": "38:50", "label": "38:50 Objectif clair"}]}, {"pill": "Résumé rapide", "answer": "Vous n'avez pas besoin d'écouter plus d'émissions, mais de garder sereinement les idées fortes qui vous ont déjà marqué.", "cites": [{"time": "04:15", "label": "04:15 Idée centrale"}, {"time": "52:30", "label": "52:30 Conclusion"}]}]</script>
               </div>
@@ -321,7 +335,7 @@
                 </tr>
                 <tr>
                   <th scope="row">Confidentialité</th>
-                  <td class="col-us">100 % sur votre appareil</td>
+                  <td class="col-us">Transcription locale ; IA locale sur Mac ou votre clé sur iPhone</td>
                   <td>Serveurs cloud</td>
                   <td>Serveurs cloud</td>
                 </tr>
@@ -353,11 +367,11 @@
         <div class="container">
           <div class="band-head reveal">
             <h2 class="band-title">Gratuit sur Mac et iPhone.</h2>
-            <p class="band-sub">Sans compte, sans carte bancaire, prêt dès l&#x27;ouverture.</p>
+            <p class="band-sub">Sans compte ni carte bancaire. Les démos et la transcription locale marchent immédiatement ; sur iPhone, les notes IA sur vos propres épisodes demandent une clé gratuite Gemini ou Groq — <a class="inline-link" href="../support/#iphone-ai-setup">guide en 3 étapes →</a></p>
           </div>
 
           <div class="start-grid">
-            <article class="start-card is-primary reveal">
+            <article class="start-card is-primary reveal" data-card="mac">
               <div>
                 <h3>App Mac gratuite</h3>
                 <p>Téléchargez PodLocal et ouvrez-le comme une application habituelle. Vos notes privées sont prêtes en moins d&#x27;une minute.</p>
@@ -365,7 +379,7 @@
               <a class="btn-primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">Télécharger pour Mac</a>
             </article>
 
-            <article class="start-card reveal">
+            <article class="start-card reveal" data-card="ios">
               <div>
                 <h3>App iPhone</h3>
                 <p>Écoutez partout avec sous-titres bilingues en direct, extraits en un geste et découverte des meilleurs podcasts.</p>
@@ -396,7 +410,7 @@
 
             <details class="faq-item reveal">
               <summary class="faq-q">Faut-il des compétences techniques ?</summary>
-              <p class="faq-a">Pas du tout. Sur Mac, un simple double-clic suffit pour l&#x27;ouvrir ; sur iPhone, vous écoutez et surlignez immédiatement.</p>
+              <p class="faq-a">Pas du tout. Sur Mac, un double-clic suffit pour transcrire et résumer en local avec Ollama. Sur iPhone, les épisodes de démo et la transcription locale fonctionnent d&#x27;emblée ; pour les notes IA sur vos propres épisodes sans serveur Mac, collez une clé gratuite Gemini ou Groq une seule fois (<a class="inline-link" href="../support/#iphone-ai-setup">guide rapide →</a>).</p>
             </details>
 
             <details class="faq-item reveal">
@@ -406,7 +420,7 @@
 
             <details class="faq-item reveal">
               <summary class="faq-q">Où sont stockées mes notes et mes écoutes ?</summary>
-              <p class="faq-a">Tout reste en privé sur votre appareil, sans compte obligatoire ni suivi publicitaire. Vous exportez vos notes en un clic quand vous le souhaitez.</p>
+              <p class="faq-a">Votre audio et vos notes restent sur votre appareil, sans compte ni suivi. Sur Mac, l&#x27;IA tourne 100 % hors ligne via Ollama ; sur iPhone autonome, votre clé Gemini/Groq envoie le texte directement au fournisseur choisi (jamais aux serveurs PodLocal).</p>
             </details>
           </div>
         </div>

@@ -293,6 +293,69 @@ img {
   transform: translateY(-1px);
 }
 
+/* Mobile Menu Toggle & Frosted Drawer */
+.nav-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: rgba(7, 17, 28, 0.55);
+  color: var(--text);
+  transition: border-color 180ms var(--ease), background-color 180ms var(--ease), color 180ms var(--ease);
+}
+
+.nav-menu-toggle:hover,
+.nav-menu-toggle[aria-expanded="true"] {
+  border-color: var(--border-strong);
+  background-color: var(--accent-tint);
+  color: var(--accent);
+}
+
+.mobile-drawer {
+  display: none;
+  border-top: 1px solid var(--border);
+  background-color: rgba(7, 17, 28, 0.96);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  padding: 14px 20px 22px;
+}
+
+.nav-header.is-menu-open .mobile-drawer {
+  display: block;
+}
+
+.mobile-drawer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobile-drawer-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px;
+  border-radius: 10px;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--text);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+
+.mobile-drawer-links a:hover {
+  background-color: rgba(245, 243, 238, 0.06);
+  color: var(--accent);
+}
+
+.mobile-drawer-links a.drawer-highlight {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* Language Selector Dropdown */
 .lang-menu {
   position: relative;
@@ -441,6 +504,50 @@ img {
   border-color: var(--border-strong);
   background-color: rgba(18, 40, 62, 0.85);
   transform: translateY(-2px);
+}
+
+.btn-tertiary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background-color: rgba(232, 184, 102, 0.1);
+  color: var(--accent);
+  font-size: var(--text-body);
+  font-weight: 600;
+  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), transform 200ms var(--ease);
+}
+
+.btn-tertiary:hover {
+  background-color: rgba(232, 184, 102, 0.18);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.inline-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inline-link:hover {
+  color: var(--accent-hover);
+}
+
+.setup-hint {
+  margin: 14px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  max-width: 62ch;
+}
+
+.panel-demo-hint {
+  margin: 14px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 /* ==========================================================================
@@ -860,8 +967,54 @@ img {
     display: none;
   }
 
+  .nav-menu-toggle {
+    display: inline-flex;
+  }
+
   .hero {
     padding: 112px 0 72px;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .hero-actions > a {
+    width: 100%;
+  }
+
+  /* Prioritize iOS TestFlight & Live Sample Note ahead of Mac download on phone viewports */
+  .hero-actions [data-cta="ios"] {
+    order: 1;
+    border: 0;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: 0 14px 36px rgba(232, 184, 102, 0.24);
+  }
+
+  .hero-actions [data-cta="demo"] {
+    order: 2;
+  }
+
+  .hero-actions [data-cta="mac"] {
+    order: 3;
+    border: 1px solid var(--border);
+    background-color: rgba(11, 25, 40, 0.65);
+    color: var(--text);
+    box-shadow: none;
+  }
+
+  .start-grid [data-card="ios"] {
+    order: -1;
+    background-color: rgba(14, 34, 52, 0.8);
+    border-color: var(--border-strong);
+  }
+
+  .start-grid [data-card="mac"] {
+    background-color: var(--surface);
+    border-color: var(--border);
   }
 
   .panel-body,
@@ -872,6 +1025,33 @@ img {
   .faq-a {
     padding-right: 0;
   }
+}
+
+/* Also prioritize iOS TestFlight on iPhone/iPad regardless of viewport width */
+html.is-ios .hero-actions [data-cta="ios"] {
+  order: 1;
+  border: 0;
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 14px 36px rgba(232, 184, 102, 0.24);
+}
+
+html.is-ios .hero-actions [data-cta="demo"] {
+  order: 2;
+}
+
+html.is-ios .hero-actions [data-cta="mac"] {
+  order: 3;
+  border: 1px solid var(--border);
+  background-color: rgba(11, 25, 40, 0.65);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html.is-ios .start-grid [data-card="ios"] {
+  order: -1;
+  background-color: rgba(14, 34, 52, 0.8);
+  border-color: var(--border-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {
