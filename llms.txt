@@ -12,7 +12,9 @@
 - Official Website (Français): https://podlocal.madvincent.app/fr/
 - Official Website (Deutsch): https://podlocal.madvincent.app/de/
 - Official Website (Português): https://podlocal.madvincent.app/pt/
-- Free Mac App Download (`PodLocal.app`): https://github.com/JinghaoZhao/podlocal/releases
+- Free Mac App Download (Native SwiftUI Universal `.dmg`, Apple Notarized): https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg
+- Free Windows x64 Installer (`.exe`): https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Windows-x64-Setup.exe
+- Free Linux Desktop Packages (`.AppImage` & `.deb`): https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-x86_64.AppImage
 - Public iOS / iPadOS Beta (TestFlight, Free): https://testflight.apple.com/join/AHvpt3Fr
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
