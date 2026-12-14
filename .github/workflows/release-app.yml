@@ -54,7 +54,7 @@ jobs:
           Get-Item dist\PodLocal-Windows-x64-Setup.exe
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: PodLocal-Windows-x64-Setup
           path: dist/PodLocal-Windows-x64-Setup.exe
@@ -138,7 +138,7 @@ jobs:
           fi
 
       - name: Upload Linux artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: PodLocal-Linux-x86_64
           path: |
