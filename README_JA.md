@@ -30,7 +30,7 @@
 - **Ask This Episode（`⌘J`）＆ Ask Your Library（`⌘⇧J`）**：エピソード単体または全ライブラリを横断検索・質問でき、回答内の **`[MM:SS]`** バッジをクリックすると音声プレーヤーがその秒数へ即座にジャンプします。
 
 <div align="center">
-  <img src="./assets/webui-reader.png" alt="PodLocal Web Reader" width="100%" />
+  <img src="./assets/podlocal-demo.gif" alt="PodLocal Web Reader" width="100%" />
   <br /><br />
   <img src="./assets/webui-ask.png" alt="PodLocal Ask This Episode" width="100%" />
 </div>

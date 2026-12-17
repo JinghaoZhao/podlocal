@@ -30,7 +30,7 @@
 - **Ask This Episode (`⌘J`) & Ask Your Library (`⌘⇧J`)**: 단일 에피소드 또는 전체 라이브러리를 대상으로 질문하고, 답변에 포함된 **`[MM:SS]`** 타임스탬프 배지를 클릭해 오디오를 해당 발언 시점으로 즉시 이동할 수 있습니다.
 
 <div align="center">
-  <img src="./assets/webui-reader.png" alt="PodLocal Web Reader" width="100%" />
+  <img src="./assets/podlocal-demo.gif" alt="PodLocal Web Reader" width="100%" />
   <br /><br />
   <img src="./assets/webui-ask.png" alt="PodLocal Ask This Episode" width="100%" />
 </div>
