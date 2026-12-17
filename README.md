@@ -58,7 +58,7 @@ Download the compiled installer for your OS from the latest [GitHub Release](htt
 
 | Platform | Download | Notes |
 | --- | --- | --- |
-| **macOS (Apple Silicon & Intel)** | **[`PodLocal-macOS-Universal.dmg`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg)** | Native SwiftUI Universal `.app` — **Developer ID signed & Apple Notarized** (zero Gatekeeper warning, zero browser redirect) |
+| **macOS (Apple Silicon & Intel)** | **[`PodLocal-macOS-Universal.dmg`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg)** or `brew install --cask jinghaozhao/tap/podlocal` | Native SwiftUI Universal `.app` — **Developer ID signed & Apple Notarized** (zero Gatekeeper warning, zero browser redirect) |
 | **macOS & iOS / iPadOS Beta** | **[Join Apple TestFlight →](https://testflight.apple.com/join/AHvpt3Fr)** | Official Apple-signed native SwiftUI app for iPhone, iPad & Mac |
 | **Windows (x64)** | **[`PodLocal-Windows-x64-Setup.exe`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Windows-x64-Setup.exe)** | Standalone native-window desktop installer (WebView2, zero Python required) |
 | **Linux (x86_64)** | **[`.AppImage`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-x86_64.AppImage)** · **[`.deb`](https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Linux-x86_64.deb)** | Standalone native-window desktop app (bundled PyQt6 + QtWebEngine, Ubuntu 22.04+ glibc, zero Python required) |
