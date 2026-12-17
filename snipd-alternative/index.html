@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PodLocal — Free Open-Source Local Alternative to Snipd</title>
+  <meta name="description" content="Looking for a free, open-source Snipd alternative? PodLocal offers native iOS + Mac/Win/Linux apps, on-device transcription, 1-tap highlight clips, Ask Your Library RAG, and 11 PKM exports (Obsidian, Readwise, Notion, Anki)." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/snipd-alternative/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PodLocal — Free Open-Source Local Alternative to Snipd" />
+  <meta property="og:description" content="Looking for a free, open-source Snipd alternative? PodLocal offers native iOS + Mac/Win/Linux apps, on-device transcription, 1-tap highlight clips, Ask Your Library RAG, and 11 PKM exports (Obsidian, Readwise, Notion, Anki)." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/snipd-alternative/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.65; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 16px; }
+    .sub { font-size: 17px; color: var(--muted); max-width: 680px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 24px; letter-spacing: -0.02em; margin: 44px 0 16px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    td.win { background: var(--win-bg); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; }
+    details.faq { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+    details.faq summary { font-weight: 600; cursor: pointer; }
+    details.faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../demo/">Live Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../support/">iPhone Setup</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a>
+      </div>
+    </nav>
+
+    <span class="badge">Free &amp; Open Source (MIT) · $0 Forever</span>
+    <h1>The Open-Source, Local-First Alternative to Snipd</h1>
+    <p class="sub">Capture timestamped podcast highlights, AI chapters, speaker-labeled transcripts, and Ask AI answers with 1-click Obsidian, Notion & Readwise export — with zero monthly subscription and zero audio lock-in.</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="../demo/">Try Live Sample Note (Zero Install) →</a>
+      <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">Join Free iPhone TestFlight</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal/releases/latest">Download Mac / Win / Linux App</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal">Star on GitHub</a>
+    </div>
+
+    <h2>PodLocal vs Snipd: Side-by-Side</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Capability</th><th>PodLocal (MIT Open Source)</th><th>Snipd ($10–$39/mo SaaS)</th></tr>
+        </thead>
+        <tbody>
+        <tr><td><strong>Cost</strong></td><td class='win'>$0 forever (MIT open source, unlimited episodes)</td><td>$10–$39/month for unlimited AI snips & exports</td></tr>
+        <tr><td><strong>Highlight & Clip Capture</strong></td><td class='win'>1-tap Clip Highlight on iOS + clickable [MM:SS] timestamped highlights & 3x Retina quote cards</td><td>1-tap headphone/app snipping</td></tr>
+        <tr><td><strong>Local Transcription</strong></td><td class='win'>On-device Apple Speech on iOS · 75x RT MLX + CoreML Senko on Apple Silicon · faster-whisper on Linux/Win/Docker</td><td>Cloud transcription</td></tr>
+        <tr><td><strong>AI Notes, Mindmap & Bilingual</strong></td><td class='win'>Structured takeaways, Q&A, visual mindmap, 9-language bilingual reading mode, and local Ollama or 14 BYO AI providers</td><td>Episode summaries & chapters (cloud)</td></tr>
+        <tr><td><strong>Cross-Library Search & Q&A</strong></td><td class='win'>Ask This Episode & Ask Your Library (offline BM25 + LLM) with clickable audio-jump citations</td><td>Snip search (cloud)</td></tr>
+        <tr><td><strong>PKM & Study Exports</strong></td><td class='win'>11 exports: Obsidian, Readwise (API + CSV), Notion, Logseq, Tana, Anki (.tsv), Markdown, SRT/VTT, HTML, JSON</td><td>Readwise, Notion, Obsidian (paid)</td></tr>
+        <tr><td><strong>Desktop & Self-Hosting</strong></td><td class='win'>Native macOS, Windows, Linux desktop apps + Docker + CLI + Claude/Cursor Agent Skill + iOS TestFlight</td><td>iOS & Android mobile only</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Why Listeners Switch to PodLocal</h2>
+    <div class="grid">
+      <div class='card'><h3>Listen on iPhone, Research on Desktop</h3><p>Play and clip highlights on the native SwiftUI iOS app (Apple Top Charts, live bilingual subtitles, Sleep Timer, AirPlay), and sync or research across your full library on macOS, Windows, Linux, or Docker.</p></div>
+      <div class='card'><h3>Zero Subscription Fatigue</h3><p>No monthly caps on transcripts, highlights, or Obsidian/Readwise exports. Run 100% locally with Ollama on desktop/NAS or plug in free-tier Gemini/Groq keys on iPhone.</p></div>
+      <div class='card'><h3>Built for Builders & PKM Power Users</h3><p>Import OPML from Overcast/Pocket Casts, run `podlocal watch` for automatic RSS ingestion, or invoke podcast workflows directly from Raycast, Apple Shortcuts, Claude Code, and Cursor.</p></div>
+    </div>
+
+    <h2>Install in 10 Seconds</h2>
+    <pre><code># macOS (Apple-notarized native SwiftUI app via Homebrew)
+brew install --cask jinghaozhao/tap/podlocal
+
+# Or try the Web Reader right now with zero git clone
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo
+
+# Self-hosted Linux / NAS / Docker (with optional offline Ollama)
+docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest</code></pre>
+
+    <h2>Frequently Asked Questions</h2>
+      <details class='faq'><summary>Can PodLocal export my podcast highlights to Obsidian and Readwise?</summary><p>Yes — PodLocal includes native exporters for Obsidian (YAML frontmatter, callouts, [[wiki-links]], Mindmap), Readwise (API & CSV), Notion, Logseq, Tana, and Anki.</p></details>
+      <details class='faq'><summary>Can I try PodLocal without installing an app?</summary><p>Yes! Open the interactive zero-install sample note at https://podlocal.madvincent.app/demo/ to scrub audio, toggle bilingual notes, explore the mindmap, and test offline Q&A.</p></details>
+      <details class='faq'><summary>How do I install PodLocal on iPhone and Mac?</summary><p>Join the free iOS/iPadOS public TestFlight at https://testflight.apple.com/join/AHvpt3Fr, or install the Apple-notarized Mac app via `brew install --cask jinghaozhao/tap/podlocal`.</p></details>
+
+    <footer>
+      <span>PodLocal · Open-source local-first AI podcast studio (MIT)</span>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../demo/">Sample Note</a>
+        <a href="../support/">Support</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

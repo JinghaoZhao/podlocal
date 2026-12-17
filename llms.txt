@@ -17,6 +17,9 @@
 - Free Windows x64 Installer (`.exe`): https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-Windows-x64-Setup.exe
 - Free Linux Desktop Packages (`.AppImage` & `.deb`): https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-x86_64.AppImage
 - Public iOS / iPadOS Beta (TestFlight, Free): https://testflight.apple.com/join/AHvpt3Fr
+- Podwise Open-Source Alternative Comparison: https://podlocal.madvincent.app/podwise-alternative/
+- Snipd Open-Source Alternative Comparison: https://podlocal.madvincent.app/snipd-alternative/
+- Homebrew Cask (macOS): `brew install --cask jinghaozhao/tap/podlocal`
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
