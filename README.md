@@ -12,6 +12,8 @@
 [![Local ASR: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#local-apple-silicon-performance)
 [![AI: 14 Platforms](https://img.shields.io/badge/AI_Providers-14_Platforms_(Free_Ollama%2FGemini%2FGroq)-0EA5E9?style=flat-square)](#14-ai-platforms--visual-settings-setup)
 [![iOS TestFlight Beta](https://img.shields.io/badge/iOS_Beta-Join_TestFlight-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
+[![Featured in: open-source-mac-os-apps (52k★)](https://img.shields.io/badge/Featured_in-open--source--mac--os--apps_(52k★)-10B981?style=flat-square&logo=apple)](https://github.com/serhii-londar/open-source-mac-os-apps)
+[![Featured in: agentic-awesome-skills (51k★)](https://img.shields.io/badge/Featured_in-agentic--awesome--skills_(51k★)-059669?style=flat-square&logo=github)](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills/podcast-local-notes/SKILL.md)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
 
 **English** | [简体中文](./README_CN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md)
