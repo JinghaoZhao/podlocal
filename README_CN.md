@@ -42,12 +42,36 @@
 > **[点击打开真实可播放的示例笔记 →](https://podlocal.madvincent.app/demo/)** *（零安装，直接在浏览器体验完整内置双语单集笔记、点击 `[MM:SS]` 时间戳音频跳转、中英双语紫底切换、折叠思维导图、离线关键词溯源搜索与一键下载 `.md` / `notes.json`！）*
 
 <div align="center">
+  <img src="./assets/podlocal-demo.gif" alt="PodLocal 动态演示 — 交互式双语阅读器、跨期播客库问答（⌘J）时间戳溯源与深色模式" width="100%" />
+</div>
+
+<details>
+<summary>展开查看高清大图（浅色双语阅读器 · Ask This Episode · 深色思维导图）</summary>
+
+<div align="center">
   <img src="./assets/webui-reader.png" alt="PodLocal 交互式 Web 阅读器 — 浅色模式（同步音频播放器 + 中英双语紫底摘要）" width="100%" />
   <br /><br />
   <img src="./assets/webui-ask.png" alt="PodLocal Ask This Episode（⌘J）— 基于逐字稿的播客问答与可点击时间戳溯源" width="100%" />
   <br /><br />
   <img src="./assets/webui-dark.png" alt="PodLocal 交互式 Web 阅读器 — 深色模式（交互式 2 层思维导图 + 跨节目全文搜索）" width="100%" />
 </div>
+
+</details>
+
+---
+
+## 为什么选择 PodLocal？（与主流工具客观对比）
+
+| 核心能力 | **PodLocal (MIT 开源)** | **Podwise** | **Snipd** | **MacWhisper** |
+| --- | --- | --- | --- | --- |
+| **价格** | **免费开源（MIT）** | \$15–\$20 / 月 | \$10–\$15 / 月 | \$49+ 买断（Pro） |
+| **本地转写速度** | **75× 实时 Apple Silicon MLX + CoreML** · Linux/Win `faster-whisper` · iPhone 端侧 Apple Speech | 仅云端 | 仅云端 | 本地 Whisper（仅 macOS） |
+| **零 `HF_TOKEN` 说话人分离** | **开箱即用**（CoreML Senko + `sherpa-onnx`） | 云端 | 云端 | 仅 Pro 版 |
+| **AI 笔记与问答隐私** | **Mac/Linux/Docker 支持 100% 本地 Ollama**；iPhone 端支持连自托管或自配 14 家免费/付费 API Key | 云端 | 云端 | 仅基础摘要 |
+| **跨期播客库问答（`⌘J`）** | **内置**（离线 BM25 + LLM，点击 `[MM:SS]` 秒跳原声） | 有限 | 部分支持 | 不支持 |
+| **9 语种双语精读** | **内置**（紫底中英/日/韩/西/法/德/葡对照） | 主打中英 | 不支持 | 仅翻译文本 |
+| **知识库导出** | **11 种格式**（Obsidian / Notion / Readwise / Logseq / Tana / Anki / SRT / HTML / JSON） | Notion / Readwise | Readwise / Notion / Obsidian | 纯文本 / SRT / VTT |
+| **支持平台** | **macOS · Windows · Linux · Docker · iOS TestFlight** | Web / 移动端 | iOS / Android | 仅 macOS |
 
 ---
 

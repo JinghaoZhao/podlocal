@@ -42,12 +42,36 @@
 > **[Open a Real Playable Sample Note →](https://podlocal.madvincent.app/demo/)** *(zero install — explore a real bundled PodLocal episode with bilingual EN/中文 toggle, clickable `[MM:SS]` audio scrubbing, collapsible Mindmap, offline Ask This Episode search, and 1-click `.md` / `notes.json` download right in your browser!)*
 
 <div align="center">
+  <img src="./assets/podlocal-demo.gif" alt="PodLocal Walkthrough — Interactive Bilingual Reader, Ask Your Library (Cmd+J) RAG with Clickable Timestamps, and Dark Mode Studio" width="100%" />
+</div>
+
+<details>
+<summary>View full-resolution screenshots (Light Reader · Ask This Episode · Dark Studio)</summary>
+
+<div align="center">
   <img src="./assets/webui-reader.png" alt="PodLocal Interactive Web Reader — Light Mode with Synced Audio Player and Bilingual Notes" width="100%" />
   <br /><br />
   <img src="./assets/webui-ask.png" alt="PodLocal Ask This Episode (⌘J) — Grounded Podcast Q&A with Clickable Timestamp Citations" width="100%" />
   <br /><br />
   <img src="./assets/webui-dark.png" alt="PodLocal Interactive Web Reader — Dark Mode with Interactive 2-Level Mindmap and Cross-Episode Search" width="100%" />
 </div>
+
+</details>
+
+---
+
+## Why PodLocal? (Honest Comparison)
+
+| Feature | **PodLocal (MIT)** | **Podwise** | **Snipd** | **MacWhisper** |
+| --- | --- | --- | --- | --- |
+| **Pricing** | **Free & Open Source (MIT)** | \$15–\$20/mo | \$10–\$15/mo | \$49+ one-time (Pro) |
+| **Local Transcription** | **75× RT Apple Silicon MLX + CoreML** · `faster-whisper` on Linux/Win · On-device Apple Speech on iOS | Cloud only | Cloud only | Local Whisper (macOS) |
+| **Zero-`HF_TOKEN` Speaker Diarization** | **Yes** (CoreML Senko + `sherpa-onnx`) | Cloud | Cloud | Pro tier |
+| **AI Notes & Q&A Privacy** | **100% local via Ollama/LM Studio** on Mac/Linux/Docker (or BYO key across 14 providers on iPhone/desktop) | Cloud | Cloud | Basic summary |
+| **Cross-Episode Library RAG (`⌘J`)** | **Built-in** (offline BM25 + LLM, clickable `[MM:SS]` audio jump) | Limited | Partial | No |
+| **9-Language Bilingual Notes** | **Built-in** (side-by-side EN/中文/JA/KO/ES/FR/DE/PT) | EN ↔ ZH focus | No | Translation only |
+| **PKM & Study Exports** | **11 formats** (Obsidian, Notion, Readwise, Logseq, Tana, Anki, SRT/VTT, HTML, JSON) | Notion / Readwise | Readwise / Notion / Obsidian | Text / SRT / VTT |
+| **Platforms** | **macOS · Windows · Linux · Docker · iOS TestFlight** | Web / Mobile | iOS / Android | macOS only |
 
 ---
 
