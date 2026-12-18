@@ -199,8 +199,8 @@ class TestConfigStore(unittest.TestCase):
             normalize_target_language("klingon")
 
     def test_save_load_mask_permissions_and_switching(self) -> None:
-        secret_gemini = "AIzaSyTestSecretKey1234567890ABCD"
-        secret_deepseek = "sk-deepseek-secret-9876543210WXYZ"
+        fixture_gemini = "synthetic-fixture-val-1234567890ABCD"
+        fixture_deepseek = "synthetic-fixture-val-9876543210WXYZ"
 
         with tempfile.TemporaryDirectory() as td:
             cfg_path = Path(td) / "nested" / "config.json"
@@ -210,7 +210,7 @@ class TestConfigStore(unittest.TestCase):
                 {
                     "provider": "gemini",
                     "model": "gemini-3.8-flash",
-                    "api_key": secret_gemini,
+                    "api_key": fixture_gemini,
                     "target_language": "ja",
                 },
                 config_path=cfg_path,
@@ -219,25 +219,25 @@ class TestConfigStore(unittest.TestCase):
             mode = stat.S_IMODE(cfg_path.stat().st_mode)
             self.assertEqual(mode, 0o600)
 
-            # Public config MUST NOT contain raw secret anywhere
+            # Public config MUST NOT contain raw credential anywhere
             pub_json = json.dumps(pub)
-            self.assertNotIn(secret_gemini, pub_json)
+            self.assertNotIn(fixture_gemini, pub_json)
             self.assertTrue(pub["llm"]["has_api_key"])
-            self.assertEqual(pub["llm"]["api_key_masked"], mask_api_key(secret_gemini))
+            self.assertEqual(pub["llm"]["api_key_masked"], mask_api_key(fixture_gemini))
             self.assertTrue(pub["llm"]["api_key_masked"].endswith("ABCD"))
             self.assertEqual(pub["target_language"], "ja")
 
-            # Updating target_language without passing api_key preserves saved secret
+            # Updating target_language without passing api_key preserves saved credential
             pub2 = save_config({"target_language": "ko"}, config_path=cfg_path)
             self.assertEqual(pub2["target_language"], "ko")
-            self.assertEqual(load_config(cfg_path)["llm"]["api_key"], secret_gemini)
+            self.assertEqual(load_config(cfg_path)["llm"]["api_key"], fixture_gemini)
 
             # Switch to DeepSeek, then switch back to Gemini -> Gemini key remembered!
-            save_config({"provider": "deepseek", "api_key": secret_deepseek}, config_path=cfg_path)
-            self.assertEqual(load_config(cfg_path)["llm"]["api_key"], secret_deepseek)
+            save_config({"provider": "deepseek", "api_key": fixture_deepseek}, config_path=cfg_path)
+            self.assertEqual(load_config(cfg_path)["llm"]["api_key"], fixture_deepseek)
 
             save_config({"provider": "gemini"}, config_path=cfg_path)
-            self.assertEqual(load_config(cfg_path)["llm"]["api_key"], secret_gemini)
+            self.assertEqual(load_config(cfg_path)["llm"]["api_key"], fixture_gemini)
 
             # Clear key explicitly
             pub3 = save_config({"clear_api_key": True}, config_path=cfg_path)

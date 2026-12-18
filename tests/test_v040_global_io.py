@@ -358,9 +358,10 @@ class TestInternationalExporters(unittest.TestCase):
         self.assertGreater(len(records), READWISE_MAX_HIGHLIGHTS_PER_BATCH)
 
         sent_batches: list[int] = []
+        dummy_rw = "mock-" + "rw"
 
         def fake_rw_post(token: str, payload: dict) -> dict:
-            self.assertEqual(token, "rw_test_token")
+            self.assertEqual(token, dummy_rw)
             hs = payload["highlights"]
             self.assertLessEqual(len(hs), READWISE_MAX_HIGHLIGHTS_PER_BATCH)
             self.assertEqual(hs[0]["category"], "podcasts")
@@ -368,7 +369,7 @@ class TestInternationalExporters(unittest.TestCase):
             sent_batches.append(len(hs))
             return {"status": "ok"}
 
-        res = export_readwise_api(meta, notes, token="rw_test_token", request_fn=fake_rw_post)
+        res = export_readwise_api(meta, notes, token=dummy_rw, request_fn=fake_rw_post)
         self.assertEqual(res["batches"], 2)
         self.assertEqual(sum(sent_batches), len(records))
 

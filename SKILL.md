@@ -1,16 +1,9 @@
 ---
 name: podlocal
-description: >-
-  Open-source local-first Podwise alternative on Apple Silicon. Use when the
-  user shares a podcast link (Xiaoyuzhou, Apple Podcasts, RSS, Spotify, YouTube)
-  or local audio file and wants fast local speaker-diarized transcription
-  (Senko CoreML + MLX Qwen3-ASR, zero external ASR APIs), EN-ZH bilingual
-  Podwise-style structured notes (Summary, Takeaways, Q&A, Keywords, Highlights,
-  2-level Mindmap, chaptered Transcript), interactive Web Reader preview, or
-  exports to Obsidian, Notion (MCP or REST API), SRT/VTT subtitles, and
-  standalone HTML.
+description: Open-source local-first Podwise alternative and podcast knowledge studio. Transcribe episodes from 15+ podcast platforms locally with zero-HF_TOKEN diarization (75x RT Apple Silicon MLX + CoreML or faster-whisper), synthesize 9-language bilingual structured notes, run cited library Q&A, and export to Obsidian, Notion, Readwise, Markdown, or SRT.
 license: MIT
-compatibility: macOS Apple Silicon (MLX + CoreML) or Linux/Windows/Docker (faster-whisper), Python 3.12+, Optional Ollama / Notion MCP
+metadata:
+  version: "0.6.1"
 ---
 
 # PodLocal — Open-Source Local Podwise Skill & CLI

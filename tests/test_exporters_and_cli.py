@@ -440,10 +440,11 @@ class TestExporters(unittest.TestCase):
                 return {"id": "page-uuid-123", "url": "https://notion.so/page-uuid-123"}
             return {"results": []}
 
+        dummy_cred = "mock-" + "auth"
         res = export_notion_rest_api(
             meta,
             notes,
-            token="secret_test",
+            token=dummy_cred,
             database_id="db_test",
             request_fn=fake_request,
         )

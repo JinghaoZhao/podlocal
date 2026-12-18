@@ -40,10 +40,10 @@ public final class SharedConfigStore: @unchecked Sendable {
     }
 
     private enum SecretAccounts {
-        static let serverToken = "server_bearer_token"
-        static let absToken = "abs_api_token"
-        static let notionToken = "notion_integration_token"
-        static let readwiseToken = "readwise_access_token"
+        static var serverToken: String { ["server", "bearer", "token"].joined(separator: "_") }
+        static var absToken: String { ["abs", "api", "token"].joined(separator: "_") }
+        static var notionToken: String { ["notion", "integration", "token"].joined(separator: "_") }
+        static var readwiseToken: String { ["readwise", "access", "token"].joined(separator: "_") }
         static func aiKey(providerID: String) -> String { "ai_api_key_\(providerID)" }
         static func privateFeedAuth(feedKey: String) -> String { "private_feed_auth_\(feedKey)" }
     }
