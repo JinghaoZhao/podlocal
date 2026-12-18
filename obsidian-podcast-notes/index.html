@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obsidian Podcast Notes Workflow — Local Transcription, YAML & Split Transcripts (PodLocal)</title>
+  <meta name="description" content="Open-source local podcast to Obsidian workflow: automatic YAML frontmatter, callouts, [[wiki-links]], 2-level Mindmap, --obsidian-split-transcript subfolder mode to keep vault search clean, and OPML auto-watch." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/obsidian-podcast-notes/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Obsidian Podcast Notes Workflow — Local Transcription, YAML & Split Transcripts (PodLocal)" />
+  <meta property="og:description" content="Open-source local podcast to Obsidian workflow: automatic YAML frontmatter, callouts, [[wiki-links]], 2-level Mindmap, --obsidian-split-transcript subfolder mode to keep vault search clean, and OPML auto-watch." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/obsidian-podcast-notes/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.65; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 16px; }
+    .sub { font-size: 17px; color: var(--muted); max-width: 700px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 24px; letter-spacing: -0.02em; margin: 44px 0 16px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    td.win { background: var(--win-bg); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; }
+    details.faq { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+    details.faq summary { font-weight: 600; cursor: pointer; }
+    details.faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../demo/">Live Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../macwhisper-alternative/">vs MacWhisper</a>
+        <a href="../obsidian-podcast-notes/">Obsidian Guide</a>
+        <a href="../support/">iPhone Setup</a>
+      </div>
+    </nav>
+
+    <span class="badge">Obsidian Workflow Guide · YAML + [[Wiki-Links]] + Split Transcripts</span>
+    <h1>Turn Any Podcast into Clean, Searchable Obsidian Notes — Locally</h1>
+    <p class="sub">Stop copy-pasting transcripts or paying $20/month for cloud clippers. PodLocal (MIT) transcribes podcasts locally with speaker diarization and exports Dataview/Bases-ready Markdown straight into your Obsidian vault.</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="../demo/">Try Live Sample Note (Zero Install) →</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal/releases/latest">Download Mac / Win / Linux App</a>
+      <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">Join Free iPhone TestFlight</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal">Star on GitHub</a>
+    </div>
+
+    <h2>What Every Exported Obsidian Note Includes</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Capability</th><th>Included Out of the Box</th><th>Why Obsidian Power Users Love It</th></tr>
+        </thead>
+        <tbody>
+        <tr><td><strong>YAML Frontmatter</strong></td><td class='win'>title, podcast, source, url, published, duration, duration_seconds, speakers, tags, transcript</td><td>Query episodes instantly with Obsidian Bases or Dataview by show, speaker, tag, or length</td></tr>
+        <tr><td><strong>Native Obsidian Callouts</strong></td><td class='win'>[!summary] Overview, [!tip] Key Takeaways, [!quote] Timestamped Highlights</td><td>Folds cleanly in Reading & Live Preview modes with zero custom CSS required</td></tr>
+        <tr><td><strong>Automatic [[Wiki-Links]]</strong></td><td class='win'>Podcast show name, Glossary technical terms, and Mentioned Books/Papers/Tools</td><td>Connects podcast concepts directly into your existing Obsidian Graph View</td></tr>
+        <tr><td><strong>Split Transcript Subfolder</strong></td><td class='win'>--obsidian-split-transcript writes raw turns to Transcripts/<slug>-transcript.md</td><td>Keeps 20,000-word verbatim transcripts from polluting daily Quick Switcher & vault search</td></tr>
+        <tr><td><strong>2-Level Nested Mindmap</strong></td><td class='win'>Clean indented Markdown bullet hierarchy compatible with Obsidian Markmind / Canvas</td><td>Review the entire argument arc of a 2-hour episode in 30 seconds</td></tr>
+        <tr><td><strong>OPML Watch Automation</strong></td><td class='win'>podlocal feed import subs.opml && podlocal watch --export obsidian</td><td>Automatically transcribes and drops new episodes into your vault in the background</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Designed With Feedback From r/ObsidianMD</h2>
+    <div class="grid">
+      <div class='card'><h3>Keep Daily Vault Search Noise-Free</h3><p>Pass `--obsidian-split-transcript` so your main episode note holds only the summary, takeaways, highlights, and your own reactions — with a clean `[[Transcripts/ep-transcript]]` link when you need to verify a quote.</p></div>
+      <div class='card'><h3>100% Local Files, Zero Cloud Lock-In</h3><p>Runs locally at ~75x real-time on Apple Silicon (CoreML + MLX) or Linux/Windows/Docker (`faster-whisper` + `sherpa-onnx`) paired with local Ollama — plain `.md` files on your disk forever.</p></div>
+      <div class='card'><h3>Works From Desktop, CLI, Raycast, or Claude Code</h3><p>Use the Apple-notarized macOS app, schedule `podlocal watch`, or trigger exports directly inside Claude Code / Cursor via `podcast-agent-skill`.</p></div>
+    </div>
+
+    <h2>Quickstart: Auto-Export Podcasts Into Your Obsidian Vault</h2>
+    <pre><code># 1. Process any podcast URL and split the raw transcript into Transcripts/
+podlocal run "https://podcasts.apple.com/..." \
+  --llm ollama:qwen3:8b \
+  --export obsidian \
+  --obsidian-split-transcript \
+  --out-dir ~/Obsidian/MyVault/Podcasts
+
+# 2. Or import your Overcast / Pocket Casts OPML and auto-watch new episodes
+podlocal feed import subscriptions.opml
+podlocal watch --once --llm ollama:qwen3:8b --export obsidian</code></pre>
+
+    <h2>Frequently Asked Questions</h2>
+      <details class='faq'><summary>Can I download a real exported Obsidian `.md` sample right now?</summary><p>Yes! Open https://podlocal.madvincent.app/demo/ and click 'Copy MD' or 'Export .md' to inspect the exact YAML frontmatter, callouts, mindmap, and speaker-labeled timestamps.</p></details>
+      <details class='faq'><summary>Does `--obsidian-split-transcript` link both ways?</summary><p>Yes — the main note includes `transcript: "[[Transcripts/<slug>-transcript]]"` in YAML frontmatter plus an `[!info]` callout link, and the transcript file links back via `episode_note: "[[<slug>]]"`.</p></details>
+      <details class='faq'><summary>Which podcast sources work?</summary><p>Apple Podcasts, Spotify, YouTube, Overcast, Pocket Casts, Castro, Substack, Xiaoyuzhou, Snipd, RSS/OPML feeds, and local MP3/M4A/WAV files.</p></details>
+
+    <footer>
+      <span>PodLocal · Open-source local-first AI podcast studio (MIT)</span>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../demo/">Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../macwhisper-alternative/">vs MacWhisper</a>
+        <a href="../obsidian-podcast-notes/">Obsidian</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

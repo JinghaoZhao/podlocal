@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PodLocal — Free Open-Source MacWhisper Alternative for Podcasts & PKM</title>
+  <meta name="description" content="Compare PodLocal vs MacWhisper: free MIT open-source local podcast studio with 75x RT Apple Silicon MLX + CoreML speaker diarization, built-in podcast discovery, Ollama bilingual notes, cross-episode Q&A, and Obsidian/Notion/Anki export." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/macwhisper-alternative/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PodLocal — Free Open-Source MacWhisper Alternative for Podcasts & PKM" />
+  <meta property="og:description" content="Compare PodLocal vs MacWhisper: free MIT open-source local podcast studio with 75x RT Apple Silicon MLX + CoreML speaker diarization, built-in podcast discovery, Ollama bilingual notes, cross-episode Q&A, and Obsidian/Notion/Anki export." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/macwhisper-alternative/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.65; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 16px; }
+    .sub { font-size: 17px; color: var(--muted); max-width: 700px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 24px; letter-spacing: -0.02em; margin: 44px 0 16px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    td.win { background: var(--win-bg); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; }
+    details.faq { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+    details.faq summary { font-weight: 600; cursor: pointer; }
+    details.faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../demo/">Live Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../macwhisper-alternative/">vs MacWhisper</a>
+        <a href="../obsidian-podcast-notes/">Obsidian Guide</a>
+        <a href="../support/">iPhone Setup</a>
+      </div>
+    </nav>
+
+    <span class="badge">Free & Open Source (MIT) · Native Apple Silicon MLX</span>
+    <h1>The Free, Open-Source MacWhisper Alternative Built for Podcasts</h1>
+    <p class="sub">MacWhisper is great for general audio files, while PodLocal (MIT, $0) is purpose-built for podcast listeners & researchers: built-in RSS/OPML & 15+ podcast platforms, 75x RT Apple Silicon CoreML + MLX speaker diarization (zero HF_TOKEN), cross-episode RAG, and 11 PKM exports.</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="../demo/">Try Live Sample Note (Zero Install) →</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal/releases/latest">Download Mac / Win / Linux App</a>
+      <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">Join Free iPhone TestFlight</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal">Star on GitHub</a>
+    </div>
+
+    <h2>PodLocal vs MacWhisper: Side-by-Side</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Capability</th><th>PodLocal (MIT Open Source, $0)</th><th>MacWhisper (Free / $49+ Pro)</th></tr>
+        </thead>
+        <tbody>
+        <tr><td><strong>Price & License</strong></td><td class='win'>$0 forever, 100% MIT open source (full source on GitHub)</td><td>Closed-source freemium; speaker diarization, batching & AI require Pro</td></tr>
+        <tr><td><strong>Apple Silicon Speed & Diarization</strong></td><td class='win'>Diarize-first CoreML Senko + batched 8-bit MLX Qwen3-ASR (~75x RT, zero HF_TOKEN)</td><td>WhisperKit / C++ Whisper models; speaker recognition gated to Pro</td></tr>
+        <tr><td><strong>Podcast Discovery & Feeds</strong></td><td class='win'>Built-in iTunes search, OPML import, RSS auto-watch, plus Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts URLs</td><td>Primarily manual audio/video file import or single URLs</td></tr>
+        <tr><td><strong>Structured Knowledge Notes</strong></td><td class='win'>Executive Summary, Takeaways, Q&A, Glossary [[wiki-links]], 2-level visual Mindmap, and 8-language bilingual reading view</td><td>Raw transcript + basic LLM prompt summaries</td></tr>
+        <tr><td><strong>Cross-Episode Ask Your Library</strong></td><td class='win'>Built-in offline BM25 + LLM RAG across all episodes with clickable [MM:SS] audio jumps</td><td>Single-transcript chat only</td></tr>
+        <tr><td><strong>PKM & Study Exports</strong></td><td class='win'>11 native formats: Obsidian (with --obsidian-split-transcript), Notion, Readwise, Logseq, Tana, Anki (.tsv), SRT/VTT, HTML, JSON</td><td>TXT, SRT, VTT, CSV, Markdown, PDF</td></tr>
+        <tr><td><strong>Cross-Platform & Self-Hosting</strong></td><td class='win'>Apple-notarized macOS .dmg, iOS TestFlight, Windows .exe, Linux .AppImage/.deb, Docker + Ollama, CLI & AI Agent Skill</td><td>macOS & iOS only</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>When to Choose PodLocal Over MacWhisper</h2>
+    <div class="grid">
+      <div class='card'><h3>Built for Podcast Workflows, Not Just Raw Files</h3><p>Paste any Apple Podcasts, Spotify, Overcast, YouTube, or Xiaoyuzhou link — or import your entire OPML subscription list and let `podlocal watch` process new episodes automatically.</p></div>
+      <div class='card'><h3>Zero-Token Speaker Diarization Included Free</h3><p>No Pro paywall and no gated Hugging Face `HF_TOKEN` setup: CoreML Senko separates speakers on Apple Neural Engine before batched MLX transcription.</p></div>
+      <div class='card'><h3>A Searchable Second Brain Across Every Show</h3><p>Press Cmd+J to ask questions across dozens of 2-hour episodes and jump straight to the exact `[MM:SS]` quote, or export directly into Obsidian, Notion, Readwise, and Anki.</p></div>
+    </div>
+
+    <h2>Install on macOS in One Line</h2>
+    <pre><code># Install the Apple-notarized native SwiftUI Universal macOS app
+brew install --cask jinghaozhao/tap/podlocal
+
+# Or launch the interactive Web Reader in zero-install demo mode
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo</code></pre>
+
+    <h2>Frequently Asked Questions</h2>
+      <details class='faq'><summary>Is PodLocal really notarized by Apple with zero Gatekeeper warnings?</summary><p>Yes! PodLocal-macOS-Universal.dmg (arm64 + x86_64) is signed with an Apple Developer ID certificate and notarized by Apple — double-click to run with zero browser popups or security workarounds.</p></details>
+      <details class='faq'><summary>Can I run PodLocal 100% offline with local Ollama?</summary><p>Yes. After initial open-weight ASR download (~2 GB), transcription runs locally on Apple Silicon CoreML + MLX and note synthesis / Q&A auto-connects to local Ollama (`qwen3`, `llama3`, `gemma3`, etc.) with zero cloud calls.</p></details>
+      <details class='faq'><summary>Can I preview the output before downloading?</summary><p>Yes — open https://podlocal.madvincent.app/demo/ right in your browser to test clickable `[MM:SS]` audio scrubbing, bilingual toggle, collapsible mindmap, and Markdown export.</p></details>
+
+    <footer>
+      <span>PodLocal · Open-source local-first AI podcast studio (MIT)</span>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../demo/">Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../macwhisper-alternative/">vs MacWhisper</a>
+        <a href="../obsidian-podcast-notes/">Obsidian</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

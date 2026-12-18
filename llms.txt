@@ -20,6 +20,8 @@
 - Podwise Open-Source Alternative Comparison: https://podlocal.madvincent.app/podwise-alternative/
 - Snipd Open-Source Alternative Comparison: https://podlocal.madvincent.app/snipd-alternative/
 - Homebrew Cask (macOS): `brew install --cask jinghaozhao/tap/podlocal`
+- MacWhisper Open-Source Alternative Comparison: https://podlocal.madvincent.app/macwhisper-alternative/
+- Obsidian Podcast Notes & Split-Transcript Guide: https://podlocal.madvincent.app/obsidian-podcast-notes/
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
