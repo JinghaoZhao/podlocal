@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Sequence
@@ -680,6 +681,12 @@ def _cmd_ui(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    from podcast_pipeline.mcp_server import serve_stdio
+
+    return serve_stdio(episodes_dir=Path(args.episodes_dir))
+
+
 # ---------------------------------------------------------------------------
 # Parser builder & entrypoint
 # ---------------------------------------------------------------------------
@@ -900,6 +907,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--demo", action="store_true", help="Include built-in bilingual demo episode & synthesized audio.")
     p_ui.add_argument("--no-open", action="store_true", help="Do not automatically open the default web browser.")
     p_ui.set_defaults(func=_cmd_ui)
+
+    # mcp
+    p_mcp = sub.add_parser(
+        "mcp",
+        help="Start the PodLocal Model Context Protocol (MCP) STDIO server for Claude Desktop, Cursor, Raycast, and coding agents.",
+    )
+    p_mcp.add_argument(
+        "--episodes-dir",
+        default=os.environ.get("PODLOCAL_EPISODES_DIR", DEFAULT_EPISODES_DIR),
+        help="Episodes library directory (default: $PODLOCAL_EPISODES_DIR or episodes).",
+    )
+    p_mcp.set_defaults(func=_cmd_mcp)
 
     return parser
 

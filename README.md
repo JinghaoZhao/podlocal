@@ -14,6 +14,7 @@
 [![iOS TestFlight Beta](https://img.shields.io/badge/iOS_Beta-Join_TestFlight-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
 [![Featured in: open-source-mac-os-apps (52k★)](https://img.shields.io/badge/Featured_in-open--source--mac--os--apps_(52k★)-10B981?style=flat-square&logo=apple)](https://github.com/serhii-londar/open-source-mac-os-apps)
 [![Featured in: agentic-awesome-skills (51k★)](https://img.shields.io/badge/Featured_in-agentic--awesome--skills_(51k★)-059669?style=flat-square&logo=github)](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills/podcast-local-notes/SKILL.md)
+[![PodLocal MCP Server](https://glama.ai/mcp/servers/JinghaoZhao/podlocal/badges/score.svg)](https://glama.ai/mcp/servers/JinghaoZhao/podlocal)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
 
 **English** | [简体中文](./README_CN.md) | [日本語](./README_JA.md) | [한국어](./README_KO.md)
@@ -197,6 +198,37 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
 - **Cross-Platform Fallback (`--asr-backend faster-whisper`, automatic on Linux / Windows / Docker)**:
   - Lazy imports keep zero Apple-specific dependencies outside macOS arm64, using `faster-whisper` (`int8` on CPU / `float16` on NVIDIA CUDA).
   - **Zero-Token Cross-Platform Speaker Diarization (`--backend sherpa-onnx` or automatic fallback)**: Install `pip install 'podlocal[whisper,diarize-onnx]'` to enable open-weight [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) Pyannote 3.0 segmentation + 3D-Speaker embeddings on Linux, Windows, and Docker with **zero `HF_TOKEN`** required.
+
+---
+
+## MCP Server (`podlocal mcp` — Claude Desktop, Cursor, Raycast & Agents)
+
+PodLocal ships a zero-dependency **Model Context Protocol (MCP)** STDIO server (`podlocal mcp` / `podlocal-mcp`) exposing 6 local-first tools (`search_podcasts`, `list_episodes`, `get_episode_notes`, `ask_podcast_library`, `transcribe_podcast`, and `export_episode_notes`).
+
+Add to `claude_desktop_config.json`, `.cursor/mcp.json`, or `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "podlocal": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/JinghaoZhao/podlocal",
+        "podlocal-mcp",
+        "--episodes-dir",
+        "~/PodLocal/episodes"
+      ]
+    }
+  }
+}
+```
+
+### Try Online on Glama MCP Directory & Inspector
+
+You can inspect PodLocal's MCP server listing on **[Glama MCP Servers (`JinghaoZhao/podlocal`)](https://glama.ai/mcp/servers/JinghaoZhao/podlocal)** to:
+- Browse all 6 tool schemas, safety annotations, and server quality score
+- Test the server interactively online using **[Glama MCP Inspector](https://glama.ai/mcp/inspector)**
 
 ---
 

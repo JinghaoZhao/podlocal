@@ -42,6 +42,7 @@ dev = [
 
 [project.scripts]
 podlocal = "podcast_pipeline.cli:main"
+podlocal-mcp = "podcast_pipeline.mcp_server:main"
 podcast-notes = "podcast_pipeline.cli:main"
 
 [tool.hatch.metadata]
