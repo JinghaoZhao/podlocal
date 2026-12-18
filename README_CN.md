@@ -149,6 +149,31 @@ npx skills add JinghaoZhao/podlocal -g
 
 ---
 
+## MCP 服务器（`podlocal mcp` — 支持 Claude Desktop、Cursor、Raycast 与 AI 代理）
+
+PodLocal 原生内置零依赖 **Model Context Protocol (MCP)** 标准输入输出（STDIO）服务器（`podlocal mcp` / `podlocal-mcp`），提供 6 个带完整安全注解的本地工具：`search_podcasts`（搜索 Apple Podcasts / 预览 RSS 单集）、`list_episodes`（读取本地播客库）、`get_episode_notes`（读取 7 段式结构化笔记与逐字稿）、`ask_podcast_library`（跨全库带 `[HH:MM:SS]` 时间戳引用问答）、`transcribe_podcast`（小宇宙 / Apple Podcasts / Spotify / YouTube / RSS 等 15+ 平台本地 75× 实时 MLX + CoreML 说话人分离转写与 9 语种双语笔记合成，无需 `HF_TOKEN`）、`export_episode_notes`（导出 Obsidian 含 `--obsidian-split-transcript` 原文分仓、Notion、Readwise、Anki、SRT 等 11 种格式）。
+
+在 `claude_desktop_config.json`、`.cursor/mcp.json` 或 `.mcp.json` 中添加：
+
+```json
+{
+  "mcpServers": {
+    "podlocal": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/JinghaoZhao/podlocal",
+        "podlocal-mcp",
+        "--episodes-dir",
+        "~/PodLocal/episodes"
+      ]
+    }
+  }
+}
+```
+
+---
+
 ## 姐妹项目
 
 如果你只需要一个**轻量纯净的通用播客 AI Agent Skill**（不含 Web UI / Docker / iOS 客户端，同样支持 15+ 平台输入与 11 种导出），欢迎查看姐妹项目：**[podcast-agent-skill](https://github.com/JinghaoZhao/podcast-agent-skill)**。
