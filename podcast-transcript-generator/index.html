@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free Local Podcast Transcript Generator — Speaker Diarization & Bilingual Notes (PodLocal)</title>
+  <meta name="description" content="Free open-source podcast transcript generator for Mac, Windows, Linux, and iPhone. Transcribe Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, or RSS episodes locally at up to 75x real-time with speaker labels and SRT/Markdown export." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/podcast-transcript-generator/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Free Local Podcast Transcript Generator — Speaker Diarization & Bilingual Notes (PodLocal)" />
+  <meta property="og:description" content="Transcribe Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, or RSS episodes on your own device with speaker labels, smart chapters, and 1-click Markdown/Obsidian/Notion/SRT export. $0 forever." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/podcast-transcript-generator/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I transcribe an Apple Podcasts or Spotify episode for free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Paste any Apple Podcasts, Spotify, YouTube, Overcast, Pocket Casts, Xiaoyuzhou, or RSS episode link into PodLocal (MIT open-source). PodLocal resolves the public RSS audio stream and runs local speech-to-text plus speaker diarization on your own computer or iPhone with zero cloud per-minute charges."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How fast is local podcast transcription on Apple Silicon Macs?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "On Apple Silicon M-series Macs, PodLocal combines 8-bit MLX Qwen3-ASR (or faster-whisper) with CoreML Senko speaker diarization to transcribe a 60-minute podcast episode in roughly 45 to 60 seconds (~75x real-time) without requiring a Hugging Face Pyannote token."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What formats can I export my podcast transcript to?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PodLocal exports speaker-labeled, timestamped transcripts and structured summaries to Markdown, Obsidian (with YAML frontmatter and optional split-transcript subfolder), Notion (MCP or REST API), Readwise, Logseq, Tana, Anki TSV flashcards, SRT, VTT, standalone HTML, and JSON."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.65; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 16px; }
+    .sub { font-size: 17px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 24px; letter-spacing: -0.02em; margin: 44px 0 16px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    td.win { background: var(--win-bg); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; }
+    details.faq { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+    details.faq summary { font-weight: 600; cursor: pointer; }
+    details.faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../demo/">Live Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../macwhisper-alternative/">vs MacWhisper</a>
+        <a href="../obsidian-podcast-notes/">Obsidian</a>
+        <a href="../notion-podcast-notes/">Notion</a>
+      </div>
+    </nav>
+
+    <span class="badge">Free &amp; Open-Source (MIT) · Zero Per-Minute Fees · Zero HF_TOKEN</span>
+    <h1>Free Local Podcast Transcript Generator With Speaker Labels</h1>
+    <p class="sub">Paste any Apple Podcasts, Spotify, YouTube, Overcast, Pocket Casts, Xiaoyuzhou, or RSS link. PodLocal transcribes full 2-hour episodes locally on your own hardware (~75x real-time on Apple Silicon) with automatic speaker diarization, 9-language bilingual notes, and SRT/Markdown export.</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="../demo/">See Real Diarized Transcript Sample →</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal/releases/latest">Download Mac / Win / Linux App</a>
+      <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">Free iPhone App (TestFlight)</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal">Star on GitHub</a>
+    </div>
+
+    <h2>PodLocal vs Cloud Podcast Transcript Generators</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Feature</th><th>PodLocal (MIT Open Source)</th><th>Cloud SaaS Transcribers ($15–$30/mo)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Cost &amp; Minute Caps</strong></td><td class="win"><strong>$0 forever · Unlimited hours</strong> on your own device</td><td>Monthly hour quotas, paywalled exports, or per-minute credits</td></tr>
+          <tr><td><strong>Direct Podcast Link Support</strong></td><td class="win"><strong>15+ platforms</strong> (Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts, RSS/OPML)</td><td>Often requires manual MP3 download &amp; re-upload</td></tr>
+          <tr><td><strong>Speaker Diarization</strong></td><td class="win"><strong>Zero-HF_TOKEN local diarization</strong> (CoreML Senko on Mac · sherpa-onnx on Linux/Win/Docker)</td><td>Cloud-only or requires gated Hugging Face Pyannote setup</td></tr>
+          <tr><td><strong>Speed on Apple Silicon</strong></td><td class="win"><strong>~75x real-time</strong> (60-min episode in ~48 seconds via 8-bit MLX Qwen3-ASR)</td><td>Upload queue + server wait time</td></tr>
+          <tr><td><strong>Bilingual &amp; PKM Exports</strong></td><td class="win"><strong>9-language side-by-side transcripts</strong> + 1-click Obsidian, Notion, Readwise, Anki, SRT, VTT, Markdown</td><td>Usually plain TXT/SRT or locked inside proprietary web UI</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Three Ways to Transcribe Any Podcast Locally</h2>
+    <div class="grid">
+      <div class="card"><h3>1. Native Mac / Windows / Linux App</h3><p>Download the Apple-notarized macOS `.dmg` (or `brew install --cask jinghaozhao/tap/podlocal`), Windows `.exe`, or Linux `.AppImage`. Paste a link, hit Run, and click any `[MM:SS]` timestamp to jump audio.</p></div>
+      <div class="card"><h3>2. Native iPhone App (Zero ASR Key)</h3><p>On iOS 17+, PodLocal uses Apple's on-device `SFSpeechRecognizer` to transcribe podcasts offline with zero API keys, paired with live synced subtitles and 1-tap highlight clips.</p></div>
+      <div class="card"><h3>3. CLI, Docker, or AI Coding Agent</h3><p>Batch-process RSS feeds with `podlocal watch`, self-host with `docker compose --profile ollama up -d`, or invoke directly inside Claude Code, Cursor, Codex, and Antigravity.</p></div>
+    </div>
+
+    <h2>One-Command CLI Quickstart</h2>
+    <pre><code># Install on macOS via Homebrew Cask
+brew install --cask jinghaozhao/tap/podlocal
+
+# Or transcribe any podcast URL directly to Markdown + SRT + Obsidian
+podlocal run "https://podcasts.apple.com/us/podcast/..." \
+  --export markdown,srt,obsidian \
+  --out-dir ./podcast-notes</code></pre>
+
+    <h2>Frequently Asked Questions</h2>
+    <details class="faq"><summary>Does transcription require an OpenAI or Hugging Face API key?</summary><p>No. Audio transcription and speaker diarization run 100% locally on your own hardware with zero API keys and zero gated Hugging Face tokens (`HF_TOKEN` is never required).</p></details>
+    <details class="faq"><summary>How does it handle non-English or mixed-language podcasts?</summary><p>PodLocal transcribes multilingual audio and can generate side-by-side bilingual paragraph transcripts across 9 languages (English, Simplified Chinese, Japanese, Korean, Spanish, French, German, Portuguese, or Monolingual).</p></details>
+    <details class="faq"><summary>Can I search across hundreds of transcribed episodes later?</summary><p>Yes. Press `Cmd+J` (Ask Your Library) in PodLocal or run `podlocal ask "question"` to search across every transcribed episode with instant BM25 retrieval and clickable `[HH:MM:SS]` citations.</p></details>
+
+    <footer>
+      <span>PodLocal · Open-source local-first AI podcast studio (MIT)</span>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../demo/">Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../macwhisper-alternative/">vs MacWhisper</a>
+        <a href="../obsidian-podcast-notes/">Obsidian</a>
+        <a href="../notion-podcast-notes/">Notion</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

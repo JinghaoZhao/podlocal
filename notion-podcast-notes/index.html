@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Podcast to Notion Workflow — Free Local AI Summaries, Bilingual Transcripts & MCP Sync (PodLocal)</title>
+  <meta name="description" content="Sync structured podcast summaries, takeaways, mindmaps, and speaker-labeled bilingual transcripts directly into Notion via Notion MCP or Notion REST API — locally and free with PodLocal (MIT)." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/notion-podcast-notes/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Podcast to Notion Workflow — Free Local AI Summaries, Bilingual Transcripts & MCP Sync (PodLocal)" />
+  <meta property="og:description" content="Turn Apple Podcasts, Spotify, Xiaoyuzhou, YouTube, or RSS episodes into rich Notion pages with toggles, callouts, mindmaps, and bilingual transcripts — $0 open source." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/notion-podcast-notes/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How can I automatically send podcast summaries and transcripts to Notion for free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PodLocal (MIT open-source) transcribes podcast episodes locally on your device, generates Podwise-style 7-section structured notes and optional 9-language bilingual transcripts, and syncs them directly to your Notion database via either the Notion REST API (auto-batched in <=100-block chunks) or Notion MCP inside Claude Code, Cursor, and Antigravity."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does PodLocal handle long 3-hour podcast transcripts without hitting Notion's 100-block API limit?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. PodLocal's built-in Notion exporter automatically chunks rich callouts, chapter toggles, mindmaps, and multi-hour speaker-diarized transcripts into Notion-compliant 100-block append batches so long episodes never truncate or fail."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.65; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 16px; }
+    .sub { font-size: 17px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 24px; letter-spacing: -0.02em; margin: 44px 0 16px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    td.win { background: var(--win-bg); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; }
+    details.faq { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+    details.faq summary { font-weight: 600; cursor: pointer; }
+    details.faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../demo/">Live Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../obsidian-podcast-notes/">Obsidian Guide</a>
+        <a href="../notion-podcast-notes/">Notion Guide</a>
+        <a href="../podcast-transcript-generator/">Transcript Generator</a>
+      </div>
+    </nav>
+
+    <span class="badge">Podcast → Notion Workflow · REST API + Notion MCP + Auto 100-Block Batching</span>
+    <h1>Send Any Podcast Straight Into Notion — Free &amp; Local</h1>
+    <p class="sub">Love Podwise's clean Notion sync, but don't want another $180/year subscription? PodLocal (MIT) transcribes podcasts locally on your Mac, PC, Linux box, or iPhone and publishes structured 7-section notes + bilingual transcripts directly into your Notion workspace.</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="../demo/">Preview a Structured Sample Note →</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal/releases/latest">Download Mac / Win / Linux App</a>
+      <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">Join Free iPhone TestFlight</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal">Star on GitHub</a>
+    </div>
+
+    <h2>What Lands in Your Notion Page</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Notion Block Section</th><th>Formatted Automatically</th><th>Why It Beats Copy-Paste</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Database Properties</strong></td><td class="win">Episode Title, Show Name, Source URL, Duration, Published Date, Speakers, Tags</td><td>Filter &amp; sort your podcast reading list inside any Notion Database view</td></tr>
+          <tr><td><strong>Summary &amp; Takeaways Callouts</strong></td><td class="win">Native Notion Callout blocks + numbered Key Takeaways with `[MM:SS]` timestamps</td><td>Skim a 2-hour interview in 90 seconds before deciding which chapter to play</td></tr>
+          <tr><td><strong>Q&amp;A, Keywords &amp; Mindmap</strong></td><td class="win">Core debates, technical glossary, mentioned books/papers, and 2-level outline</td><td>Captures concrete references you would normally miss while commuting</td></tr>
+          <tr><td><strong>Collapsible Chapter Transcripts</strong></td><td class="win">Automatic 100-block REST API batching + optional 9-language bilingual paragraphs</td><td>Even 3-hour Lex Fridman or Acquired episodes sync completely without API truncation</td></tr>
+          <tr><td><strong>Two Zero-Friction Sync Modes</strong></td><td class="win">1-click Notion Integration Token (Mac/iPhone/Web) OR zero-token Notion MCP via Claude Code / Cursor</td><td>Works both as a standalone app and inside AI coding agents (`podcast-agent-skill`)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Works Across Desktop, iPhone &amp; AI Agents</h2>
+    <div class="grid">
+      <div class="card"><h3>Mac, Windows &amp; Linux App</h3><p>Paste your Notion Internal Integration token and Database ID once in Settings → Export, then send any episode to Notion in one click (or enable auto-export after synthesis).</p></div>
+      <div class="card"><h3>iPhone Standalone Sync</h3><p>On iOS, your Notion integration token stays strictly inside the iOS Keychain and pushes highlights and structured episode notes directly from your phone to Notion.</p></div>
+      <div class="card"><h3>Claude Code / Antigravity / Cursor</h3><p>Install `podcast-agent-skill` and say: *"Transcribe this Apple Podcasts / Xiaoyuzhou link and save bilingual notes to my Notion Podcast Inbox via Notion MCP."*</p></div>
+    </div>
+
+    <h2>CLI &amp; RSS Watch Automation</h2>
+    <pre><code># Sync a single episode directly to your Notion database
+export NOTION_API_KEY="ntn_..."
+export NOTION_DATABASE_ID="..."
+
+podlocal run "https://podcasts.apple.com/..." \
+  --llm ollama:qwen3:8b \
+  --export notion-api
+
+# Or auto-watch your OPML subscriptions and push every new episode to Notion
+podlocal feed import subscriptions.opml
+podlocal watch --once --llm ollama:qwen3:8b --export notion-api</code></pre>
+
+    <h2>Frequently Asked Questions</h2>
+    <details class="faq"><summary>Do I need a paid Notion plan?</summary><p>No — Notion's free personal plan supports Internal Integrations (`notion.so/profile/integrations`) and Notion MCP with unlimited blocks for individual workspaces.</p></details>
+    <details class="faq"><summary>Does my Notion token ever touch a PodLocal server?</summary><p>Never. On desktop/Docker your token stays on your local machine (`0600` permissions / Keychain), and on iPhone it stays in the iOS Keychain and talks directly to `api.notion.com`.</p></details>
+
+    <footer>
+      <span>PodLocal · Open-source local-first AI podcast studio (MIT)</span>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../demo/">Sample Note</a>
+        <a href="../podwise-alternative/">vs Podwise</a>
+        <a href="../snipd-alternative/">vs Snipd</a>
+        <a href="../macwhisper-alternative/">vs MacWhisper</a>
+        <a href="../obsidian-podcast-notes/">Obsidian</a>
+        <a href="../podcast-transcript-generator/">Transcripts</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
