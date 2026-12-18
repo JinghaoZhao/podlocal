@@ -28,6 +28,7 @@
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
 - Source Code (GitHub, MIT License): https://github.com/JinghaoZhao/podlocal
+- MCP Server Directory & Online Inspector (Glama): https://glama.ai/mcp/servers/JinghaoZhao/podlocal (Test via https://glama.ai/mcp/inspector)
 - AI Agent Skill Sister Repo: https://github.com/JinghaoZhao/podcast-agent-skill
 - Creator: Mad Vincent (https://podlocal.madvincent.app/)
 
