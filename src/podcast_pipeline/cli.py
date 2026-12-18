@@ -135,6 +135,8 @@ def export_episode_formats(
     notion_token: Optional[str] = None,
     notion_database_id: Optional[str] = None,
     readwise_token: Optional[str] = None,
+    obsidian_split_transcript: bool = False,
+    obsidian_transcript_dir: str = "Transcripts",
 ) -> Dict[str, Any]:
     """Export an episode directory into one or more target formats."""
     from podcast_pipeline.exporters import (
@@ -165,8 +167,20 @@ def export_episode_formats(
     for fmt in formats:
         if fmt == "obsidian":
             dest = single_custom_out if single_custom_out else (out_root / "obsidian.md")
-            export_obsidian(metadata, notes, out_path=dest, fallback_transcript=fallback_transcript)
+            export_obsidian(
+                metadata,
+                notes,
+                out_path=dest,
+                fallback_transcript=fallback_transcript,
+                split_transcript=obsidian_split_transcript,
+                transcript_subdir=obsidian_transcript_dir,
+            )
             results["obsidian"] = str(dest)
+            if obsidian_split_transcript:
+                clean_sub = obsidian_transcript_dir.strip().strip("/\\") or "Transcripts"
+                tr_file = dest.parent / clean_sub / f"{dest.stem}-transcript.md"
+                if tr_file.exists():
+                    results["obsidian_transcript"] = str(tr_file)
         elif fmt == "notion-md":
             notes_path = ep_dir / "notes.json"
             meta_path = ep_dir / "metadata.json"
@@ -356,6 +370,8 @@ def _cmd_export(args: argparse.Namespace) -> int:
             notion_token=args.notion_token,
             notion_database_id=args.notion_database_id,
             readwise_token=args.readwise_token,
+            obsidian_split_transcript=getattr(args, "obsidian_split_transcript", False),
+            obsidian_transcript_dir=getattr(args, "obsidian_transcript_dir", "Transcripts"),
         )
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -426,7 +442,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if export_formats:
         print(f"[4/4] Exporting formats: {', '.join(export_formats)}")
         try:
-            results = export_episode_formats(ep_dir, export_formats)
+            results = export_episode_formats(
+                ep_dir,
+                export_formats,
+                obsidian_split_transcript=getattr(args, "obsidian_split_transcript", False),
+                obsidian_transcript_dir=getattr(args, "obsidian_transcript_dir", "Transcripts"),
+            )
         except (FileNotFoundError, ValueError, RuntimeError) as exc:
             print(f"ERROR (export): {exc}", file=sys.stderr)
             return 1
@@ -710,6 +731,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Target bilingual translation language: none | zh | en | ja | ko | es | fr | de | pt.",
     )
+    p_run.add_argument(
+        "--obsidian-split-transcript",
+        action="store_true",
+        help="Write the full Obsidian transcript into a separate Transcripts/ companion note linked via [[wiki-link]].",
+    )
+    p_run.add_argument(
+        "--obsidian-transcript-dir",
+        default="Transcripts",
+        help="Subfolder name for split Obsidian transcripts (default: Transcripts).",
+    )
     p_run.set_defaults(func=_cmd_run)
 
     # ingest
@@ -775,6 +806,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--notion-token", default=None, help="Optional Notion integration token (defaults to NOTION_TOKEN env var).")
     p_exp.add_argument("--notion-database-id", default=None, help="Optional Notion database ID (defaults to NOTION_DATABASE_ID env var).")
     p_exp.add_argument("--readwise-token", default=None, help="Optional Readwise access token (defaults to READWISE_TOKEN env var).")
+    p_exp.add_argument(
+        "--obsidian-split-transcript",
+        action="store_true",
+        help="Write the full Obsidian transcript into a separate Transcripts/ companion note linked via [[wiki-link]].",
+    )
+    p_exp.add_argument(
+        "--obsidian-transcript-dir",
+        default="Transcripts",
+        help="Subfolder name for split Obsidian transcripts (default: Transcripts).",
+    )
     p_exp.set_defaults(func=_cmd_export)
 
     # feed

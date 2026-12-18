@@ -351,6 +351,30 @@ class TestExporters(unittest.TestCase):
         self.assertIn("**[00:00:00] Alex:**", md)
         self.assertIn("> *欢迎 Maya！如今本地说话人分离有多快？*", md)
 
+    def test_export_obsidian_split_transcript_writes_companion_note(self) -> None:
+        meta = _sample_metadata()
+        notes = _sample_bilingual_notes()
+        with tempfile.TemporaryDirectory() as td:
+            out_file = Path(td) / "ep01.md"
+            md = export_obsidian(
+                meta,
+                notes,
+                out_path=out_file,
+                split_transcript=True,
+                transcript_subdir="Transcripts",
+            )
+            tr_file = Path(td) / "Transcripts" / "ep01-transcript.md"
+            self.assertTrue(out_file.exists())
+            self.assertTrue(tr_file.exists())
+            self.assertIn('transcript: "[[Transcripts/ep01-transcript]]"', md)
+            self.assertIn("[[Transcripts/ep01-transcript|Open Full Speaker-Labeled Transcript]]", md)
+            self.assertNotIn("**[00:00:00] Alex:**", md)
+            tr_md = tr_file.read_text(encoding="utf-8")
+            self.assertIn("type: podcast-transcript", tr_md)
+            self.assertIn('episode_note: "[[ep01]]"', tr_md)
+            self.assertIn("**[00:00:00] Alex:**", tr_md)
+            self.assertIn("> *欢迎 Maya！如今本地说话人分离有多快？*", tr_md)
+
     def test_export_srt_and_vtt(self) -> None:
         notes = _sample_bilingual_notes()
         srt = export_srt(notes)

@@ -220,8 +220,16 @@ def export_obsidian(
     out_path: Optional[Union[Path, str]] = None,
     *,
     fallback_transcript: Optional[Sequence[Dict[str, Any]]] = None,
+    split_transcript: bool = False,
+    transcript_subdir: str = "Transcripts",
 ) -> str:
-    """Render Obsidian-native Markdown with YAML frontmatter, callouts, and `[[wiki-links]]`."""
+    """Render Obsidian-native Markdown with YAML frontmatter, callouts, and `[[wiki-links]]`.
+
+    When `split_transcript=True`, the full speaker-labeled transcript is placed in a
+    separate companion note under `<transcript_subdir>/<stem>-transcript.md` (written
+    alongside `out_path` when provided) and linked via `[[wiki-link]]` from the main
+    episode note so daily Obsidian search stays focused on summaries and highlights.
+    """
     norm = normalize_notes_for_ui(notes, metadata=metadata, fallback_transcript=fallback_transcript)
     info = _extract_meta_fields(metadata, norm)
     bilingual = bool(norm["is_bilingual"])
@@ -398,8 +406,11 @@ def export_obsidian(
                     mm_lines.append(f"    - {b_line}")
         sections.append("\n".join(mm_lines))
 
-    # Transcript
+    # Transcript (inline or split into companion note under `transcript_subdir`)
     chapters = norm.get("chapters") or []
+    transcript_note_content: Optional[str] = None
+    transcript_rel_link: Optional[str] = None
+    transcript_dest: Optional[Path] = None
     if chapters:
         tr_blocks: List[str] = ["## Transcript"]
         for ch in chapters:
@@ -423,13 +434,57 @@ def export_obsidian(
                 if bilingual and turn.get("translation"):
                     line += f"\n> *{turn['translation']}*"
                 tr_blocks.append(line)
-        sections.append("\n\n".join(tr_blocks))
+
+        if split_transcript:
+            clean_subdir = transcript_subdir.strip().strip("/\\") or "Transcripts"
+            note_stem = Path(out_path).stem if out_path is not None else (info["episode_id"] or "episode")
+            tr_stem = f"{note_stem}-transcript"
+            transcript_rel_link = f"{clean_subdir}/{tr_stem}"
+            # Add transcript property to main note frontmatter so Dataview/Bases can link directly
+            fm_lines = sections[0].splitlines()
+            if fm_lines and fm_lines[-1] == "---":
+                fm_lines.insert(-1, f'transcript: "[[{transcript_rel_link}]]"')
+                sections[0] = "\n".join(fm_lines)
+
+            sections.append(
+                "## Transcript\n\n"
+                + _obsidian_callout_lines(
+                    "info",
+                    "Full Transcript (Split Note)",
+                    [
+                        f"Kept in a separate file to keep daily vault search clean: [[{transcript_rel_link}|Open Full Speaker-Labeled Transcript]]"
+                    ],
+                )
+            )
+
+            tr_fm = [
+                "---",
+                "type: podcast-transcript",
+                f"title: {_yaml_scalar(info['title'] + ' — Transcript')}",
+                f"podcast: {_yaml_scalar(info['podcast'])}",
+                f"episode_id: {_yaml_scalar(info['episode_id'])}",
+                f'episode_note: "[[{note_stem}]]"',
+                "tags:",
+                "  - podcast-transcript",
+                'exported_by: "PodLocal (https://podlocal.madvincent.app)"',
+                "---",
+            ]
+            tr_header = f"# {info['title']} — Full Transcript\n\n**Episode Note:** [[{note_stem}]]"
+            transcript_note_content = "\n\n".join(["\n".join(tr_fm), tr_header, "\n\n".join(tr_blocks)]).strip() + "\n"
+            if out_path is not None:
+                dest_parent = Path(out_path).parent
+                transcript_dest = dest_parent / clean_subdir / f"{tr_stem}.md"
+        else:
+            sections.append("\n\n".join(tr_blocks))
 
     rendered = "\n\n".join(s for s in sections if s).strip() + "\n"
     if out_path is not None:
         dest = Path(out_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(rendered, encoding="utf-8")
+        if transcript_dest is not None and transcript_note_content is not None:
+            transcript_dest.parent.mkdir(parents=True, exist_ok=True)
+            transcript_dest.write_text(transcript_note_content, encoding="utf-8")
     return rendered
 
 
