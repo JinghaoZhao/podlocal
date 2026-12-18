@@ -156,7 +156,7 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
 
 | Export Target | Format Flag | Details |
 |---|---|---|
-| **Obsidian Vault** | `obsidian` | YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `target_language`), `[!summary]`/`[!tip]`/`[!quote]` callouts, `[[keyword]]` glossary, nested Mindmap, timestamped turns |
+| **Obsidian Vault** | `obsidian` | YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `target_language`), `[!summary]`/`[!tip]`/`[!quote]` callouts, `[[keyword]]` glossary, nested Mindmap, timestamped turns, plus optional `--obsidian-split-transcript` to keep raw transcripts in a separate `Transcripts/` subfolder |
 | **Notion (MCP & REST)** | `notion-md` | Exact Podwise Notion-flavored Markdown (`purple_bg`, `<audio>`, `<toggle>`, `<callout>`, KaTeX `$` & XML `<` escaping, `≤9,000`-char chunks) + optional direct Notion REST API sync |
 | **Readwise (API & CSV)** | `readwise-csv` / `readwise-api` | Official Readwise Highlights CSV (`time_offset` seconds) or direct `POST /api/v2/highlights/` sync via `READWISE_TOKEN` |
 | **Logseq** | `logseq` | Native `property:: value` page properties, `- ` nested outliner blocks, and `collapsed:: true` transcript block |

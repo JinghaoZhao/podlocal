@@ -134,7 +134,7 @@ npx skills add JinghaoZhao/podlocal -g
 ## 支持的播客输入与 11 种导出格式
 
 - **播客输入**：内置 Apple iTunes 播客搜索 + RSS/OPML 自动追更 + **小宇宙**、**Apple Podcasts**、**Spotify**、**Overcast**、**Pocket Casts**、**Castro**、**Substack**、**Podbean**、**Castbox**、**Transistor**、**Buzzsprout**、**Snipd**、**YouTube**、任意含 `JSON-LD`/`<audio>`/`og:audio` 网页与本地音频；弹窗内还提供 **`🎙️ Send to PodLocal`** 浏览器一键采集书签。
-- **11 种导出格式**：`obsidian`（YAML + Callout + `[[双链]]`）、`notion-md`（Podwise 紫底 `purple_bg` + Notion MCP/REST）、`readwise-csv` / `readwise-api`、`logseq`（`property::` + 大纲）、`anki`（术语+问答+双语金句 `.tsv` 闪卡）、`tana`（`%%tana%%` `#podcast`）、`markdown`（Bear / Apple Notes / Craft / Capacities 通用清爽版）、`srt` / `vtt` 双语字幕、`html` 单文件离线阅读页、`json`。
+- **11 种导出格式**：`obsidian`（YAML + Callout + `[[双链]]`，支持 `--obsidian-split-transcript` 将完整逐字稿自动拆至独立 `Transcripts/` 子目录免污染日常搜索）、`notion-md`（Podwise 紫底 `purple_bg` + Notion MCP/REST）、`readwise-csv` / `readwise-api`、`logseq`（`property::` + 大纲）、`anki`（术语+问答+双语金句 `.tsv` 闪卡）、`tana`（`%%tana%%` `#podcast`）、`markdown`（Bear / Apple Notes / Craft / Capacities 通用清爽版）、`srt` / `vtt` 双语字幕、`html` 单文件离线阅读页、`json`。
 
 ---
 
