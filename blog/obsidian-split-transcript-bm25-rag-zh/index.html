@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答 — PodLocal</title>
-  <meta name="description" content="拆解 PodLocal 如何用 --obsidian-split-transcript 双文件互链配合本地中英双语 CJK Bigram BM25（k1=1.5, b=0.75, 单集上限防霸榜）在不引入重型向量数据库的前提下做好百集播客精确溯源。" />
+  <meta name="description" content="拆解 PodLocal 如何用 --obsidian-split-transcript 双文件互链配合本地中英双语 CJK Bigram BM25（k1=1.5, b=0.75, 多集优先多样性回填）在不引入重型向量数据库的前提下做好百集播客精确溯源。" />
   <link rel="canonical" href="https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/" />
   <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
   <meta property="og:type" content="article" />
@@ -103,7 +103,7 @@ podlocal export ./episodes/ep01 \
 
     <p>在本地几十到几百集播客的规模下（假设 200 集、每集约 250 个合并发言轮次，总计也就 5 万个短段落），纯 Python 标准库实时跑一遍内存级 BM25 只需要几十毫秒，既不需要装 C++ 向量库，也不需要额外下载 Embedding 权重。</p>
 
-    <h2>免分词器依赖的 CJK Bigram 分词与单集防霸榜截断</h2>
+    <h2>免分词器依赖的 CJK Bigram 分词与多集优先多样性回填</h2>
 
     <p>如果直接按空格切词做 BM25，英文播客没问题，遇到没有空格的中文或日文汉字就会整句变成一个词导致召回归零；而为了切中文专门引入 <code>jieba</code> 等外部词典依赖，又会拖慢 CLI 和轻量 MCP 进程的冷启动。<code>synthesize.py</code> 里的 <code>_tokenize_bilingual</code> 走了一条非常轻巧的折中路线：对拉丁字母提取去停用词后的词元，对连续汉字序列（<code>[\u4e00-\u9fff]+</code>）则同时生成<strong>单字（Unigram）与相邻双字切分（Overlapping Bigram）</strong>。</p>
 
@@ -111,9 +111,10 @@ podlocal export ./episodes/ep01 \
 # 例如 "声纹分离" -> ["声", "纹", "分", "离", "声纹", "纹分", "分离"]
 k1 = 1.5
 b = 0.75
-# 跨全库检索默认参数：retrieve_library_context(episodes, query, top_k=8, max_per_episode=3)</code></pre>
+# 底层跨库检索默认最多 8 段：retrieve_library_context(episodes, query, top_k=8, max_per_episode=3)
+# MCP 跨集工具 ask_podcast_library 默认 top_k=6，直接读取 PodLocal 各集笔记与转写文件</code></pre>
 
-    <p>配合标准 BM25 长度归一化（<code>k1 = 1.5</code>，<code>b = 0.75</code>），专有双字词组会因为文档频率（<code>df</code>）低而自动拿到高 IDF 权重；同时我们在跨全库检索函数 <code>retrieve_library_context</code> 里加了一条很关键的工程约束——<code>max_per_episode = 3</code>（总返回 <code>top_k = 8</code>）。如果没有这道单集上限，一集专门聊某个话题的三小时长访谈会直接把前 8 个召回槽位全部占满，导致其它节目里一针见血的交叉印证完全露不出头。限制单集最多入选 3 段之后，返回给本地阅读器或 Claude / Cursor（在 MCP 中设置 <code>llm="none"</code> 可直接拿回原始命中片段与 <code>[MM:SS]</code> 时间戳而不触发二次模型调用）的上下文就能自动覆盖多期不同视角，点击任意引用标签即可直接回到原声核对。</p>
+    <p>配合标准 BM25 长度归一化（<code>k1 = 1.5</code>，<code>b = 0.75</code>），专有双字词组会因为文档频率（<code>df</code>）低而自动拿到高 IDF 权重；同时跨全库检索采用两轮多样性筛选：当有多集节目同时命中时，第一轮每集优先取至多 <code>max_per_episode = 3</code> 段，让不同节目的相关片段都有机会露头；若第一轮结束后仍未凑满目标段数（底层 <code>retrieve_library_context</code> 默认最多 8 段，MCP 工具 <code>ask_podcast_library</code> 默认最多 6 段），则会从高分暂存项中按序回填，因此候选不足或仅有一集命中时同一集可以超过 3 段（另外当查询词无正分匹配时系统也可能返回兜底片段，不能仅凭返回条数判定相关性）。需要注意的是，PodLocal 与 MCP 的跨集检索直接读取本地节目目录里的 <code>notes.json</code> 与转写文件，与 Obsidian 侧的排除目录设置各自独立生效；在 MCP 中传入 <code>llm="none"</code> 即可直接拿回带 <code>[MM:SS]</code> 时间戳的命中片段，随时回到原声核对。</p>
 
     <div class="sources">
       <strong>源码与验证入口：</strong><br />

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports &amp; Vectorless Local BM25 Podcast Retrieval — PodLocal</title>
-  <meta name="description" content="How PodLocal keeps Obsidian vaults searchable with two-way linked split transcripts (--obsidian-split-transcript) and ranks 50,000+ bilingual speaker turns in milliseconds using pure-stdlib CJK-bigram BM25 (k1=1.5, b=0.75, max_per_episode=3) with zero vector DB." />
+  <meta name="description" content="How PodLocal keeps Obsidian vaults searchable with two-way linked split transcripts (--obsidian-split-transcript) and ranks 50,000+ bilingual speaker turns in milliseconds using pure-stdlib CJK-bigram BM25 (k1=1.5, b=0.75, two-pass multi-episode diversity backfill) with zero vector DB." />
   <link rel="canonical" href="https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/" />
   <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
   <meta property="og:type" content="article" />
@@ -102,17 +102,17 @@ podlocal export ./episodes/ep01 \
 
     <p>At realistic personal podcast library scale (say 200 episodes × ~250 merged speaker turns = ~50,000 short passages), scoring on-disk JSON notes in memory with a pure Python standard-library BM25 ranker finishes in tens of milliseconds with zero vector index drift and zero C++ database dependencies.</p>
 
-    <h2>Zero-Dictionary CJK Bigrams &amp; Per-Episode Diversity Caps</h2>
+    <h2>Zero-Dictionary CJK Bigrams &amp; Two-Pass Episode Diversity</h2>
 
     <p>Whitespace tokenization works for English transcripts, but fails completely on Chinese or Japanese Kanji runs where words have no spaces—and pulling in external segmentation dictionaries slows down CLI and STDIO MCP cold starts. In <code>src/podcast_pipeline/synthesize.py</code>, <code>_tokenize_bilingual</code> combines stopword-filtered Latin word tokens with <strong>unigrams plus overlapping character bigrams</strong> across contiguous CJK spans (<code>[\u4e00-\u9fff]+</code>):</p>
 
     <pre><code># src/podcast_pipeline/synthesize.py — pure-stdlib bilingual BM25 parameters
 k1 = 1.5
 b = 0.75
-# Library-wide retrieval diversity cap:
-# retrieve_library_context(episodes, query, top_k=8, max_per_episode=3)</code></pre>
+# Library helper default: retrieve_library_context(episodes, query, top_k=8, max_per_episode=3)
+# MCP ask_podcast_library default: top_k=6 (reads PodLocal episode notes &amp; transcript files directly)</code></pre>
 
-    <p>Pairing standard BM25 length normalization (<code>k1 = 1.5</code>, <code>b = 0.75</code>) with an explicit per-episode cap (<code>max_per_episode = 3</code> across <code>top_k = 8</code> total library hits) solves a common long-audio retrieval failure: without a per-episode ceiling, a single three-hour deep dive on a topic monopolizes all eight context slots and hides corroborating or contrasting quotes from other shows. With the diversity cap in place—and <code>llm="none"</code> available in <code>ask_podcast_library</code> when you want raw cited passages returned to Claude or Cursor without a second model call from PodLocal—every claim points back to a speaker-attributed <code>[MM:SS]</code> moment you can verify against the original audio.</p>
+    <p>Pairing standard BM25 length normalization (<code>k1 = 1.5</code>, <code>b = 0.75</code>) with a two-pass multi-episode diversity selector prevents one verbose three-hour interview from crowding out corroborating quotes across other shows: when multiple episodes match, the first pass takes up to <code>max_per_episode = 3</code> passages per episode so distinct episodes get representation first, then backfills remaining slots from deferred high-scoring passages if total hits are still below <code>top_k</code> (and skips the per-episode limit when only a single episode matches; note also that zero-score queries can return fallback excerpts, so relevance should be judged from passage scores/content rather than returned count alone). PodLocal's Web Reader (<code>retrieve_library_context</code> defaults to <code>top_k = 8</code>) and MCP server (<code>ask_podcast_library</code> defaults to <code>top_k = 6</code>, with <code>llm="none"</code> returning raw cited passages without a second model call) read PodLocal's episode JSON and transcript files directly—completely independent of Obsidian's <em>Excluded files</em> setting.</p>
 
     <div class="sources">
       <strong>Source Code &amp; Live Browser Demo:</strong><br />
