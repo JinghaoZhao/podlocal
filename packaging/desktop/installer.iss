@@ -7,7 +7,7 @@
 AppId={{8D6B5F2E-1C4A-4B9E-9A7D-2F4E6C8A1B3D}
 AppName=PodLocal
 AppVersion={#MyAppVersion}
-AppPublisher=MadVincent (PodLocal Open Source)
+AppPublisher=PodLocal Open Source
 AppPublisherURL=https://podlocal.madvincent.app
 AppSupportURL=https://github.com/JinghaoZhao/podlocal/issues
 AppUpdatesURL=https://github.com/JinghaoZhao/podlocal/releases

@@ -924,7 +924,7 @@ footer {{ text-align: center; color: var(--muted); font-size: 12.5px; margin-top
   {highlights_html}
   {mindmap_html}
   {transcript_html}
-  <footer>Generated locally by <a href="https://podlocal.madvincent.app" target="_blank" rel="noopener" style="color:inherit;">PodLocal</a> (MIT open-source) · Built by <a href="https://github.com/JinghaoZhao" target="_blank" rel="noopener" style="color:inherit;">Jinghao Zhao</a> (<a href="https://x.com/madvincent4" target="_blank" rel="noopener" style="color:inherit;">@madvincent4</a>)</footer>
+  <footer>Generated locally by <a href="https://podlocal.madvincent.app" target="_blank" rel="noopener" style="color:inherit;">PodLocal</a> (MIT open-source)</footer>
 </main>
 <script>
 (function() {{
