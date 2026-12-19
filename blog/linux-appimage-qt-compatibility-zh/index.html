@@ -108,13 +108,19 @@ if [ "$RC" -ne 124 ]; then
   exit 1
 fi</code></pre>
 
-    <p>第三次触发 <code>/retest</code> 后（Actions Run <code>49148884430</code>），AppImageHub 的离线 <code>firejail</code> 沙箱顺利截出了 PodLocal 主界面截图，PR 合并并在 <a href="https://appimage.github.io/PodLocal/" style="color:var(--accent);">appimage.github.io/PodLocal</a> 公开上线。但把账算清楚，这套“开箱即跑”换来的代价同样非常具体：</p>
+    <p>第三次触发 <code>/retest</code> 后（<a href="https://github.com/AppImage/appimage.github.io/pull/13582#issuecomment-7678152160" style="color:var(--accent);">公开报告 #3</a>，Actions Run <code>49148884430</code>），AppImageHub 的断网 <code>firejail</code> 沙箱顺利截出了包含内置示例单集标题、结构化摘要与底部播放器的 PodLocal 主界面，PR 合并并在 <a href="https://appimage.github.io/PodLocal/" style="color:var(--accent);">appimage.github.io/PodLocal</a> 公开上线。需要把验证边界说清楚：这次自动化沙箱报告证实的是 <code>v0.6.1</code> x86-64 AppImage 能在依赖宿主机 <code>glibc 2.35</code> 的无外网环境中冷启动并渲染主窗口，并未覆盖端侧离线语音转写、知识库导出或其它 Linux 发行版组合。同时，这套“开箱即跑”换来的工程代价同样非常具体：</p>
 
-    <p>第一是包体膨胀。内置整套基于 Chromium 的 <code>QtWebEngine</code> 之后，<code>v0.6.1</code> 的 <code>PodLocal-x86_64.AppImage</code> 达到了 <strong>344.9 MB</strong>（同版本的 <code>.deb</code> 包为 289.3 MB，对比复用系统内核的 macOS 原生包只有 5.7 MB）。第二是增量更新缺口：正如审核机器人在通过报告末尾指出的，当前构建尚未通过 <code>appimagetool -u</code> 嵌入更新信息并随包发布 <code>.zsync</code> 校验文件，意味着 Linux 用户每次升级版本都要重新拉取完整的 345 MB。第三是 CI 里的 <code>xvfb-run</code> 目前只验了无头渲染存活，还没有像目录沙箱那样叠加断网命名空间（<code>unshare -n</code>）强制校验零网络冷启动——把 `.zsync` 差量更新和 CI 断网启动校验补齐，就是下一版 Linux 桌面构建要还的两笔明确技术债。</p>
+    <p>第一是包体膨胀。内置整套基于 Chromium 的 <code>QtWebEngine</code> 之后，<code>v0.6.1</code> 的 <code>PodLocal-x86_64.AppImage</code> 达到了 <strong>344.9 MB</strong>（同版本的 <code>.deb</code> 包为 289.3 MB，对比复用系统内核的 macOS 原生包只有 5.7 MB）。第二是增量更新缺口：在 <code>v0.6.1</code> 构建时，我们尚未通过 <code>appimagetool -u</code> 嵌入更新信息并随包发布 <code>.zsync</code> 校验文件，导致用户升级时原本需要重新拉取完整的 345 MB；目前我们已在主分支 <code>packaging/desktop/build_linux_packages.sh</code> 补上了 <code>gh-releases-zsync</code> 更新元数据生成，准备随下一版正式生效。</p>
+
+    <h2>留给桌面打包同行的一道检测题（以及主分支的新门禁）</h2>
+
+    <p>复盘那条最初的 <code>timeout 10s xvfb-run</code> 检查时，其实很容易发现一个盲区：<strong>进程还在运行，窗口却完全可能是空白的</strong>——比如内置 HTTP 服务端口绑定异常、静态资源路径打丢，或者 <code>QtWebEngineProcess</code> 子进程渲染挂死，主进程都不会退出，<code>timeout</code> 依然会返回 <code>124</code> 放行发版。随包带上 <code>QtWebEngine</code> 之后，你会给 <code>Xvfb</code> 测试加哪条检查，确认断网时主窗口真的显示了内容？</p>
+
+    <p>我们在主分支 <code>release-app.yml</code> 与 <code>podlocal_desktop.py</code> 里刚落地了双保险：先用 <code>unshare -rn</code>（仅拉起本地回环 <code>lo</code>）切断外网，一边在客户端启动回调里通过 <code>window.evaluate_js</code> 探针直接向 <code>QtWebEngine</code> 渲染进程读取 <code>document.body.innerText.length &gt; 20</code>，另一边用 <code>import -window root</code> 抓出 X11 帧缓冲并用 <code>Pillow ImageStat</code> 校验 RGB 像素标准差显著大于零——只有 DOM 文本和屏幕像素同时非空，才允许把 Linux 安装包挂上 Release。</p>
 
     <div class="sources">
       <strong>公开核验记录（归属已有公开工程协作基线）：</strong><br />
-      1. AppImageHub 审核与三次测试日志：<a href="https://github.com/AppImage/appimage.github.io/pull/13582" target="_blank" rel="noopener noreferrer">AppImage/appimage.github.io#13582</a>（Runs <code>49080782963</code> → <code>49121901915</code> → <code>49148884430</code>）<br />
+      1. AppImageHub 三次沙箱测试原始报告：<a href="https://github.com/AppImage/appimage.github.io/pull/13582#issuecomment-7668060981" target="_blank" rel="noopener noreferrer">#1 GLIBC_2.38 缺失</a> · <a href="https://github.com/AppImage/appimage.github.io/pull/13582#issuecomment-7674167100" target="_blank" rel="noopener noreferrer">#2 WebKit2 缺失</a> · <a href="https://github.com/AppImage/appimage.github.io/pull/13582#issuecomment-7678152160" target="_blank" rel="noopener noreferrer">#3 断网渲染截图通过</a><br />
       2. 目录公开详情页：<a href="https://appimage.github.io/PodLocal/" target="_blank" rel="noopener noreferrer">https://appimage.github.io/PodLocal/</a><br />
       3. 打包脚本与 CI 门禁源码：<a href="https://github.com/JinghaoZhao/podlocal/blob/main/packaging/desktop/build_linux_packages.sh" target="_blank" rel="noopener noreferrer">packaging/desktop/build_linux_packages.sh</a> · <a href="https://github.com/JinghaoZhao/podlocal/blob/main/.github/workflows/release-app.yml" target="_blank" rel="noopener noreferrer">.github/workflows/release-app.yml</a>
     </div>
