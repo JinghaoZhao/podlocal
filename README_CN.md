@@ -17,6 +17,8 @@
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.JinghaoZhao%2Fpodlocal-4F46E5?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
 [![PodLocal MCP Server](https://glama.ai/mcp/servers/JinghaoZhao/podlocal/badges/score.svg)](https://glama.ai/mcp/servers/JinghaoZhao/podlocal)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-jinghaozhao-podlocal-57a20d84/badge.svg)](https://www.tensorblock.co/mcp/servers/github-jinghaozhao-podlocal-57a20d84)
+
 
 [English](./README.md) | **简体中文** | [日本語](./README_JA.md) | [한국어](./README_KO.md)
 
