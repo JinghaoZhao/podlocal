@@ -5,18 +5,57 @@ build-backend = "hatchling.build"
 [project]
 name = "podlocal"
 version = "0.6.1"
-description = "Open-source AI-native local podcast client & knowledge base (Podwise / Snipd alternative) — 75x RT Apple Silicon MLX + Linux/Docker faster-whisper, built-in podcast discovery, 14 AI platforms, 9-language bilingual mode, Ask Your Library RAG, and 11 PKM/study exports"
+description = "Open-source local-first AI podcast client, MCP server & knowledge studio — 75x RT Apple Silicon MLX + cross-platform faster-whisper, 9-language bilingual notes, Ask Your Library RAG, and 11 PKM exports"
+readme = "README.md"
 license = { text = "MIT" }
+authors = [
+    { name = "Jinghao Zhao" },
+]
 requires-python = ">=3.11,<3.14"
+keywords = [
+    "podcast",
+    "mcp",
+    "mcp-server",
+    "mlx",
+    "apple-silicon",
+    "whisper",
+    "speaker-diarization",
+    "obsidian",
+    "notion",
+    "local-first",
+    "rag",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: MacOS X",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "mlx-audio>=0.4.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    "senko @ git+https://github.com/narcotic-sh/senko.git ; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "senko>=0.2.2; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "soundfile>=0.12.1",
     "numpy>=1.26.0",
     "scipy>=1.13.0",
     "httpx>=0.27.0",
     "beautifulsoup4>=4.12.0",
 ]
+
+[project.urls]
+Homepage = "https://podlocal.madvincent.app"
+Demo = "https://podlocal.madvincent.app/demo/"
+Repository = "https://github.com/JinghaoZhao/podlocal"
+Issues = "https://github.com/JinghaoZhao/podlocal/issues"
+Changelog = "https://github.com/JinghaoZhao/podlocal/releases"
 
 [project.optional-dependencies]
 whisper = [
@@ -45,8 +84,18 @@ podlocal = "podcast_pipeline.cli:main"
 podlocal-mcp = "podcast_pipeline.mcp_server:main"
 podcast-notes = "podcast_pipeline.cli:main"
 
-[tool.hatch.metadata]
-allow-direct-references = true
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/prompts",
+    "/config",
+    "/README.md",
+    "/LICENSE",
+    "/SKILL.md",
+    "/server.json",
+    "/pyproject.toml",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/podcast_pipeline"]

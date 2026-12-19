@@ -876,7 +876,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
     { name = "scipy", specifier = ">=1.13.0" },
-    { name = "senko", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", git = "https://github.com/narcotic-sh/senko.git" },
+    { name = "senko", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.2.2" },
     { name = "sherpa-onnx", marker = "extra == 'diarize-onnx'", specifier = ">=1.10.0" },
     { name = "soundfile", specifier = ">=0.12.1" },
     { name = "yt-dlp", marker = "extra == 'all'", specifier = ">=2025.1.0" },
@@ -897,16 +897,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/f8/d5/1ce7ef21ff50ca785f92d25e7a6ad5f01f971305da4c5e8aa37d7648b387/protobuf-7.37.0-cp310-abi3-win32.whl", hash = "sha256:863bc93c80781ae600eddd3b64f8a92a483585920c46283011fc88c647f9bc63", size = 459868, upload-time = "2026-12-09T16:24:06.111Z" },
     { url = "https://files.pythonhosted.org/packages/2d/4f/8f5e5c666de369b3eb8d4db6419425c7bbc7dd1ff8cddad21b0030960772/protobuf-7.37.0-cp310-abi3-win_amd64.whl", hash = "sha256:ede61b5c93df06bbb412067ea5b07cd150e1eddafe368a4434186947a4ae4522", size = 473735, upload-time = "2026-12-09T16:24:07.239Z" },
     { url = "https://files.pythonhosted.org/packages/5d/b9/9420b2bd42654b864959f81a62da48d3ec5504698a42d929a53167144640/protobuf-7.37.0-py3-none-any.whl", hash = "sha256:34913c332e903b77d163aa93648243d050ad93687dae8fdd4ea88a0a88911e6f", size = 181459, upload-time = "2026-12-09T16:24:08.163Z" },
-]
-
-[[package]]
-name = "psutil"
-version = "7.2.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/aa/c6/d1ddf4abb55e93cebc4f2ed8b5d6dbad109ecb8d63748dd2b20ab5e57ebe/psutil-7.2.2.tar.gz", hash = "sha256:0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372", size = 493740, upload-time = "2026-01-28T18:14:54.428Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/f5/97baea3fe7a5a9af7436301f85490905379b1c6f2dd51fe3ecf24b4c5fbf/psutil-7.2.2-cp313-cp313t-macosx_11_0_arm64.whl", hash = "sha256:e78c8603dcd9a04c7364f1a3e670cea95d51ee865e4efb3556a3a63adef958ea", size = 131082, upload-time = "2026-01-28T18:14:59.732Z" },
-    { url = "https://files.pythonhosted.org/packages/80/c4/f5af4c1ca8c1eeb2e92ccca14ce8effdeec651d5ab6053c589b074eda6e1/psutil-7.2.2-cp36-abi3-macosx_11_0_arm64.whl", hash = "sha256:1a7b04c10f32cc88ab39cbf606e117fd74721c831c98a27dc04578deb0c16979", size = 129859, upload-time = "2026-01-28T18:15:23.795Z" },
 ]
 
 [[package]]
@@ -1229,23 +1219,27 @@ wheels = [
 
 [[package]]
 name = "senko"
-version = "0.1.0"
-source = { git = "https://github.com/narcotic-sh/senko.git#1bcb09041bfa170b4a5a4b0af92f66eff76204d5" }
+version = "0.2.2"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "colour-science" },
     { name = "coremltools" },
     { name = "hdbscan" },
-    { name = "llvmlite" },
     { name = "numba" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "psutil" },
     { name = "pyyaml" },
     { name = "scikit-learn", version = "1.9.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scikit-learn", version = "1.10.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "soundfile" },
     { name = "termcolor" },
     { name = "umap-learn" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a4/ad/ba7d63d31e9dba57cf1b575ec3bc18eadedc104b55886e3023fe509a01bb/senko-0.2.2.tar.gz", hash = "sha256:ae7b8b2afcbd5a912102b38befdc6487a7ed93a14ebb6af1b3f78776f8ad13e0", size = 80999238, upload-time = "2026-10-25T01:03:33.604Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d7/1b/07d16df6ccc7f18d588f5fc1fe948f758014700c9c5fe747aff6c2e74b9a/senko-0.2.2-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:96bbb196f08cb5ead5a0a683453be408736e50d2a45c5974723357d753da8a69", size = 81028074, upload-time = "2026-10-25T01:02:44.294Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/72/7192d8aa5be598aad3bdf2c15a98bf8f28988489b30dc64eb079d7c41091/senko-0.2.2-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:57c976e67defd9c62e348a84aa7fd7ee1d865e54d34df52594cea7403ac469af", size = 81028076, upload-time = "2026-10-25T01:02:58.3Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/c0/7471b81d4808bb1d5b90751202b67e2cc0ab699da74a74ac7917b48cac0f/senko-0.2.2-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:1226ff5d89bf140b1d2ff665b8789cdd2141514ca2de1167574d3ba605d23b66", size = 81028075, upload-time = "2026-10-25T01:03:13.432Z" },
 ]
 
 [[package]]
