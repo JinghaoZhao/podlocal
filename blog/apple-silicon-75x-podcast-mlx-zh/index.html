@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒 — 赵景浩 (PodLocal)</title>
-  <meta name="description" content="拆解 PodLocal 如何在 M 系列 Mac 上不依赖 HuggingFace 权限令牌，用 CoreML Senko 声纹分离配合 8-bit MLX 在 45 秒内离线跑完一集 60 分钟播客，并接入 Obsidian 与 Claude MCP。" />
+  <title>不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒 — 赵景浩 (PodLocal)</title>
+  <meta name="description" content="拆解 PodLocal 如何在 M5 Pro 上不依赖 HuggingFace 权限令牌，用 CoreML Senko 声纹分离（6.13s）配合 8-bit MLX Qwen3-ASR（35.91s）在约 42–45 秒内离线跑完一集 56 分钟播客。" />
   <link rel="canonical" href="https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/" />
   <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒" />
+  <meta property="og:title" content="不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒" />
   <meta property="og:description" content="CoreML Senko 声纹分离 + 8-bit MLX 离线推理 + Obsidian 双链拆分与官方 MCP Server 工程复盘。" />
   <meta property="og:url" content="https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/" />
   <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
@@ -17,9 +17,9 @@
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒",
+    "headline": "不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒",
     "datePublished": "2026-12-18",
-    "dateModified": "2026-12-18",
+    "dateModified": "2026-12-19",
     "inLanguage": "zh-CN",
     "url": "https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/",
     "author": {
@@ -83,7 +83,7 @@
     </nav>
 
     <div class="meta">作者：<a href="https://github.com/JinghaoZhao" style="color:inherit;">赵景浩 (Jinghao Zhao)</a> · 2026 年 12 月 18 日 · Apple Silicon / MLX / MCP</div>
-    <h1>不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒</h1>
+    <h1>不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒</h1>
 
     <p>很多播客重度听众都有同一个困扰：一集两小时的访谈听完过两天就只剩模糊印象，想查某句原话却没法像翻书那样搜索。市面上的云端 AI 播客工具（像 Podwise 或 Snipd）把结构化摘要和双语精读做得不错，但代价是每月 10 到 20 美金的持续订阅，而且一旦停订，过去一年积累的逐字稿和知识库要么被锁在网页里，要么导出格式残缺不全。</p>
 
@@ -95,23 +95,24 @@
 
     <p>为了彻底拿掉 <code>HF_TOKEN</code> 这道门槛，我在 Apple Silicon（<code>darwin/arm64</code>）分支上换成了基于 CoreML 加速的 <code>Senko</code>（底层走神经网络引擎跑语音活动检测与 <code>CAMPPlus</code> 声纹嵌入聚类），首次运行直接拉取公开编译好的 CoreML 权重。这样用户下载经过 Apple 公证的 <code>PodLocal.dmg</code> 双击打开后，不需要注册任何模型平台账号就能直接区分主持人与嘉宾；而在 Windows、Linux 和 Docker 容器里，程序会自动按 PEP 508 环境标记切到 <code>faster-whisper + sherpa-onnx</code>，互不污染依赖树。</p>
 
-    <h2>第二道坎：把 60 分钟音频压进 45 秒的批处理流水线</h2>
+    <h2>第二道坎：把 56 分钟音频压进 42–45 秒的分段推理流水线</h2>
 
-    <p>拿到每段说话人的起止时间窗之后，如果直接把整段一小时音频塞给自回归模型顺序解码，内存峰值会飙升，延迟也降不下来。PodLocal 的做法是先按声纹边界把过碎的短句合并成语义连贯、长度受控的语音块（同时在静音点切开超长独白），再送进 8-bit 量化的 MLX 语音模型做分批并行解码。</p>
+    <p>拿到每段说话人的起止时间窗之后，如果直接把整段近一小时音频塞给自回归模型顺序解码，内存峰值会飙升，延迟也降不下来。PodLocal 的做法是先按声纹边界把过碎的短句合并成相邻同人发言片段（同时在静音点切开超长独白），再送进 8-bit 量化的 <code>mlx-community/Qwen3-ASR-1.7B-8bit</code> 做分批解码。</p>
 
-    <p>在 M 系列芯片的统一内存架构下，音频特征提取、CoreML 声纹聚类和 MLX 8-bit 解码全程留在本地内存里流转，一集 56 分钟的中英混杂播客大约 45 秒就能跑出带角色标签和词级时间戳的完整底稿（折合约 75 倍实时速度）。整个转写环节不发任何外网请求，哪怕在飞机上断网也能照常把硬盘里的本地音频啃完。后续生成章节纪要、思维导图和中英等 9 语种对照笔记时，既可以接本地 <code>Ollama</code> 做到 100% 离线，也可以填自己的 Gemini、Claude、OpenAI 或 DeepSeek 接口。</p>
+    <p>在 Apple M5 Pro 的统一内存实测基准中（输入时长 <code>55:57</code> / <code>3,357s</code>，权重首次下载并缓存至本地后测量热态推理，复算口径为 <code>duration_seconds / runtime_seconds.total</code>）：CoreML <code>Senko</code> 声纹分离耗时 <code>6.13s</code>，8-bit MLX <code>Qwen3-ASR-1.7B</code> 完成 234 个发言轮次（20,940 字符）转写耗时 <code>35.91s</code>，两步合计约 <code>42.0s–45.0s</code>（折合约 <code>74.7×–75×</code> 实时速度；首次冷启动需额外计入约 2 GB 公开模型下载与首次编译加载耗时），直接产出<strong>带说话人标签的分段时间戳</strong>底稿。转写阶段本身不发任何外网请求；后续生成章节纪要、思维导图和 8 种目标翻译语言（或保留原语种）对照笔记时，既可以接本地 <code>Ollama</code> 全程离线，也可以按需配置自己的 Gemini、Claude、OpenAI 或 DeepSeek 接口。</p>
 
-    <h2>Obsidian 归档与 Claude / Cursor 的官方 MCP 接入</h2>
+    <h2>Obsidian 分文件归档与 Claude / Cursor 的 MCP 接入</h2>
 
-    <p>很多笔记工具导出 Obsidian 时习惯把三万字的原始逐字稿硬塞进同一篇总结笔记，攒上两百集之后整个 Vault 的全文搜索都会被原始口水话淹没。参考重度 Obsidian 用户的反馈后，我把导出改成了双文件互链结构：主笔记只保留 YAML 元数据、核心判断、章节脉络和带 <code>[MM:SS]</code> 锚点的精选原话，完整逐字稿单独落盘并通过双链引用，检索信噪比一下子就干净了。</p>
+    <p>很多笔记工具导出 Obsidian 时习惯把两三万字的原始逐字稿硬塞进同一篇总结笔记，攒上两百集之后整个 Vault 的全文搜索都会被口水话淹没。参考社区反馈后，主分支命令行加入了可选的 <code>--obsidian-split-transcript</code> 双文件互链模式：主笔记只保留 YAML 元数据、核心判断、章节脉络和带 <code>[MM:SS]</code> 锚点的精选原话，完整逐字稿单独写入 <code>Transcripts/</code> 子目录并通过双链引用，方便用户在 Obsidian 的 <em>Excluded files</em> 设置里手动排除该目录（或用 <code>-path:"Transcripts/"</code> 过滤）。</p>
 
-    <p>既然所有播客底稿和笔记都已经存在本机，顺手再往前走一步就很自然：我用纯 Python 标准库加了一层零第三方依赖的 JSON-RPC 2.0 STDIO 服务（<code>podlocal-mcp</code>），目前已上架 Anthropic / Linux 基金会官方 MCP Registry（<code>io.github.JinghaoZhao/podlocal</code>，Glama 质量评级 Grade A）。只要在 Claude Desktop 或 Cursor 里配一行命令，写代码或写文章时就能直接让 AI 跨你听过的所有播客检索某位嘉宾的原话，并返回精确到秒的时间戳出处。</p>
+    <p>既然所有播客底稿和笔记都已经存在本机，顺手再往前走一步就很自然：我用纯 Python 标准库在主分支加了一层无需第三方 MCP SDK 的 JSON-RPC 2.0 STDIO 服务（<code>podlocal-mcp</code>），目前已登记至官方 MCP Registry（<code>io.github.JinghaoZhao/podlocal</code>，Glama 工具定义质量评级 Grade A）。通过 <code>uvx</code> 指定本地节目目录启动后，就能在 Claude Desktop 或 Cursor 中跨本地播客库检索某位嘉宾的原话与分段时间戳。</p>
 
-    <pre><code># macOS 一键安装（Apple Developer ID 官方签名公证原生应用）
+    <pre><code># macOS 图形桌面客户端一键安装（Apple Developer ID 官方签名公证原生应用）
 brew install --cask jinghaozhao/tap/podlocal
 
-# 或者用 uvx 直接把本地播客库挂载进 Claude Desktop / Cursor MCP
-uvx --python 3.12 --from podlocal podlocal-mcp</code></pre>
+# 从主分支源码通过 uvx 启动 MCP Server（指定本地节目库目录）
+uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git \
+  podlocal-mcp --episodes-dir ~/PodLocal/episodes</code></pre>
 
     <div class="cta-box">
       <strong>免安装直接试看真实效果</strong>

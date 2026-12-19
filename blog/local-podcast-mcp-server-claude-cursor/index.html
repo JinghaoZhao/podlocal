@@ -19,7 +19,7 @@
     "@type": "TechArticle",
     "headline": "Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server for Claude & Cursor",
     "datePublished": "2026-12-18",
-    "dateModified": "2026-12-18",
+    "dateModified": "2026-12-19",
     "inLanguage": "en",
     "url": "https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/",
     "author": {
@@ -87,7 +87,7 @@
 
     <p>Once you transcribe a few dozen technical podcasts locally on your Mac or Linux box, an unexpected second use case appears: while designing a system in Cursor or writing a memo in Claude Desktop, you remember a guest explaining a specific failure mode forty minutes into an interview—but you don't want to leave your editor to hunt for the timestamp.</p>
 
-    <p>Because <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a> already stores every episode as plain JSON, Markdown, and speaker-diarized segments on disk, exposing that local library over the <strong>Model Context Protocol (MCP)</strong> took less than 500 lines of Python—without adding a single third-party runtime dependency.</p>
+    <p>Because <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a> already stores every episode as plain JSON, Markdown, and speaker-diarized segments on disk, exposing that local library over the <strong>Model Context Protocol (MCP)</strong> on our <code>main</code> branch took under 500 lines of Python—with zero external MCP SDK dependency in the protocol framing layer (while transcription and synthesis continue to use PodLocal's standard Python/ASR dependencies).</p>
 
     <h2>Why Pure-Stdlib JSON-RPC 2.0 Over STDIO Matters</h2>
 
@@ -106,7 +106,7 @@
 5. transcribe_podcast    (readOnlyHint=False, idempotentHint=True) — Run 75x RT MLX / faster-whisper locally
 6. export_episode_notes  (readOnlyHint=False, idempotentHint=True) — Export to Obsidian, Notion, Anki, HTML, SRT</code></pre>
 
-    <p>Notice that <code>ask_podcast_library</code> runs offline BM25 chunk ranking directly against your local transcript segments and returns speaker-attributed passages with exact <code>[MM:SS]</code> timestamps—so Claude or Cursor synthesizes the answer using its own frontier reasoning without burning a second nested LLM API call.</p>
+    <p>In <code>ask_podcast_library</code>, BM25 chunk ranking always runs locally against your on-disk transcript segments. By default (<code>llm="auto"</code>), PodLocal synthesizes a cited summary using your configured local (e.g., Ollama) or cloud LLM; set <code>llm</code> to <code>"none"</code> to retrieve speaker-attributed passages with exact <code>[MM:SS]</code> timestamps locally without a second model call from PodLocal—letting Claude Desktop or Cursor reason directly over the raw cited excerpts.</p>
 
     <h2>Passwordless Publishing to the Official MCP Registry</h2>
 
@@ -116,7 +116,12 @@
   "mcpServers": {
     "podlocal": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "git+https://github.com/JinghaoZhao/podlocal.git", "podlocal-mcp"]
+      "args": [
+        "--python", "3.12",
+        "--from", "git+https://github.com/JinghaoZhao/podlocal.git",
+        "podlocal-mcp",
+        "--episodes-dir", "/Users/you/PodLocal/episodes"
+      ]
     }
   }
 }</code></pre>

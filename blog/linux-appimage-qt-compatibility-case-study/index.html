@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green CI, Broken Binary: Debugging GLIBC_2.38, Missing WebKit2 &amp; a 345 MB QtWebEngine Trade-Off in AppImageHub #13582 — PodLocal</title>
+  <meta name="description" content="A verifiable Linux packaging postmortem from AppImageHub PR #13582: why a green GitHub Actions AppImage build crashed twice inside an offline firejail sandbox, @probonopd's review feedback, and the real 344.9 MB cost of bundling PyQt6-WebEngine." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Green CI, Broken Binary: Debugging AppImageHub #13582 &amp; the 345 MB QtWebEngine Trade-Off" />
+  <meta property="og:description" content="How offline firejail testing caught GLIBC_2.38 and host WebKit2 assumptions that passed CI, and what bundling Qt6 WebEngine actually costs." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Green CI, Broken Binary: Debugging GLIBC_2.38, Missing WebKit2 & a 345 MB QtWebEngine Trade-Off in AppImageHub #13582",
+    "datePublished": "2026-12-19",
+    "dateModified": "2026-12-19",
+    "inLanguage": "en",
+    "url": "https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/",
+    "author": {
+      "@type": "Person",
+      "name": "Jinghao Zhao",
+      "url": "https://github.com/JinghaoZhao"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.75; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(25px, 4.4vw, 36px); line-height: 1.22; letter-spacing: -0.022em; margin: 0 0 22px; }
+    h2 { font-size: 21.5px; margin: 38px 0 14px; letter-spacing: -0.015em; }
+    p { margin: 0 0 18px; font-size: 16px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .sources { margin-top: 34px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 14px; color: var(--muted); }
+    .sources a { color: var(--accent); text-decoration: none; }
+    footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← All Notes</a>
+        <a href="../linux-appimage-qt-compatibility-zh/">中文版</a>
+        <a href="../../demo/">Live Demo</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">December 19, 2026 · Public Engineering Case Study · Linux Packaging / AppImage / Qt6</div>
+    <h1>Green CI, Broken Binary: Debugging GLIBC_2.38, Missing WebKit2 &amp; a 345 MB QtWebEngine Trade-Off in AppImageHub #13582</h1>
+
+    <p>Shipping a Linux desktop binary that builds cleanly in GitHub Actions is deceptively easy compared to shipping one that boots inside an older, minimal, network-isolated Linux sandbox. When AppImageHub's automated crawler picked up PodLocal's Linux release and opened <a href="https://github.com/AppImage/appimage.github.io/pull/13582" style="color:var(--accent);">AppImage/appimage.github.io#13582</a> on December 13, 2026, our "green" release artifact crashed twice in a row before ever rendering a window.</p>
+
+    <h2>Failure 1: The Ubuntu 24.04 GLIBC_2.38 Ceiling</h2>
+
+    <p>In the first automated sandbox run (<code>49080782963</code>), the application exited within 11 seconds inside <code>firejail</code> before Python even imported our code:</p>
+
+    <pre><code>[PYI-4:ERROR] Failed to load Python shared library
+'/run/firejail/appimage/usr/bin/_internal/libpython3.12.so.1.0':
+/lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.38' not found</code></pre>
+
+    <p>Because an AppImage intentionally relies on the host system's C library rather than bundling <code>libc</code>, building on a newer GitHub runner (<code>ubuntu-24.04</code>) silently stamped a <code>GLIBC_2.38</code> requirement onto PyInstaller's bundled Python shared library, locking out Ubuntu 22.04 LTS and Debian Stable users. Pinning the build job to <code>ubuntu-22.04</code> lowered the symbol floor to <code>glibc 2.35</code>, and we added <code>usr/share/metainfo/podlocal.appdata.xml</code> alongside the desktop entry. Re-running <code>/retest</code> cleared the C library loader—only to crash three seconds later.</p>
+
+    <h2>Failure 2: Host WebKit2 Cannot Be Assumed on Linux</h2>
+
+    <p>The second test log (<code>49121901915</code>) failed inside <code>pywebview</code>'s default Linux backend:</p>
+
+    <pre><code>File "webview/platforms/gtk.py", line 34, in &lt;module&gt;
+  gi.require_version('WebKit2', '4.1')
+ValueError: Namespace WebKit2 not available</code></pre>
+
+    <p>On macOS (<code>5.7 MB</code> <code>.dmg</code>) and Windows (<code>89.0 MB</code> <code>.exe</code>), relying on the operating system's native webview (WebKit / Edge WebView2) keeps installers compact. On Linux, minimal installations and AppImageHub's offline container do not ship <code>gir1.2-webkit2-4.1</code>. Three minutes after the bot failed, AppImage creator <code>@probonopd</code> left a one-line review note:</p>
+
+    <pre><code>Gtk must be bundled since it cannot be assumed to be on all systems.</code></pre>
+
+    <p>Manually bundling host GTK3 + WebKit2GTK + GObject Introspection typelibs + GStreamer plugins inside an AppDir frequently breaks across host Mesa/EGL graphics stacks. Instead, we made an explicit architectural trade-off: switch Linux <code>pywebview</code> from host GTK to a self-contained <code>PyQt6 + PyQt6-WebEngine</code> bundle via <code>qtpy</code>, copy the 10 XCB / <code>xkbcommon-x11</code> helper shared objects (<code>libxcb-cursor.so*</code>, <code>libxcb-icccm.so*</code>, <code>libxcb-keysyms.so*</code>, etc.) into <code>AppDir/usr/lib</code>, and prepend <code>${HERE}/usr/lib</code> in <code>AppRun</code>.</p>
+
+    <h2>Offline Headless CI Gate &amp; the Real Engineering Cost</h2>
+
+    <p>To catch missing shared libraries before publishing a GitHub Release, we added an <code>Xvfb</code> startup gate to <code>.github/workflows/release-app.yml</code> that launches the built AppImage headlessly for 10 seconds and fails the build unless <code>timeout</code> exits with status <code>124</code> (meaning the Qt event loop stayed alive without crashing), dumping <code>QT_DEBUG_PLUGINS=1</code> diagnostics on failure:</p>
+
+    <pre><code>timeout 10s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run
+RC=$?
+if [ "$RC" -ne 124 ]; then
+  QT_DEBUG_PLUGINS=1 timeout 8s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run || true
+  exit 1
+fi</code></pre>
+
+    <p>On the third <code>/retest</code> (<code>49148884430</code>), AppImageHub's network-disabled sandbox launched PodLocal cleanly, captured a live window screenshot, merged the PR, and published <a href="https://appimage.github.io/PodLocal/" style="color:var(--accent);">appimage.github.io/PodLocal</a>. That reliability came with three concrete costs we still track openly:</p>
+
+    <p>First, <strong>binary footprint</strong>: bundling Chromium-backed <code>QtWebEngine</code> pushed <code>PodLocal-x86_64.AppImage</code> (`v0.6.1`) to <strong>344.9 MB</strong> (and the <code>.deb</code> to 289.3 MB, compared to 5.7 MB on macOS). Second, <strong>no delta updates yet</strong>: as the AppImageHub bot noted, we have not yet embedded <code>appimagetool -u</code> update metadata or published a companion <code>.zsync</code> file, so upgrading currently requires re-downloading the full 345 MB image. Third, our CI <code>xvfb-run</code> check verifies headless rendering survival on <code>ubuntu-22.04</code> (`glibc 2.35`), whereas adding network-namespace isolation (<code>unshare -n</code>) in CI and shipping <code>.zsync</code> delta metadata remain clear next-step improvements.</p>
+
+    <div class="sources">
+      <strong>Verifiable Public Artifacts (Historical Open-Source Collaboration Baseline):</strong><br />
+      1. AppImageHub PR, maintainer feedback &amp; test runs: <a href="https://github.com/AppImage/appimage.github.io/pull/13582" target="_blank" rel="noopener noreferrer">AppImage/appimage.github.io#13582</a> (Runs <code>49080782963</code> → <code>49121901915</code> → <code>49148884430</code>)<br />
+      2. Live catalog entry: <a href="https://appimage.github.io/PodLocal/" target="_blank" rel="noopener noreferrer">https://appimage.github.io/PodLocal/</a><br />
+      3. Packaging script &amp; CI gate: <a href="https://github.com/JinghaoZhao/podlocal/blob/main/packaging/desktop/build_linux_packages.sh" target="_blank" rel="noopener noreferrer">packaging/desktop/build_linux_packages.sh</a> · <a href="https://github.com/JinghaoZhao/podlocal/blob/main/.github/workflows/release-app.yml" target="_blank" rel="noopener noreferrer">.github/workflows/release-app.yml</a>
+    </div>
+
+    <footer>
+      <span>PodLocal Engineering Notes · <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a></span>
+      <div class="nav-links">
+        <a href="../">All Notes</a>
+        <a href="../linux-appimage-qt-compatibility-zh/">阅读中文复盘 →</a>
+        <a href="../../">PodLocal Home</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

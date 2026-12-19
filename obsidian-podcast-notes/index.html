@@ -96,7 +96,7 @@
         <tr><td><strong>YAML Frontmatter</strong></td><td class='win'>title, podcast, source, url, published, duration, duration_seconds, speakers, tags, transcript</td><td>Query episodes instantly with Obsidian Bases or Dataview by show, speaker, tag, or length</td></tr>
         <tr><td><strong>Native Obsidian Callouts</strong></td><td class='win'>[!summary] Overview, [!tip] Key Takeaways, [!quote] Timestamped Highlights</td><td>Folds cleanly in Reading & Live Preview modes with zero custom CSS required</td></tr>
         <tr><td><strong>Automatic [[Wiki-Links]]</strong></td><td class='win'>Podcast show name, Glossary technical terms, and Mentioned Books/Papers/Tools</td><td>Connects podcast concepts directly into your existing Obsidian Graph View</td></tr>
-        <tr><td><strong>Split Transcript Subfolder</strong></td><td class='win'>--obsidian-split-transcript writes raw turns to Transcripts/<slug>-transcript.md</td><td>Keeps 20,000-word verbatim transcripts from polluting daily Quick Switcher & vault search</td></tr>
+        <tr><td><strong>Split Transcript Subfolder (main CLI preview)</strong></td><td class='win'><code>--obsidian-split-transcript</code> writes raw turns to <code>Transcripts/obsidian-transcript.md</code></td><td>Lets you exclude <code>Transcripts/</code> in Obsidian search settings so verbatim turns stay out of daily Quick Switcher queries</td></tr>
         <tr><td><strong>2-Level Nested Mindmap</strong></td><td class='win'>Clean indented Markdown bullet hierarchy compatible with Obsidian Markmind / Canvas</td><td>Review the entire argument arc of a 2-hour episode in 30 seconds</td></tr>
         <tr><td><strong>OPML Watch Automation</strong></td><td class='win'>podlocal feed import subs.opml && podlocal watch --export obsidian</td><td>Automatically transcribes and drops new episodes into your vault in the background</td></tr>
         </tbody>
@@ -105,26 +105,31 @@
 
     <h2>Designed With Feedback From r/ObsidianMD</h2>
     <div class="grid">
-      <div class='card'><h3>Keep Daily Vault Search Noise-Free</h3><p>Pass `--obsidian-split-transcript` so your main episode note holds only the summary, takeaways, highlights, and your own reactions — with a clean `[[Transcripts/ep-transcript]]` link when you need to verify a quote.</p></div>
+      <div class='card'><h3>Keep Daily Vault Search Noise-Free</h3><p>On the <code>main</code>-branch CLI preview, pass <code>--obsidian-split-transcript</code> so your main note holds the summary, takeaways, and highlights while linking to <code>[[Transcripts/obsidian-transcript]]</code> — then exclude <code>Transcripts/</code> in Obsidian's <em>Files &amp; Links → Excluded files</em> (or filter with <code>-path:"Transcripts/"</code>).</p></div>
       <div class='card'><h3>100% Local Files, Zero Cloud Lock-In</h3><p>Runs locally at ~75x real-time on Apple Silicon (CoreML + MLX) or Linux/Windows/Docker (`faster-whisper` + `sherpa-onnx`) paired with local Ollama — plain `.md` files on your disk forever.</p></div>
       <div class='card'><h3>Works From Desktop, CLI, Raycast, or Claude Code</h3><p>Use the Apple-notarized macOS app, schedule `podlocal watch`, or trigger exports directly inside Claude Code / Cursor via `podcast-agent-skill`.</p></div>
     </div>
 
-    <h2>Quickstart: Auto-Export Podcasts Into Your Obsidian Vault</h2>
-    <pre><code># 1. Process any podcast URL and split the raw transcript into Transcripts/
-podlocal run "https://podcasts.apple.com/..." \
+    <h2>Quickstart: Export Podcasts Into Your Obsidian Vault</h2>
+    <pre><code># 1. Stable v0.6.1 CLI: process an episode outside your vault, then export a clean .md note into Obsidian
+podlocal run "https://podcasts.apple.com/us/podcast/..." \
   --llm ollama:qwen3:8b \
-  --export obsidian \
-  --obsidian-split-transcript \
-  --out-dir ~/Obsidian/MyVault/Podcasts
+  --out-dir ./episodes/ep01
+podlocal export ./episodes/ep01 --format obsidian --out ~/Obsidian/MyVault/Podcasts/ep01.md
 
-# 2. Or import your Overcast / Pocket Casts OPML and auto-watch new episodes
+# 2. Main-branch CLI preview: optionally split the verbatim transcript into Transcripts/ep01-transcript.md
+podlocal export ./episodes/ep01 \
+  --format obsidian \
+  --obsidian-split-transcript \
+  --out ~/Obsidian/MyVault/Podcasts/ep01.md
+
+# 3. Single trial pass over OPML feeds (writes per-episode folders under --out-dir, default ./episodes)
 podlocal feed import subscriptions.opml
 podlocal watch --once --llm ollama:qwen3:8b --export obsidian</code></pre>
 
     <h2>Frequently Asked Questions</h2>
-      <details class='faq'><summary>Can I download a real exported Obsidian `.md` sample right now?</summary><p>Yes! Open https://podlocal.madvincent.app/demo/ and click 'Copy MD' or 'Export .md' to inspect the exact YAML frontmatter, callouts, mindmap, and speaker-labeled timestamps.</p></details>
-      <details class='faq'><summary>Does `--obsidian-split-transcript` link both ways?</summary><p>Yes — the main note includes `transcript: "[[Transcripts/<slug>-transcript]]"` in YAML frontmatter plus an `[!info]` callout link, and the transcript file links back via `episode_note: "[[<slug>]]"`.</p></details>
+      <details class='faq'><summary>Can I download a real sample Markdown note right now?</summary><p>Yes! Open https://podlocal.madvincent.app/demo/ and choose <strong>Sample Markdown (.md)</strong> to preview the summary, highlights, and timestamped transcript in your browser.</p></details>
+      <details class='faq'><summary>Does <code>--obsidian-split-transcript</code> link both ways?</summary><p>Yes (in the <code>main</code>-branch CLI preview) — the main note includes <code>transcript: "[[Transcripts/obsidian-transcript]]"</code> in YAML frontmatter plus an <code>[!info]</code> callout link, and the transcript file links back via <code>episode_note: "[[obsidian]]"</code>. To hide raw transcripts from vault-wide search, add <code>Transcripts/</code> under Obsidian's <em>Excluded files</em> setting or use <code>-path:"Transcripts/"</code>.</p></details>
       <details class='faq'><summary>Which podcast sources work?</summary><p>Apple Podcasts, Spotify, YouTube, Overcast, Pocket Casts, Castro, Substack, Xiaoyuzhou, Snipd, RSS/OPML feeds, and local MP3/M4A/WAV files.</p></details>
 
     <footer>

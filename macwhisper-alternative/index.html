@@ -90,15 +90,15 @@
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>Capability</th><th>PodLocal (MIT Open Source, $0)</th><th>MacWhisper (Free / $49+ Pro)</th></tr>
+          <tr><th>Capability</th><th>PodLocal (MIT Open Source, $0)</th><th>MacWhisper (Free / Pro)</th></tr>
         </thead>
         <tbody>
         <tr><td><strong>Price & License</strong></td><td class='win'>$0 forever, 100% MIT open source (full source on GitHub)</td><td>Closed-source freemium; speaker diarization, batching & AI require Pro</td></tr>
         <tr><td><strong>Apple Silicon Speed & Diarization</strong></td><td class='win'>Diarize-first CoreML Senko + batched 8-bit MLX Qwen3-ASR (~75x RT, zero HF_TOKEN)</td><td>WhisperKit / C++ Whisper models; speaker recognition gated to Pro</td></tr>
-        <tr><td><strong>Podcast Discovery & Feeds</strong></td><td class='win'>Built-in iTunes search, OPML import, RSS auto-watch, plus Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts URLs</td><td>Primarily manual audio/video file import or single URLs</td></tr>
+        <tr><td><strong>Podcast Discovery &amp; RSS Feeds</strong></td><td class='win'>Built-in iTunes search, OPML import, RSS feed tracking (`podlocal watch`), plus Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts URLs</td><td>Local file batching &amp; watch folders (Pro), without built-in RSS/OPML podcast subscription tracking</td></tr>
         <tr><td><strong>Structured Knowledge Notes</strong></td><td class='win'>Executive Summary, Takeaways, Q&A, Glossary [[wiki-links]], 2-level visual Mindmap, and 8-language bilingual reading view</td><td>Raw transcript + basic LLM prompt summaries</td></tr>
-        <tr><td><strong>Cross-Episode Ask Your Library</strong></td><td class='win'>Built-in offline BM25 + LLM RAG across all episodes with clickable [MM:SS] audio jumps</td><td>Single-transcript chat only</td></tr>
-        <tr><td><strong>PKM & Study Exports</strong></td><td class='win'>11 native formats: Obsidian (with --obsidian-split-transcript), Notion, Readwise, Logseq, Tana, Anki (.tsv), SRT/VTT, HTML, JSON</td><td>TXT, SRT, VTT, CSV, Markdown, PDF</td></tr>
+        <tr><td><strong>Cross-Episode Ask Your Library</strong></td><td class='win'>Built-in offline BM25 + LLM RAG across all episodes (`⌘⇧J` / `Ctrl+Shift+J`) with clickable `[MM:SS]` audio jumps</td><td>AI chat on open transcript (Pro)</td></tr>
+        <tr><td><strong>PKM &amp; Study Exports</strong></td><td class='win'>Built-in Obsidian, Notion, Readwise, Logseq, Tana, Anki (`.tsv`), Markdown, SRT/VTT, HTML, JSON</td><td>TXT, SRT, VTT, CSV, Markdown, PDF + webhook / Obsidian Local REST API integration (Pro)</td></tr>
         <tr><td><strong>Cross-Platform & Self-Hosting</strong></td><td class='win'>Apple-notarized macOS .dmg, iOS TestFlight, Windows .exe, Linux .AppImage/.deb, Docker + Ollama, CLI & AI Agent Skill</td><td>macOS & iOS only</td></tr>
         </tbody>
       </table>
@@ -108,7 +108,7 @@
     <div class="grid">
       <div class='card'><h3>Built for Podcast Workflows, Not Just Raw Files</h3><p>Paste any Apple Podcasts, Spotify, Overcast, YouTube, or Xiaoyuzhou link — or import your entire OPML subscription list and let `podlocal watch` process new episodes automatically.</p></div>
       <div class='card'><h3>Zero-Token Speaker Diarization Included Free</h3><p>No Pro paywall and no gated Hugging Face `HF_TOKEN` setup: CoreML Senko separates speakers on Apple Neural Engine before batched MLX transcription.</p></div>
-      <div class='card'><h3>A Searchable Second Brain Across Every Show</h3><p>Press Cmd+J to ask questions across dozens of 2-hour episodes and jump straight to the exact `[MM:SS]` quote, or export directly into Obsidian, Notion, Readwise, and Anki.</p></div>
+      <div class='card'><h3>A Searchable Second Brain Across Every Show</h3><p>Press <code>⌘⇧J</code> (<code>Ctrl+Shift+J</code> on Windows/Linux) to ask questions across dozens of 2-hour episodes and jump straight to the exact <code>[MM:SS]</code> quote, or export directly into Obsidian, Notion, Readwise, and Anki.</p></div>
     </div>
 
     <h2>Install on macOS in One Line</h2>

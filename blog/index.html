@@ -85,16 +85,28 @@
     <p class="sub">Notes by <a href="https://github.com/JinghaoZhao" style="color:inherit;">Jinghao Zhao (赵景浩)</a> on Apple Silicon on-device speech inference, zero-dependency MCP servers, and designing native software without subscription lock-in.</p>
 
     <div class="post-list">
+      <a class="post-card" href="./linux-appimage-qt-compatibility-case-study/">
+        <div class="meta"><span class="lang-pill">English · Case Study</span><span>2026-12-19</span><span>Linux · AppImageHub #13582 · Qt6 WebEngine</span></div>
+        <h2>Green CI, Broken Binary: Debugging GLIBC_2.38, Missing WebKit2 &amp; a 345 MB QtWebEngine Trade-Off</h2>
+        <p>Why a green GitHub Actions Linux build crashed twice inside AppImageHub's offline firejail sandbox, @probonopd's review feedback, and the real 344.9 MB cost of bundling a self-contained PyQt6-WebEngine runtime.</p>
+      </a>
+
+      <a class="post-card" href="./linux-appimage-qt-compatibility-zh/">
+        <div class="meta"><span class="lang-pill">简体中文 · 工程案例</span><span>2026-12-19</span><span>Linux 打包 · AppImageHub #13582 · Qt6</span></div>
+        <h2>打包绿灯却启动即崩：AppImageHub #13582 的三次 Linux 兼容性排障与 345 MB 体积取舍</h2>
+        <p>复盘 v0.6.1 便携包在离线沙箱中连续撞上 GLIBC_2.38 与宿主机缺失 WebKit2 的排障过程、维护者反馈，以及捆绑 QtWebEngine 换来 344.9 MB 包体与尚缺 .zsync 增量更新的真实工程代价。</p>
+      </a>
+
       <a class="post-card" href="./local-podcast-mcp-server-claude-cursor/">
         <div class="meta"><span class="lang-pill">English</span><span>2026-12-18</span><span>MCP · Claude Desktop · Cursor · Python Stdlib</span></div>
-        <h2>Turning a Local Podcast SQLite Library into a Zero-Dependency STDIO MCP Server</h2>
-        <p>How we exposed 6 typed Model Context Protocol tools with safety annotations, offline BM25 cited [MM:SS] retrieval, and passwordless GitHub Actions OIDC publishing to the official Anthropic MCP Registry (Grade A on Glama).</p>
+        <h2>Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server</h2>
+        <p>How we exposed 6 typed Model Context Protocol tools with safety annotations, local BM25 cited [MM:SS] retrieval (llm="none"), and passwordless GitHub Actions OIDC publishing to the official MCP Registry.</p>
       </a>
 
       <a class="post-card" href="./apple-silicon-75x-podcast-mlx-zh/">
         <div class="meta"><span class="lang-pill">简体中文</span><span>2026-12-18</span><span>Apple Silicon · MLX · CoreML · Obsidian</span></div>
-        <h2>不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒</h2>
-        <p>拆解为什么传统 pyannote 权限流程会把普通 Mac 用户劝退，以及如何用 CoreML Senko 声纹聚类配 8-bit MLX 批处理推理，在不上传音频的前提下跑通双语精读、Obsidian 拆分归档与 Claude MCP 检索。</p>
+        <h2>不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒</h2>
+        <p>拆解为什么传统 pyannote 权限流程会把普通 Mac 用户劝退，以及如何用 CoreML Senko（6.13s）配 8-bit MLX Qwen3-ASR（35.91s）在不上传音频的前提下跑出带说话人标签的分段时间戳。</p>
       </a>
 
       <a class="post-card" href="https://dev.to/jinghaozhao/how-i-built-a-75x-real-time-local-podcast-studio-macos-mlx-zero-key-ios-speech-docker-with-43d1" target="_blank" rel="noopener noreferrer">

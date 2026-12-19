@@ -31,7 +31,7 @@
         "name": "How fast is local podcast transcription on Apple Silicon Macs?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "On Apple Silicon M-series Macs, PodLocal combines 8-bit MLX Qwen3-ASR (or faster-whisper) with CoreML Senko speaker diarization to transcribe a 60-minute podcast episode in roughly 45 to 60 seconds (~75x real-time) without requiring a Hugging Face Pyannote token."
+          "text": "On Apple Silicon M-series Macs, PodLocal combines CoreML Senko speaker diarization with batched 8-bit MLX Qwen3-ASR to process a 56-minute podcast episode in roughly 42 to 45 seconds (~75x real-time on Apple M5 Pro after initial model download) without requiring a Hugging Face Pyannote token."
         }
       },
       {
@@ -128,8 +128,8 @@
           <tr><td><strong>Cost &amp; Minute Caps</strong></td><td class="win"><strong>$0 forever · Unlimited hours</strong> on your own device</td><td>Monthly hour quotas, paywalled exports, or per-minute credits</td></tr>
           <tr><td><strong>Direct Podcast Link Support</strong></td><td class="win"><strong>15+ platforms</strong> (Apple Podcasts, Spotify, YouTube, Xiaoyuzhou, Overcast, Pocket Casts, RSS/OPML)</td><td>Often requires manual MP3 download &amp; re-upload</td></tr>
           <tr><td><strong>Speaker Diarization</strong></td><td class="win"><strong>Zero-HF_TOKEN local diarization</strong> (CoreML Senko on Mac · sherpa-onnx on Linux/Win/Docker)</td><td>Cloud-only or requires gated Hugging Face Pyannote setup</td></tr>
-          <tr><td><strong>Speed on Apple Silicon</strong></td><td class="win"><strong>~75x real-time</strong> (60-min episode in ~48 seconds via 8-bit MLX Qwen3-ASR)</td><td>Upload queue + server wait time</td></tr>
-          <tr><td><strong>Bilingual &amp; PKM Exports</strong></td><td class="win"><strong>9-language side-by-side transcripts</strong> + 1-click Obsidian, Notion, Readwise, Anki, SRT, VTT, Markdown</td><td>Usually plain TXT/SRT or locked inside proprietary web UI</td></tr>
+          <tr><td><strong>Speed on Apple Silicon</strong></td><td class="win"><strong>~75x real-time</strong> (56-min episode in ~42–45s on M5 Pro: ~6s CoreML Senko + ~36s 8-bit MLX Qwen3-ASR)</td><td>Upload queue + server wait time</td></tr>
+          <tr><td><strong>Bilingual &amp; PKM Exports</strong></td><td class="win"><strong>8 translation languages + original language</strong> + 1-click Obsidian, Notion, Readwise, Anki, SRT, VTT, Markdown</td><td>Usually plain TXT/SRT or locked inside proprietary web UI</td></tr>
         </tbody>
       </table>
     </div>
@@ -137,23 +137,24 @@
     <h2>Three Ways to Transcribe Any Podcast Locally</h2>
     <div class="grid">
       <div class="card"><h3>1. Native Mac / Windows / Linux App</h3><p>Download the Apple-notarized macOS `.dmg` (or `brew install --cask jinghaozhao/tap/podlocal`), Windows `.exe`, or Linux `.AppImage`. Paste a link, hit Run, and click any `[MM:SS]` timestamp to jump audio.</p></div>
-      <div class="card"><h3>2. Native iPhone App (Zero ASR Key)</h3><p>On iOS 17+, PodLocal uses Apple's on-device `SFSpeechRecognizer` to transcribe podcasts offline with zero API keys, paired with live synced subtitles and 1-tap highlight clips.</p></div>
+      <div class="card"><h3>2. Native iPhone App (Zero ASR Key)</h3><p>Episodes with RSS transcripts load right away; for episodes without transcripts, on-device Apple <code>SpeechAnalyzer</code> runs locally on supported iOS 26+ devices/languages (downloading the speech model on first use), or you can trigger remote transcription on your Mac/Docker server.</p></div>
       <div class="card"><h3>3. CLI, Docker, or AI Coding Agent</h3><p>Batch-process RSS feeds with `podlocal watch`, self-host with `docker compose --profile ollama up -d`, or invoke directly inside Claude Code, Cursor, Codex, and Antigravity.</p></div>
     </div>
 
-    <h2>One-Command CLI Quickstart</h2>
-    <pre><code># Install on macOS via Homebrew Cask
+    <h2>Desktop &amp; CLI Quickstart</h2>
+    <pre><code># Option A: Install the Apple-notarized macOS desktop GUI app via Homebrew Cask
 brew install --cask jinghaozhao/tap/podlocal
 
-# Or transcribe any podcast URL directly to Markdown + SRT + Obsidian
-podlocal run "https://podcasts.apple.com/us/podcast/..." \
+# Option B: Install the Python CLI (requires uv / Python 3.12) and transcribe an episode URL
+uv tool install --python 3.12 git+https://github.com/JinghaoZhao/podlocal.git
+podlocal run "https://podcasts.apple.com/us/podcast/acquired/id1050462261" \
   --export markdown,srt,obsidian \
   --out-dir ./podcast-notes</code></pre>
 
     <h2>Frequently Asked Questions</h2>
     <details class="faq"><summary>Does transcription require an OpenAI or Hugging Face API key?</summary><p>No. Audio transcription and speaker diarization run 100% locally on your own hardware with zero API keys and zero gated Hugging Face tokens (`HF_TOKEN` is never required).</p></details>
     <details class="faq"><summary>How does it handle non-English or mixed-language podcasts?</summary><p>PodLocal transcribes multilingual audio and can generate side-by-side bilingual paragraph transcripts across 9 languages (English, Simplified Chinese, Japanese, Korean, Spanish, French, German, Portuguese, or Monolingual).</p></details>
-    <details class="faq"><summary>Can I search across hundreds of transcribed episodes later?</summary><p>Yes. Press `Cmd+J` (Ask Your Library) in PodLocal or run `podlocal ask "question"` to search across every transcribed episode with instant BM25 retrieval and clickable `[HH:MM:SS]` citations.</p></details>
+    <details class="faq"><summary>Can I search across hundreds of transcribed episodes later?</summary><p>Yes. Press <code>⌘⇧J</code> (<code>Ctrl+Shift+J</code> on Windows/Linux) to open Ask Your Library in PodLocal or run <code>podlocal ask "question"</code> to search across every transcribed episode with instant BM25 retrieval and clickable <code>[MM:SS]</code> citations.</p></details>
 
     <footer>
       <span>PodLocal · Open-source local-first AI podcast studio (MIT)</span>

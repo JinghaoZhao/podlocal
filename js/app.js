@@ -317,10 +317,10 @@ function initDownloadFollowToast() {
     ].join(';');
 
     const msg = isZh
-      ? '开始下载 PodLocal（100% 免费开源 MIT）。如果帮你省下了每月 $20 订阅费：'
-      : 'Downloading PodLocal — 100% free & MIT open source. If it saves you $20/mo:';
-    const starText = isZh ? '⭐ 去 GitHub 点个 Star' : '⭐ Star on GitHub';
-    const followText = isZh ? 'GitHub 关注 @JinghaoZhao' : 'Follow @JinghaoZhao on GitHub';
+      ? '已向 GitHub 请求下载安装包，下载完成后请按对应平台说明安装使用。'
+      : 'This link requests a release file from GitHub. Once it downloads, follow the installation instructions for your platform.';
+    const starText = isZh ? '⭐ 在 GitHub 查看源码 / Star' : '⭐ View Source / Star on GitHub';
+    const followText = isZh ? '安装与配置说明' : 'Setup & Platform Guide';
 
     toast.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
@@ -329,7 +329,7 @@ function initDownloadFollowToast() {
       '</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' +
       '<a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:6px 11px;border-radius:8px;background:#f59e0b;color:#111827;font-weight:600;text-decoration:none;font-size:12.5px;">' + starText + '</a>' +
-      '<a href="https://github.com/JinghaoZhao" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:6px 11px;border-radius:8px;background:rgba(255,255,255,0.1);color:#f5f3ee;font-weight:600;text-decoration:none;font-size:12.5px;">' + followText + '</a>' +
+      '<a href="/support/" style="display:inline-flex;align-items:center;padding:6px 11px;border-radius:8px;background:rgba(255,255,255,0.1);color:#f5f3ee;font-weight:600;text-decoration:none;font-size:12.5px;">' + followText + '</a>' +
       '</div>';
 
     const closeBtn = toast.querySelector('button');

@@ -117,7 +117,7 @@
           <tr><th>Notion Block Section</th><th>Formatted Automatically</th><th>Why It Beats Copy-Paste</th></tr>
         </thead>
         <tbody>
-          <tr><td><strong>Database Properties</strong></td><td class="win">Episode Title, Show Name, Source URL, Duration, Published Date, Speakers, Tags</td><td>Filter &amp; sort your podcast reading list inside any Notion Database view</td></tr>
+          <tr><td><strong>Database Properties</strong></td><td class="win"><code>Episode</code> title column, plus optional <code>Podcast</code> text, <code>Link</code> URL, and <code>Publish Time</code> date columns</td><td>Filter &amp; sort your podcast reading list inside any Notion Database view</td></tr>
           <tr><td><strong>Summary &amp; Takeaways Callouts</strong></td><td class="win">Native Notion Callout blocks + numbered Key Takeaways with `[MM:SS]` timestamps</td><td>Skim a 2-hour interview in 90 seconds before deciding which chapter to play</td></tr>
           <tr><td><strong>Q&amp;A, Keywords &amp; Mindmap</strong></td><td class="win">Core debates, technical glossary, mentioned books/papers, and 2-level outline</td><td>Captures concrete references you would normally miss while commuting</td></tr>
           <tr><td><strong>Collapsible Chapter Transcripts</strong></td><td class="win">Automatic 100-block REST API batching + optional 9-language bilingual paragraphs</td><td>Even 3-hour Lex Fridman or Acquired episodes sync completely without API truncation</td></tr>
@@ -135,14 +135,17 @@
 
     <h2>CLI &amp; RSS Watch Automation</h2>
     <pre><code># Sync a single episode directly to your Notion database
-export NOTION_API_KEY="ntn_..."
+export NOTION_TOKEN="ntn_..."
 export NOTION_DATABASE_ID="..."
 
-podlocal run "https://podcasts.apple.com/..." \
+podlocal run "https://podcasts.apple.com/us/podcast/..." \
   --llm ollama:qwen3:8b \
   --export notion-api
 
-# Or auto-watch your OPML subscriptions and push every new episode to Notion
+# Import OPML feeds; use --once for a single trial pass (check 'processed' &amp; 'errors'),
+# or omit --once (or run via cron/launchd) for recurring polling.
+# Tip: long episodes create the Notion page first and append blocks in 100-block batches;
+# if a network error interrupts mid-run, check your database before re-running to avoid duplicates.
 podlocal feed import subscriptions.opml
 podlocal watch --once --llm ollama:qwen3:8b --export notion-api</code></pre>
 

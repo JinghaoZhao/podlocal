@@ -1,6 +1,6 @@
 # PodLocal — Listen Once. Remember Forever.
 
-> PodLocal is a free, private, open-source AI podcast app for Mac, iPhone, and Web — the $0 local-first alternative to Podwise ($15–$20/month) and Snipd ($10–$39/month). In under a minute on your own device, PodLocal turns any podcast episode into crisp takeaways, smart chapters, a visual mindmap, 9-language bilingual reading notes, and timestamped Ask AI answers, with one-click export to Notion, Obsidian, Readwise, Anki, Logseq, Tana, and Apple Notes.
+> PodLocal is a free, private, open-source AI podcast app for Mac, Windows, Linux, iPhone, and Web — a local-first alternative to Podwise ($9.90–$19.90/month) and Snipd ($11.99/month). In under a minute on Apple Silicon, PodLocal turns podcast episodes into structured takeaways, smart chapters, a visual mindmap, bilingual reading notes (8 translation languages or original language), and timestamped Ask AI answers, with one-click export to Notion, Obsidian, Readwise, Anki, Logseq, Tana, and Apple Notes.
 
 ## Official Pages
 
@@ -26,8 +26,10 @@
 - Free Local Podcast Transcript Generator Guide: https://podlocal.madvincent.app/podcast-transcript-generator/
 - 中文 Podwise / 小宇宙 AI 播客笔记开源替代对比: https://podlocal.madvincent.app/zh/podwise-pingti/
 - Bilingual Engineering & Builder Blog (EN / 中文): https://podlocal.madvincent.app/blog/
-- Engineering Essay (中文): 不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒 — https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/
+- Engineering Essay (中文): 不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒 — https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/
 - Engineering Essay (EN): Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server — https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/
+- Public Engineering Case Study (EN): Debugging GLIBC_2.38, Missing WebKit2 & a 345 MB QtWebEngine Trade-Off in AppImageHub #13582 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/
+- Public Engineering Case Study (中文): 打包绿灯却启动即崩：AppImageHub #13582 的三次 Linux 兼容性排障与 345 MB 体积取舍 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/
 - Official Anthropic / Linux Foundation MCP Registry ID: `io.github.JinghaoZhao/podlocal` (https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
