@@ -12,7 +12,7 @@
 - Privacy Policy: https://podlocal.madvincent.app/privacy/
 - Source Repository (MIT License): https://github.com/JinghaoZhao/podlocal
 - Sister AI Agent Skill Repository: https://github.com/JinghaoZhao/podcast-agent-skill
-- Author: Mad Vincent (https://podlocal.madvincent.app/)
+- Author: Jinghao Zhao (https://podlocal.madvincent.app/)
 - Latest Release: v0.4.0 (Core / Web / macOS / Docker) · v1.4 (Native iOS App)
 
 ---

@@ -35,7 +35,7 @@
 - Source Code (GitHub, MIT License): https://github.com/JinghaoZhao/podlocal
 - MCP Server Directory & Online Inspector (Glama Grade A): https://glama.ai/mcp/servers/JinghaoZhao/podlocal (Test via https://glama.ai/mcp/inspector)
 - AI Agent Skill Sister Repo: https://github.com/JinghaoZhao/podcast-agent-skill
-- Creator: Jinghao Zhao / Mad Vincent (https://github.com/JinghaoZhao · https://x.com/madvincent4 · https://zhaojinghao.com)
+- Creator: Jinghao Zhao (https://github.com/JinghaoZhao)
 
 ## Core Benefits for Everyday Listeners
 
