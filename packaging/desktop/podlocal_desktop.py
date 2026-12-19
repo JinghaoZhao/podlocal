@@ -98,9 +98,30 @@ def main() -> int:
             min_size=(920, 640),
             text_select=True,
         )
-        start_kwargs = {"debug": False}
+        smoke_dom_out = os.environ.get("PODLOCAL_SMOKE_DOM_OUT", "").strip()
+
+        def _smoke_dom_probe() -> None:
+            import json as _json
+
+            deadline = time.monotonic() + 8.0
+            while time.monotonic() < deadline:
+                try:
+                    info = window.evaluate_js(
+                        "({title: document.title || '', ready: document.readyState || '', "
+                        "text_len: ((document.body && document.body.innerText) || '').trim().length})"
+                    )
+                    if isinstance(info, dict) and int(info.get("text_len") or 0) > 20:
+                        Path(smoke_dom_out).write_text(_json.dumps(info), encoding="utf-8")
+                        return
+                except Exception:
+                    pass
+                time.sleep(0.25)
+
+        start_kwargs: dict = {"debug": False}
         if sys.platform.startswith("linux"):
             start_kwargs["gui"] = "qt"
+        if smoke_dom_out:
+            start_kwargs["func"] = _smoke_dom_probe
         webview.start(**start_kwargs)
         _ = window
     finally:

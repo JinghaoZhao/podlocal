@@ -93,7 +93,11 @@ jobs:
             libxcb-xinerama0 \
             libxcb-xkb1 \
             libxcb-cursor0 \
-            xvfb
+            xvfb \
+            x11-utils \
+            imagemagick \
+            zsync \
+            iproute2
 
       - name: Set up Python 3.12
         uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
@@ -126,16 +130,60 @@ jobs:
           chmod +x packaging/desktop/build_linux_packages.sh
           bash packaging/desktop/build_linux_packages.sh
 
-      - name: Smoke-test AppImage startup offline under Xvfb
+      - name: Smoke-test AppImage offline startup, QtWebEngine DOM & non-blank X11 render
         run: |
           set +e
-          timeout 10s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run
-          RC=$?
+          rm -f /tmp/podlocal-dom-probe.json /tmp/podlocal-xvfb.png
+          cat > /tmp/run_xvfb_smoke.sh <<'EOS'
+          #!/usr/bin/env bash
+          set +e
+          export PODLOCAL_SMOKE_DOM_OUT=/tmp/podlocal-dom-probe.json
+          xvfb-run -a -s "-screen 0 1280x840x24" bash -c '
+            ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run &
+            APP_PID=$!
+            sleep 7
+            xwininfo -root -tree >/tmp/podlocal-xwininfo.txt 2>&1 || true
+            import -window root /tmp/podlocal-xvfb.png 2>/dev/null || true
+            sleep 3
+            if kill -0 "$APP_PID" 2>/dev/null; then
+              kill "$APP_PID" 2>/dev/null || true
+              exit 124
+            fi
+            wait "$APP_PID"
+          '
+          EOS
+          chmod +x /tmp/run_xvfb_smoke.sh
+          if unshare -rn bash -c "ip link set lo up" >/dev/null 2>&1; then
+            echo "Running AppImage smoke test inside isolated offline network namespace (unshare -rn)..."
+            unshare -rn bash -c "ip link set lo up && /tmp/run_xvfb_smoke.sh"
+            RC=$?
+          else
+            echo "unshare -rn unavailable on runner; running Xvfb smoke test directly..."
+            /tmp/run_xvfb_smoke.sh
+            RC=$?
+          fi
           echo "AppImage xvfb smoke exit code: $RC"
           if [ "$RC" -ne 124 ]; then
             QT_DEBUG_PLUGINS=1 timeout 8s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run || true
             exit 1
           fi
+          python - <<'PY'
+          import json, pathlib
+          from PIL import Image, ImageStat
+
+          dom_file = pathlib.Path("/tmp/podlocal-dom-probe.json")
+          assert dom_file.exists(), "QtWebEngine DOM probe did not write output (blank or hung renderer)"
+          dom = json.loads(dom_file.read_text(encoding="utf-8"))
+          print("QtWebEngine DOM probe:", dom)
+          assert int(dom.get("text_len") or 0) > 20, f"Rendered DOM text too short: {dom}"
+
+          shot = pathlib.Path("/tmp/podlocal-xvfb.png")
+          if shot.exists():
+              im = Image.open(shot).convert("RGB")
+              stddev = ImageStat.Stat(im).stddev
+              print("Xvfb screenshot RGB stddev:", stddev)
+              assert max(stddev) > 3.0, f"Captured X11 frame appears blank: stddev={stddev}"
+          PY
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -143,6 +191,7 @@ jobs:
           name: PodLocal-Linux-x86_64
           path: |
             dist/PodLocal-x86_64.AppImage
+            dist/PodLocal-x86_64.AppImage.zsync
             dist/PodLocal-Linux-x86_64.deb
           if-no-files-found: error
 
@@ -152,10 +201,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          gh release upload "${TAG}" \
-            dist/PodLocal-x86_64.AppImage \
-            dist/PodLocal-Linux-x86_64.deb \
-            --clobber
+          ASSETS=(dist/PodLocal-x86_64.AppImage dist/PodLocal-Linux-x86_64.deb)
+          if [ -f dist/PodLocal-x86_64.AppImage.zsync ]; then
+            ASSETS+=(dist/PodLocal-x86_64.AppImage.zsync)
+          fi
+          gh release upload "${TAG}" "${ASSETS[@]}" --clobber
 
   verify-macos-swiftui:
     name: Verify Native macOS SwiftUI (Mac Catalyst) Compilation

@@ -156,6 +156,14 @@ if [[ ! -x "${APPIMAGETOOL}" ]]; then
   chmod +x "${APPIMAGETOOL}"
 fi
 
-ARCH=x86_64 "${APPIMAGETOOL}" --appimage-extract-and-run "${APPDIR}" "${DIST_DIR}/PodLocal-x86_64.AppImage"
+UPDATE_ARGS=()
+if command -v zsyncmake >/dev/null 2>&1; then
+  UPDATE_ARGS=(-u "gh-releases-zsync|JinghaoZhao|podlocal|latest|PodLocal-*x86_64.AppImage.zsync")
+fi
+
+(
+  cd "${DIST_DIR}"
+  ARCH=x86_64 "${APPIMAGETOOL}" --appimage-extract-and-run "${UPDATE_ARGS[@]}" "${APPDIR}" "${DIST_DIR}/PodLocal-x86_64.AppImage"
+)
 rm -rf "${APPDIR}" "${APPIMAGETOOL}"
-ls -lh "${DIST_DIR}/PodLocal-Linux-x86_64.deb" "${DIST_DIR}/PodLocal-x86_64.AppImage"
+ls -lh "${DIST_DIR}/PodLocal-Linux-x86_64.deb" "${DIST_DIR}/PodLocal-x86_64.AppImage"*
