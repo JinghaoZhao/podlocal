@@ -611,6 +611,9 @@
               <button class="ts-pill" type="button" data-seek="${escapeHtml(hl.start || 0)}" title="Jump audio to ${escapeHtml(hl.time)}">
                 ▶ ${escapeHtml(hl.time || formatTime(hl.start || 0))}
               </button>
+              <button class="qc-pill" type="button" data-qc-speaker="${escapeHtml(hl.speaker || "Speaker")}" data-qc-time="${escapeHtml(hl.time || formatTime(hl.start || 0))}" data-qc-text="${escapeHtml(hl.text || "")}" data-qc-zh="${escapeHtml(hl.translation || "")}" title="Generate shareable quote card">
+                ✦ Quote Card
+              </button>
               ${hl.speaker ? `<span class="highlight-speaker">${escapeHtml(hl.speaker)}</span>` : ""}
             </div>
             <div class="highlight-quote en-only">“${escapeHtml(hl.text)}”</div>
@@ -735,9 +738,14 @@
                 <span class="speaker-avatar" style="background:${color}">${escapeHtml(speakerInitial(turn.speaker))}</span>
                 <span>${escapeHtml(turn.speaker)}</span>
               </span>
-              <button class="ts-pill" type="button" data-seek="${escapeHtml(turn.start || 0)}" data-turn-index="${curIdx}">
-                ▶ ${escapeHtml(turn.time || formatTime(turn.start || 0))}
-              </button>
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <button class="qc-pill" type="button" data-qc-speaker="${escapeHtml(turn.speaker || "Speaker")}" data-qc-time="${escapeHtml(turn.time || formatTime(turn.start || 0))}" data-qc-text="${escapeHtml(turn.text || "")}" data-qc-zh="${escapeHtml(turn.translation || "")}" title="Generate shareable quote card">
+                  ✦ Quote Card
+                </button>
+                <button class="ts-pill" type="button" data-seek="${escapeHtml(turn.start || 0)}" data-turn-index="${curIdx}">
+                  ▶ ${escapeHtml(turn.time || formatTime(turn.start || 0))}
+                </button>
+              </span>
             </div>
             <div class="turn-text en-only">${textHtml}</div>
             ${zhHtml ? `<div class="zh-block zh-only">${zhHtml}</div>` : ""}
@@ -1074,6 +1082,7 @@
       if (body && state.activeEpisode) {
         body.innerHTML = renderTranscriptChaptersHtml(state.activeEpisode.notes);
         bindSeekButtons(body);
+        bindQuoteCardButtons(body);
       }
     };
     if (spRow) {
@@ -1093,8 +1102,195 @@
       });
     }
 
-    // Click-to-seek on every timestamp pill
+    // Click-to-seek on every timestamp pill & Quote Card trigger
     bindSeekButtons(els.readerContainer);
+    bindQuoteCardButtons(els.readerContainer);
+  }
+
+  let activeQuotePayload = null;
+
+  function wrapQuoteCanvasLines(ctx, text, maxWidth) {
+    const lines = [];
+    const paragraphs = String(text || "").split(/\n+/);
+    paragraphs.forEach((para) => {
+      const hasSpaces = /\s/.test(para) && !/[\u4e00-\u9fff]/.test(para.slice(0, 16));
+      const units = hasSpaces ? para.split(/(\s+)/) : Array.from(para);
+      let cur = "";
+      units.forEach((u) => {
+        const cand = cur + u;
+        if (cur && ctx.measureText(cand).width > maxWidth) {
+          lines.push(cur.trimEnd());
+          cur = u.trimStart();
+        } else {
+          cur = cand;
+        }
+      });
+      if (cur.trim()) lines.push(cur.trimEnd());
+    });
+    return lines;
+  }
+
+  function openQuoteCardModal(payload) {
+    activeQuotePayload = payload;
+    const backdrop = $("quote-card-modal-backdrop");
+    const canvas = $("quote-card-canvas");
+    const titleEl = $("quote-card-modal-title");
+    const subEl = $("quote-card-modal-sub");
+    if (!backdrop || !canvas) return;
+
+    const hasTrans = Boolean(payload.zh && payload.zh.trim());
+    if (titleEl) {
+      titleEl.textContent = hasTrans ? "Shareable Bilingual Quote Card" : "Shareable Quote Card";
+    }
+    if (subEl) {
+      subEl.textContent = hasTrans
+        ? "2× Retina bilingual PNG card & timestamped Markdown quote"
+        : "2× Retina PNG card & timestamped Markdown quote (monolingual segment)";
+    }
+
+    const ctx = canvas.getContext("2d");
+    const W = 1080;
+    const pad = 76;
+    const innerW = W - pad * 2;
+    const meta = (state.activeEpisode && state.activeEpisode.metadata) || {};
+    const podTitle = (meta.podcast && meta.podcast.title) || "PodLocal";
+    const epTitle = (meta.episode && meta.episode.title) || "";
+
+    ctx.font = '500 34px Inter, "PingFang SC", sans-serif';
+    const origLines = wrapQuoteCanvasLines(ctx, payload.text, innerW).slice(0, 10);
+    ctx.font = '400 30px Inter, "PingFang SC", sans-serif';
+    const zhLines = hasTrans ? wrapQuoteCanvasLines(ctx, payload.zh, innerW - 36).slice(0, 9) : [];
+    ctx.font = '600 26px Inter, "PingFang SC", sans-serif';
+    const titleLines = wrapQuoteCanvasLines(ctx, epTitle, innerW).slice(0, 2);
+
+    const origH = origLines.length * 50;
+    const zhH = zhLines.length ? zhLines.length * 44 + 44 : 0;
+    const titleH = titleLines.length * 36;
+    const H = Math.max(680, 170 + origH + (zhH ? zhH + 28 : 0) + 110 + titleH);
+    canvas.width = W;
+    canvas.height = H;
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, "#07111c");
+    grad.addColorStop(1, "#0e2236");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = "rgba(232, 184, 102, 0.35)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+
+    let y = 88;
+    ctx.fillStyle = "#e8b866";
+    ctx.font = '700 25px Inter, "PingFang SC", sans-serif';
+    ctx.fillText(`${payload.speaker}  ·  [${payload.time}]`, pad, y);
+
+    y += 58;
+    ctx.fillStyle = "#f5f3ee";
+    ctx.font = '500 34px Inter, "PingFang SC", sans-serif';
+    origLines.forEach((ln) => {
+      ctx.fillText(ln, pad, y);
+      y += 50;
+    });
+
+    if (zhLines.length) {
+      y += 14;
+      ctx.fillStyle = "rgba(139, 92, 246, 0.14)";
+      ctx.fillRect(pad, y - 30, innerW, zhH);
+      ctx.fillStyle = "#a78bfa";
+      ctx.fillRect(pad, y - 30, 5, zhH);
+      ctx.fillStyle = "#dfd5ff";
+      ctx.font = '400 30px Inter, "PingFang SC", sans-serif';
+      let zy = y + 10;
+      zhLines.forEach((ln) => {
+        ctx.fillText(ln, pad + 24, zy);
+        zy += 44;
+      });
+    }
+
+    y = H - 88 - titleH;
+    ctx.strokeStyle = "rgba(218, 234, 248, 0.14)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pad, y);
+    ctx.lineTo(W - pad, y);
+    ctx.stroke();
+
+    y += 40;
+    ctx.fillStyle = "#f5f3ee";
+    ctx.font = '600 26px Inter, "PingFang SC", sans-serif';
+    titleLines.forEach((ln) => {
+      ctx.fillText(ln, pad, y);
+      y += 36;
+    });
+
+    ctx.fillStyle = "#a9bccd";
+    ctx.font = '500 22px Inter, "PingFang SC", sans-serif';
+    ctx.fillText(`${podTitle}  ·  PodLocal`, pad, y + 8);
+
+    backdrop.classList.remove("hidden");
+  }
+
+  function bindQuoteCardButtons(root) {
+    root.querySelectorAll("[data-qc-text]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openQuoteCardModal({
+          speaker: btn.getAttribute("data-qc-speaker") || "Speaker",
+          time: btn.getAttribute("data-qc-time") || "00:00",
+          text: btn.getAttribute("data-qc-text") || "",
+          zh: btn.getAttribute("data-qc-zh") || "",
+        });
+      });
+    });
+  }
+
+  function setupQuoteCardModal() {
+    const backdrop = $("quote-card-modal-backdrop");
+    const closeBtn = $("close-quote-card-btn");
+    const dlBtn = $("download-quote-png-btn");
+    const copyBtn = $("copy-quote-md-btn");
+    if (!backdrop) return;
+
+    const closeModal = () => backdrop.classList.add("hidden");
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    if (dlBtn) {
+      dlBtn.addEventListener("click", () => {
+        const canvas = $("quote-card-canvas");
+        if (!canvas || !activeQuotePayload) return;
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `podlocal-quote-${String(activeQuotePayload.time).replace(/:/g, "-")}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }, "image/png");
+      });
+    }
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        if (!activeQuotePayload) return;
+        const meta = (state.activeEpisode && state.activeEpisode.metadata) || {};
+        const podTitle = (meta.podcast && meta.podcast.title) || "Podcast";
+        const epTitle = (meta.episode && meta.episode.title) || "";
+        const lines = [
+          `> **[${activeQuotePayload.time}] ${activeQuotePayload.speaker}:** ${activeQuotePayload.text}`,
+          ...(activeQuotePayload.zh ? [`> ${activeQuotePayload.zh}`] : []),
+          `> — *${epTitle}* (${podTitle})`,
+        ];
+        try {
+          await navigator.clipboard.writeText(lines.join("\n"));
+          showToast("Copied Markdown quote to clipboard");
+        } catch (_) {}
+      });
+    }
   }
 
   function bindSeekButtons(root) {
@@ -2988,6 +3184,7 @@
     setupAskDrawer();
     setupAddPodcastModal();
     setupSettingsModal();
+    setupQuoteCardModal();
     setupKeyboardShortcuts();
 
     try {

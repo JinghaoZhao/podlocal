@@ -575,6 +575,28 @@ podlocal watch --interval 3600         # Auto-watch RSS / OPML feeds</code></pre
     </div>
   </div>
 
+  <!-- Shareable Quote Card Modal -->
+  <div class="modal-backdrop hidden" id="quote-card-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quote-card-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="quote-card-modal-title">Shareable Quote Card</h2>
+          <p class="modal-subtitle" id="quote-card-modal-sub">2× Retina PNG card &amp; timestamped Markdown excerpt</p>
+        </div>
+        <button class="icon-btn" id="close-quote-card-btn" type="button" aria-label="Close quote card modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="qc-preview-box">
+          <canvas id="quote-card-canvas" width="1080" height="860"></canvas>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" id="copy-quote-md-btn" type="button">⎘ Copy Markdown Quote</button>
+          <button class="btn-primary" id="download-quote-png-btn" type="button">↓ Download 2× PNG Card</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
