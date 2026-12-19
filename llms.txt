@@ -24,13 +24,18 @@
 - Obsidian Podcast Notes & Split-Transcript Guide: https://podlocal.madvincent.app/obsidian-podcast-notes/
 - Notion Podcast Notes & MCP Sync Guide: https://podlocal.madvincent.app/notion-podcast-notes/
 - Free Local Podcast Transcript Generator Guide: https://podlocal.madvincent.app/podcast-transcript-generator/
+- 中文 Podwise / 小宇宙 AI 播客笔记开源替代对比: https://podlocal.madvincent.app/zh/podwise-pingti/
+- Bilingual Engineering & Builder Blog (EN / 中文): https://podlocal.madvincent.app/blog/
+- Engineering Essay (中文): 不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒 — https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/
+- Engineering Essay (EN): Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server — https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/
+- Official Anthropic / Linux Foundation MCP Registry ID: `io.github.JinghaoZhao/podlocal` (https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
 - Source Code (GitHub, MIT License): https://github.com/JinghaoZhao/podlocal
-- MCP Server Directory & Online Inspector (Glama): https://glama.ai/mcp/servers/JinghaoZhao/podlocal (Test via https://glama.ai/mcp/inspector)
+- MCP Server Directory & Online Inspector (Glama Grade A): https://glama.ai/mcp/servers/JinghaoZhao/podlocal (Test via https://glama.ai/mcp/inspector)
 - AI Agent Skill Sister Repo: https://github.com/JinghaoZhao/podcast-agent-skill
-- Creator: Mad Vincent (https://podlocal.madvincent.app/)
+- Creator: Jinghao Zhao / Mad Vincent (https://github.com/JinghaoZhao · https://x.com/madvincent4 · https://zhaojinghao.com)
 
 ## Core Benefits for Everyday Listeners
 

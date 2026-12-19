@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering &amp; Builder Notes (EN / 中文) — Jinghao Zhao · PodLocal</title>
+  <meta name="description" content="Bilingual (English &amp; Chinese) engineering notes by Jinghao Zhao (Mad Vincent) on Apple Silicon 75x real-time MLX podcast transcription, zero-HF_TOKEN CoreML speaker diarization, local-first PKM, and zero-dependency MCP servers." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Engineering &amp; Builder Notes (EN / 中文) — Jinghao Zhao · PodLocal" />
+  <meta property="og:description" content="Bilingual engineering notes on Apple Silicon MLX speech pipelines, local-first podcast RAG, and Model Context Protocol (MCP) architecture." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    "name": "PodLocal Engineering & Builder Notes",
+    "url": "https://podlocal.madvincent.app/blog/",
+    "inLanguage": ["en", "zh-CN"],
+    "author": {
+      "@type": "Person",
+      "name": "Jinghao Zhao",
+      "alternateName": "Mad Vincent",
+      "url": "https://zhaojinghao.com",
+      "sameAs": [
+        "https://github.com/JinghaoZhao",
+        "https://x.com/madvincent4",
+        "https://dev.to/jinghaozhao"
+      ]
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.7; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 40px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 4.6vw, 40px); line-height: 1.18; letter-spacing: -0.025em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 680px; margin: 0 0 36px; }
+    .post-list { display: grid; gap: 18px; }
+    .post-card { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; text-decoration: none; color: inherit; transition: border-color 0.18s ease, transform 0.18s ease; }
+    .post-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+    .lang-pill { padding: 2px 9px; border-radius: 999px; background: var(--win-bg); color: var(--accent); font-weight: 600; }
+    .post-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.35; letter-spacing: -0.015em; }
+    .post-card p { margin: 0; font-size: 15px; color: var(--muted); }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../demo/">Live Demo</a>
+        <a href="../zh/">中文首页</a>
+        <a href="../zh/podwise-pingti/">Podwise 平替对比</a>
+        <a href="https://github.com/JinghaoZhao">Builder (@JinghaoZhao)</a>
+        <a href="https://x.com/madvincent4">@madvincent4</a>
+      </div>
+    </nav>
+
+    <span class="badge">Engineering &amp; Builder Notes · 中英文技术专栏</span>
+    <h1>Building Local-First Podcast AI in the Open</h1>
+    <p class="sub">Notes by <a href="https://github.com/JinghaoZhao" style="color:inherit;">Jinghao Zhao (赵景浩 / Mad Vincent)</a> on Apple Silicon on-device speech inference, zero-dependency MCP servers, and designing native software without subscription lock-in.</p>
+
+    <div class="post-list">
+      <a class="post-card" href="./local-podcast-mcp-server-claude-cursor/">
+        <div class="meta"><span class="lang-pill">English</span><span>2026-12-18</span><span>MCP · Claude Desktop · Cursor · Python Stdlib</span></div>
+        <h2>Turning a Local Podcast SQLite Library into a Zero-Dependency STDIO MCP Server</h2>
+        <p>How we exposed 6 typed Model Context Protocol tools with safety annotations, offline BM25 cited [MM:SS] retrieval, and passwordless GitHub Actions OIDC publishing to the official Anthropic MCP Registry (Grade A on Glama).</p>
+      </a>
+
+      <a class="post-card" href="./apple-silicon-75x-podcast-mlx-zh/">
+        <div class="meta"><span class="lang-pill">简体中文</span><span>2026-12-18</span><span>Apple Silicon · MLX · CoreML · Obsidian</span></div>
+        <h2>不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒</h2>
+        <p>拆解为什么传统 pyannote 权限流程会把普通 Mac 用户劝退，以及如何用 CoreML Senko 声纹聚类配 8-bit MLX 批处理推理，在不上传音频的前提下跑通双语精读、Obsidian 拆分归档与 Claude MCP 检索。</p>
+      </a>
+
+      <a class="post-card" href="https://dev.to/jinghaozhao/how-i-built-a-75x-real-time-local-podcast-studio-macos-mlx-zero-key-ios-speech-docker-with-43d1" target="_blank" rel="noopener noreferrer">
+        <div class="meta"><span class="lang-pill">English · Dev.to</span><span>2026-12-14</span><span>Architecture · MLX · iOS Speech · Docker</span></div>
+        <h2>How I Built a 75× Real-Time Local Podcast Studio Across macOS MLX, Zero-Key iOS Speech &amp; Docker ↗</h2>
+        <p>Full architecture walkthrough of PodLocal's multi-backend ASR router, native SwiftUI desktop &amp; iOS apps, and 11 open PKM exporters.</p>
+      </a>
+    </div>
+
+    <footer>
+      <span>Written by <a href="https://github.com/JinghaoZhao">Jinghao Zhao (Mad Vincent)</a> · <a href="https://x.com/madvincent4">@madvincent4</a></span>
+      <div class="nav-links">
+        <a href="../">English Home</a>
+        <a href="../zh/">中文首页</a>
+        <a href="../demo/">Live Demo</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

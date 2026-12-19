@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒 — 赵景浩 (PodLocal)</title>
+  <meta name="description" content="拆解 PodLocal 如何在 M 系列 Mac 上不依赖 HuggingFace 权限令牌，用 CoreML Senko 声纹分离配合 8-bit MLX 在 45 秒内离线跑完一集 60 分钟播客，并接入 Obsidian 与 Claude MCP。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒" />
+  <meta property="og:description" content="CoreML Senko 声纹分离 + 8-bit MLX 离线推理 + Obsidian 双链拆分与官方 MCP Server 工程复盘。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒",
+    "datePublished": "2026-12-18",
+    "dateModified": "2026-12-18",
+    "inLanguage": "zh-CN",
+    "url": "https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/",
+    "author": {
+      "@type": "Person",
+      "name": "Jinghao Zhao",
+      "alternateName": ["赵景浩", "Mad Vincent"],
+      "url": "https://zhaojinghao.com",
+      "sameAs": [
+        "https://github.com/JinghaoZhao",
+        "https://x.com/madvincent4"
+      ]
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.82; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(26px, 4.5vw, 36px); line-height: 1.28; letter-spacing: -0.02em; margin: 0 0 22px; }
+    h2 { font-size: 21px; margin: 38px 0 14px; letter-spacing: -0.01em; }
+    p { margin: 0 0 18px; font-size: 16px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .cta-box { margin-top: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .btn { display: inline-flex; align-items: center; padding: 10px 16px; border-radius: 9px; font-weight: 600; font-size: 14.5px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--bg); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../zh/"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← 专栏目录</a>
+        <a href="../../demo/">在线交互样稿</a>
+        <a href="../../zh/podwise-pingti/">Podwise 平替对比</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">作者：<a href="https://github.com/JinghaoZhao" style="color:inherit;">赵景浩 (Jinghao Zhao / @madvincent4)</a> · 2026 年 12 月 18 日 · Apple Silicon / MLX / MCP</div>
+    <h1>不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒</h1>
+
+    <p>很多播客重度听众都有同一个困扰：一集两小时的访谈听完过两天就只剩模糊印象，想查某句原话却没法像翻书那样搜索。市面上的云端 AI 播客工具（像 Podwise 或 Snipd）把结构化摘要和双语精读做得不错，但代价是每月 10 到 20 美金的持续订阅，而且一旦停订，过去一年积累的逐字稿和知识库要么被锁在网页里，要么导出格式残缺不全。</p>
+
+    <p>这也是我动手写 <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a> 的直接原因。但真要把“本地播客工作台”做成普通人双击就能用的桌面软件，拦在路中间的其实不是大模型总结，而是两道非常具体的工程门槛：第一道是说话人分离（Speaker Diarization）的权限链条太碎，第二道是长音频顺序推理太慢。</p>
+
+    <h2>第一道坎：为什么传统 pyannote 方案会把 90% 的用户挡在门外</h2>
+
+    <p>大多数开源播客转写脚本默认走 <code>WhisperX + pyannote.audio</code>。这套组合在实验室里没问题，一旦发给普通 Mac 用户安装就会连环报错：用户得先注册 HuggingFace 账号，分别点进两三个受限权重仓库勾选协议，再去后台生成具有读取权限的 <code>HF_TOKEN</code> 填进环境变量；只要漏勾一个子模型，下载就会静默失败。更麻烦的是 PyTorch 在 macOS MPS 后端跑声纹分割时经常退回 CPU，一小时双人访谈光分角色就要花掉好几分钟。</p>
+
+    <p>为了彻底拿掉 <code>HF_TOKEN</code> 这道门槛，我在 Apple Silicon（<code>darwin/arm64</code>）分支上换成了基于 CoreML 加速的 <code>Senko</code>（底层走神经网络引擎跑语音活动检测与 <code>CAMPPlus</code> 声纹嵌入聚类），首次运行直接拉取公开编译好的 CoreML 权重。这样用户下载经过 Apple 公证的 <code>PodLocal.dmg</code> 双击打开后，不需要注册任何模型平台账号就能直接区分主持人与嘉宾；而在 Windows、Linux 和 Docker 容器里，程序会自动按 PEP 508 环境标记切到 <code>faster-whisper + sherpa-onnx</code>，互不污染依赖树。</p>
+
+    <h2>第二道坎：把 60 分钟音频压进 45 秒的批处理流水线</h2>
+
+    <p>拿到每段说话人的起止时间窗之后，如果直接把整段一小时音频塞给自回归模型顺序解码，内存峰值会飙升，延迟也降不下来。PodLocal 的做法是先按声纹边界把过碎的短句合并成语义连贯、长度受控的语音块（同时在静音点切开超长独白），再送进 8-bit 量化的 MLX 语音模型做分批并行解码。</p>
+
+    <p>在 M 系列芯片的统一内存架构下，音频特征提取、CoreML 声纹聚类和 MLX 8-bit 解码全程留在本地内存里流转，一集 56 分钟的中英混杂播客大约 45 秒就能跑出带角色标签和词级时间戳的完整底稿（折合约 75 倍实时速度）。整个转写环节不发任何外网请求，哪怕在飞机上断网也能照常把硬盘里的本地音频啃完。后续生成章节纪要、思维导图和中英等 9 语种对照笔记时，既可以接本地 <code>Ollama</code> 做到 100% 离线，也可以填自己的 Gemini、Claude、OpenAI 或 DeepSeek 接口。</p>
+
+    <h2>Obsidian 归档与 Claude / Cursor 的官方 MCP 接入</h2>
+
+    <p>很多笔记工具导出 Obsidian 时习惯把三万字的原始逐字稿硬塞进同一篇总结笔记，攒上两百集之后整个 Vault 的全文搜索都会被原始口水话淹没。参考重度 Obsidian 用户的反馈后，我把导出改成了双文件互链结构：主笔记只保留 YAML 元数据、核心判断、章节脉络和带 <code>[MM:SS]</code> 锚点的精选原话，完整逐字稿单独落盘并通过双链引用，检索信噪比一下子就干净了。</p>
+
+    <p>既然所有播客底稿和笔记都已经存在本机，顺手再往前走一步就很自然：我用纯 Python 标准库加了一层零第三方依赖的 JSON-RPC 2.0 STDIO 服务（<code>podlocal-mcp</code>），目前已上架 Anthropic / Linux 基金会官方 MCP Registry（<code>io.github.JinghaoZhao/podlocal</code>，Glama 质量评级 Grade A）。只要在 Claude Desktop 或 Cursor 里配一行命令，写代码或写文章时就能直接让 AI 跨你听过的所有播客检索某位嘉宾的原话，并返回精确到秒的时间戳出处。</p>
+
+    <pre><code># macOS 一键安装（Apple Developer ID 官方签名公证原生应用）
+brew install --cask jinghaozhao/tap/podlocal
+
+# 或者用 uvx 直接把本地播客库挂载进 Claude Desktop / Cursor MCP
+uvx --python 3.12 --from podlocal podlocal-mcp</code></pre>
+
+    <div class="cta-box">
+      <strong>免安装直接试看真实效果</strong>
+      <p style="margin:6px 0 0;font-size:14.5px;color:var(--muted);">如果你手头正好在手机或公司电脑上不方便装软件，可以直接在浏览器打开只读交互样稿，测试点击 <code>[MM:SS]</code> 跳听音频、双语对照切换、折叠导图与 Markdown 导出。</p>
+      <div class="cta-row">
+        <a class="btn primary" href="../../demo/">打开在线交互样稿 →</a>
+        <a class="btn" href="https://github.com/JinghaoZhao/podlocal/releases/latest">下载 Mac / Win / Linux 客户端</a>
+        <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">加入 iOS TestFlight</a>
+        <a class="btn" href="https://github.com/JinghaoZhao/podlocal">GitHub 点 Star 支持</a>
+      </div>
+    </div>
+
+    <footer>
+      <span>作者：<a href="https://github.com/JinghaoZhao">赵景浩 (Jinghao Zhao)</a> · <a href="https://x.com/madvincent4">@madvincent4</a></span>
+      <div class="nav-links">
+        <a href="../">中英文专栏</a>
+        <a href="../../zh/">中文首页</a>
+        <a href="../local-podcast-mcp-server-claude-cursor/">English MCP Essay →</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Podwise 与小宇宙 AI 播客笔记的开源免费本地平替 — PodLocal</title>
+  <meta name="description" content="正在找 Podwise 免费开源平替或小宇宙播客转文字导出 Obsidian 工具？PodLocal 支持 Apple Silicon 75 倍速离线转写与说话人分离、9 语种双语精读、跨单集时间戳问答，一键导出 Obsidian、Notion、Readwise 与 Anki。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/zh/podwise-pingti/" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Podwise 与小宇宙 AI 播客笔记的开源免费本地平替 — PodLocal" />
+  <meta property="og:description" content="MIT 开源免费，Mac 本地 75 倍速离线转写，原生支持小宇宙 / Apple Podcasts / YouTube，一键导出 Obsidian 双链与 Notion。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/zh/podwise-pingti/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "PodLocal 支持直接粘贴小宇宙（Xiaoyuzhou）和 Apple Podcasts 单集链接吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "支持。直接粘贴小宇宙、Apple Podcasts、Spotify、YouTube、Overcast、Pocket Casts、RSS/OPML 订阅链接，或拖入本地 MP3/M4A/WAV 录音，PodLocal 会自动解析音频并在本地完成转写与结构化笔记。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "PodLocal 和付费的 Podwise、Snipd 相比核心差异是什么？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PodLocal 采用 MIT 协议永久免费开源，无每月转写时长配额限制；在 Apple Silicon Mac 上通过 CoreML + 8-bit MLX 在本机以约 75 倍实时速度离线转写，支持接入本地 Ollama 或自有 Gemini/Claude/DeepSeek Key，笔记明文保存在本地硬盘并支持 11 种开放格式导出。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "不下载客户端能先看看真实生成的播客笔记样稿吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "可以，直接访问 https://podlocal.madvincent.app/demo/ 即可在浏览器免安装体验真实双语笔记、点击 [MM:SS] 时间戳跳听音频、思维导图展开与 Markdown 导出。"
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.72; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(26px, 4.8vw, 38px); line-height: 1.24; letter-spacing: -0.02em; margin: 0 0 16px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 700px; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 22px; margin: 42px 0 16px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 13px; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    td.win { background: var(--win-bg); }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; }
+    details.faq { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+    details.faq summary { font-weight: 600; cursor: pointer; }
+    details.faq p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../../demo/">在线交互样稿</a>
+        <a href="../../blog/">中英文技术专栏</a>
+        <a href="../../podwise-alternative/">English</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a>
+      </div>
+    </nav>
+
+    <span class="badge">MIT 免费开源 · 本地优先 · 无月费配额</span>
+    <h1>Podwise 与小宇宙 AI 播客笔记的开源本地替代方案</h1>
+    <p class="sub">把小宇宙、Apple Podcasts 或英文科技播客直接放进本机处理：M 系列 Mac 约 45 秒离线跑完一小时节目的说话人分离与逐字稿，生成结构化章节摘要、折叠思维导图与中英等 9 语种对照笔记，一键写入你自己的 Obsidian、Notion、Readwise 与 Anki。</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="../../demo/">免安装打开真实笔记样稿 →</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal/releases/latest">下载 Mac / Win / Linux 客户端</a>
+      <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">iPhone TestFlight 公测</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal">GitHub 点 Star</a>
+    </div>
+
+    <h2>PodLocal 与云端付费播客笔记对比</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>维度</th><th>PodLocal（MIT 开源）</th><th>Podwise / Snipd（云端 SaaS）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>费用与配额</strong></td><td class="win">永久免费，无每月处理集数上限</td><td>约 $10–$39/月，免费版严格限制额度</td></tr>
+          <tr><td><strong>转写与说话人分离</strong></td><td class="win">端侧本地运行：Apple Silicon 75 倍速 MLX + CoreML（免 HF_TOKEN），Win/Linux/Docker 走 faster-whisper</td><td>必须上传云端排队转写</td></tr>
+          <tr><td><strong>大模型总结与隐私</strong></td><td class="win">Mac/Linux/Docker 可接本地 Ollama 100% 离线；也支持自带 DeepSeek、Gemini、Claude、OpenAI、硅基流动等 14 家接口</td><td>仅云端处理与托管存储</td></tr>
+          <tr><td><strong>知识库导出与防锁定</strong></td><td class="win">明文保存在本地硬盘，支持 Obsidian（摘要与逐字稿自动双链拆分）、Notion、Logseq、Tana、Readwise、Anki、HTML、SRT 等 11 种格式</td><td>部分高级导出需付费订阅解锁</td></tr>
+          <tr><td><strong>Claude / Cursor MCP 联动</strong></td><td class="win">内置官方 MCP Registry 认证的 <code>podlocal-mcp</code>（Glama Grade A），直接让 AI 跨整个本地播客库带 <code>[MM:SS]</code> 时间戳检索</td><td>封闭生态</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>10 秒快速安装</h2>
+    <pre><code># macOS（Apple 官方公证原生桌面应用）
+brew install --cask jinghaozhao/tap/podlocal
+
+# Docker / NAS 自托管 Web 工作台
+docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest</code></pre>
+
+    <h2>常见问题</h2>
+    <details class="faq" open><summary>支持直接粘贴小宇宙和 Apple Podcasts 链接吗？</summary><p>支持。小宇宙单集链接、Apple Podcasts、Spotify、YouTube、Overcast、RSS/OPML 订阅源以及本地录音文件都能直接解析入库。</p></details>
+    <details class="faq"><summary>不会命令行，普通 Mac / Windows / iPhone 用户怎么用？</summary><p>直接去 GitHub Releases 下载经过苹果公证的 <code>PodLocal-macOS-Universal.dmg</code> 或 Windows 安装包双击即可；iPhone 可直接加入免费 TestFlight，内置完整处理好的中英示例单集开箱可试。</p></details>
+    <details class="faq"><summary>工程实现细节在哪里看？</summary><p>可以阅读作者赵景浩写的工程复盘：<a href="../../blog/apple-silicon-75x-podcast-mlx-zh/">《不用 HuggingFace Token，在 Apple Silicon 上把 1 小时播客转写与说话人分离压进 45 秒》</a>。</p></details>
+
+    <footer>
+      <span>由 <a href="https://github.com/JinghaoZhao">赵景浩 (Jinghao Zhao / @madvincent4)</a> 开源维护</span>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../../blog/">技术专栏</a>
+        <a href="../../demo/">在线样稿</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
