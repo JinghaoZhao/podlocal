@@ -285,6 +285,65 @@ function initLanguageMenu() {
   });
 }
 
+function initDownloadFollowToast() {
+  const links = document.querySelectorAll('a[href*="releases/latest/download/"]');
+  if (!links.length) return;
+
+  const isZh = (document.documentElement.lang || '').toLowerCase().startsWith('zh');
+
+  const showToast = () => {
+    let toast = document.getElementById('podlocal-dl-toast');
+    if (toast) return;
+    toast = document.createElement('aside');
+    toast.id = 'podlocal-dl-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.style.cssText = [
+      'position:fixed',
+      'right:20px',
+      'bottom:20px',
+      'z-index:9999',
+      'max-width:360px',
+      'padding:14px 16px',
+      'border-radius:14px',
+      'background:rgba(13,28,44,0.96)',
+      'color:#f5f3ee',
+      'border:1px solid rgba(218,234,248,0.18)',
+      'box-shadow:0 16px 40px rgba(0,0,0,0.32)',
+      'backdrop-filter:blur(14px)',
+      '-webkit-backdrop-filter:blur(14px)',
+      'font-size:13.5px',
+      'line-height:1.5',
+    ].join(';');
+
+    const msg = isZh
+      ? '开始下载 PodLocal（100% 免费开源 MIT）。如果帮你省下了每月 $20 订阅费：'
+      : 'Downloading PodLocal — 100% free & MIT open source. If it saves you $20/mo:';
+    const starText = isZh ? '⭐ 去 GitHub 点个 Star' : '⭐ Star on GitHub';
+    const followText = isZh ? '关注作者 @madvincent4' : 'Follow @madvincent4';
+
+    toast.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
+      '<span>' + msg + '</span>' +
+      '<button type="button" aria-label="Close" style="background:none;border:0;color:#a9bccd;font-size:18px;line-height:1;cursor:pointer;padding:0 2px;">×</button>' +
+      '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' +
+      '<a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:6px 11px;border-radius:8px;background:#f59e0b;color:#111827;font-weight:600;text-decoration:none;font-size:12.5px;">' + starText + '</a>' +
+      '<a href="https://x.com/madvincent4" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:6px 11px;border-radius:8px;background:rgba(255,255,255,0.1);color:#f5f3ee;font-weight:600;text-decoration:none;font-size:12.5px;">' + followText + '</a>' +
+      '</div>';
+
+    const closeBtn = toast.querySelector('button');
+    if (closeBtn) closeBtn.addEventListener('click', () => toast.remove());
+    document.body.appendChild(toast);
+  };
+
+  links.forEach((link) => {
+    link.addEventListener('click', () => {
+      window.setTimeout(showToast, 450);
+    });
+  });
+}
+
 function boot() {
   detectPlatformClass();
   initScene();
@@ -297,6 +356,7 @@ function boot() {
   initAskDemo();
   initTimestampButtons();
   initScrollReveal();
+  initDownloadFollowToast();
 
   window.addEventListener('pagehide', () => {
     if (sculpture && typeof sculpture.dispose === 'function') {
