@@ -915,7 +915,10 @@
   <div class="qc-backdrop" id="qc-backdrop" role="dialog" aria-modal="true" aria-labelledby="qc-title">
     <div class="qc-dialog">
       <div class="qc-head">
-        <strong id="qc-title">Shareable Bilingual Quote Card</strong>
+        <div>
+          <strong id="qc-title">Shareable Quote Card</strong>
+          <div id="qc-sub" style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Segments with translations render bilingual cards; monolingual segments render original-language cards.</div>
+        </div>
         <button type="button" class="qc-close" id="qc-close" aria-label="Close quote card">×</button>
       </div>
       <div class="qc-canvas-wrap">
@@ -1314,6 +1317,14 @@
 
     function openQuoteCard(q) {
       activeQuote = q;
+      const hasTrans = Boolean(q.zh && String(q.zh).trim());
+      document.getElementById('qc-title').textContent = hasTrans ? 'Shareable Bilingual Quote Card' : 'Shareable Quote Card';
+      const subEl = document.getElementById('qc-sub');
+      if (subEl) {
+        subEl.textContent = hasTrans
+          ? '2× Retina bilingual PNG card & timestamped deep-link Markdown'
+          : 'This segment has no translation in the sample JSON — rendering monolingual 2× PNG card.';
+      }
       const canvas = document.getElementById('qc-canvas');
       const ctx = canvas.getContext('2d');
       const W = 1080;

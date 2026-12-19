@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答 — PodLocal</title>
+  <meta name="description" content="拆解 PodLocal 如何用 --obsidian-split-transcript 双文件互链配合本地中英双语 CJK Bigram BM25（k1=1.5, b=0.75, 单集上限防霸榜）在不引入重型向量数据库的前提下做好百集播客精确溯源。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答" />
+  <meta property="og:description" content="不引入向量数据库和中文分词 C 扩展，用 CJK Bigram BM25 与双文件拆分解决长音频知识库的信噪比问题。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答",
+    "datePublished": "2026-12-19",
+    "dateModified": "2026-12-19",
+    "inLanguage": "zh-CN",
+    "url": "https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/",
+    "author": {
+      "@type": "Person",
+      "name": "Jinghao Zhao",
+      "alternateName": "赵景浩",
+      "url": "https://github.com/JinghaoZhao"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.82; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(25px, 4.4vw, 35px); line-height: 1.28; letter-spacing: -0.02em; margin: 0 0 22px; }
+    h2 { font-size: 21px; margin: 38px 0 14px; letter-spacing: -0.01em; }
+    p { margin: 0 0 18px; font-size: 16px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .sources { margin-top: 34px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 14px; color: var(--muted); }
+    .sources a { color: var(--accent); text-decoration: none; }
+    footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../zh/"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← 专栏目录</a>
+        <a href="../obsidian-split-transcript-local-bm25-rag/">English Version</a>
+        <a href="../../demo/">在线交互样稿</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">2026 年 12 月 19 日 · 架构与检索笔记 · Obsidian / BM25 / 本地知识库</div>
+    <h1>三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答</h1>
+
+    <p>刚开始往 Obsidian 里攒播客笔记的人，前十集往往觉得“单篇笔记里既有摘要又有完整逐字稿”最省心；但只要攒过五十集两小时级别的长访谈，日常按 <code>⌘O</code> 或全局搜索就会立刻失灵。原因不难算清：一篇自己手写的读书或工程笔记通常只有八百到两千字，而一集对谈播客的口语逐字稿动辄两三万字，里面塞满了嘉宾随口举的例子、寒暄和过渡句。一旦把原始逐字稿和提炼后的笔记混在同一个层级，口水话的词频权重就会彻底淹没你真正写下的判断。</p>
+
+    <h2>主笔记与原始底稿物理分层：双链保留上下文，搜索范围交给用户</h2>
+
+    <p>这也是我们在 <code>exporters.py</code> 主分支命令行里加入 <code>--obsidian-split-transcript</code> 选项的出发点（<code>v0.6.1</code> 稳定版默认仍输出合并单文件，方便零配置用户先跑通）。开启分拆导出并指定输出文件名（例如 <code>ep01.md</code>）时，导出器会把结构化部分和原始发言拆成两份双向互链的 Markdown 文件：</p>
+
+    <pre><code># 主分支 CLI 预览：将摘要主笔记与完整逐字稿分目录落盘并建立双向 Wiki-Link
+podlocal export ./episodes/ep01 \
+  --format obsidian \
+  --obsidian-split-transcript \
+  --out ~/Obsidian/MyVault/Podcasts/ep01.md
+# 产出：
+# 1. ~/Obsidian/MyVault/Podcasts/ep01.md（含 YAML: transcript: "[[Transcripts/ep01-transcript]]"）
+# 2. ~/Obsidian/MyVault/Podcasts/Transcripts/ep01-transcript.md（含 YAML: episode_note: "[[ep01]]"）</code></pre>
+
+    <p>这里有一个很容易踩坑的边界：单靠拆成两个文件，Obsidian 并不会自动把子目录踢出全局搜索。要想让日常检索只命中高密度的主笔记和个人批注，需要在临时搜索时加上 <code>-path:"Transcripts/"</code>，或者到 Obsidian 的 <em>设置 → 文件与链接 → 排除的文件（Excluded files）</em> 里把 <code>Podcasts/Transcripts/</code> 加进去（注意该设置同时会降低排除文件在关系图谱中的展示优先级）。需要核对嘉宾原话时，点一下主笔记顶部的 <code>[[Transcripts/ep01-transcript]]</code> 依然能一秒跳回带分段时间戳的完整底稿。</p>
+
+    <h2>为什么跨播客库检索没有上本地向量数据库</h2>
+
+    <p>当用户在 PodLocal 里按下 <code>⌘⇧J</code>（Windows / Linux 为 <code>Ctrl+Shift+J</code>）或通过 MCP 工具调 <code>ask_podcast_library</code> 跨几十集播客找某句原话时，很多开源项目的第一反应是先拉一个几百兆的 Embedding 模型外加 Chroma 或 LanceDB。但在实际播客问答场景里，听众搜的绝大多数问题都带着极其明确的专有名词——比如“哪期节目聊过 CoreML 声纹聚类”“嘉宾怎么评价 Shein 的小单快反”或者某个芯片型号、书名、人名。稠密向量在没有重排序模型配合时，遇到中英混杂的缩写（如 <code>HF_TOKEN</code>、<code>GLIBC_2.38</code>、<code>CAM++</code>）反而经常漂移到语义相近但根本没提该词的段落，更麻烦的是每新增或重跑一集还得维护向量索引与磁盘同步。</p>
+
+    <p>在本地几十到几百集播客的规模下（假设 200 集、每集约 250 个合并发言轮次，总计也就 5 万个短段落），纯 Python 标准库实时跑一遍内存级 BM25 只需要几十毫秒，既不需要装 C++ 向量库，也不需要额外下载 Embedding 权重。</p>
+
+    <h2>免分词器依赖的 CJK Bigram 分词与单集防霸榜截断</h2>
+
+    <p>如果直接按空格切词做 BM25，英文播客没问题，遇到没有空格的中文或日文汉字就会整句变成一个词导致召回归零；而为了切中文专门引入 <code>jieba</code> 等外部词典依赖，又会拖慢 CLI 和轻量 MCP 进程的冷启动。<code>synthesize.py</code> 里的 <code>_tokenize_bilingual</code> 走了一条非常轻巧的折中路线：对拉丁字母提取去停用词后的词元，对连续汉字序列（<code>[\u4e00-\u9fff]+</code>）则同时生成<strong>单字（Unigram）与相邻双字切分（Overlapping Bigram）</strong>。</p>
+
+    <pre><code># synthesize.py：零外部词典依赖的中英混合切词 + BM25 打分核心参数
+# 例如 "声纹分离" -> ["声", "纹", "分", "离", "声纹", "纹分", "分离"]
+k1 = 1.5
+b = 0.75
+# 跨全库检索默认参数：retrieve_library_context(episodes, query, top_k=8, max_per_episode=3)</code></pre>
+
+    <p>配合标准 BM25 长度归一化（<code>k1 = 1.5</code>，<code>b = 0.75</code>），专有双字词组会因为文档频率（<code>df</code>）低而自动拿到高 IDF 权重；同时我们在跨全库检索函数 <code>retrieve_library_context</code> 里加了一条很关键的工程约束——<code>max_per_episode = 3</code>（总返回 <code>top_k = 8</code>）。如果没有这道单集上限，一集专门聊某个话题的三小时长访谈会直接把前 8 个召回槽位全部占满，导致其它节目里一针见血的交叉印证完全露不出头。限制单集最多入选 3 段之后，返回给本地阅读器或 Claude / Cursor（在 MCP 中设置 <code>llm="none"</code> 可直接拿回原始命中片段与 <code>[MM:SS]</code> 时间戳而不触发二次模型调用）的上下文就能自动覆盖多期不同视角，点击任意引用标签即可直接回到原声核对。</p>
+
+    <div class="sources">
+      <strong>源码与验证入口：</strong><br />
+      1. Obsidian 双文件拆分实现与单测：<a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/exporters.py" target="_blank" rel="noopener noreferrer">src/podcast_pipeline/exporters.py</a> · <a href="https://github.com/JinghaoZhao/podlocal/blob/main/tests/test_exporters_and_cli.py" target="_blank" rel="noopener noreferrer">tests/test_exporters_and_cli.py</a><br />
+      2. 双语 CJK Bigram BM25 与跨库多样性截断：<a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/synthesize.py#L1396-L1565" target="_blank" rel="noopener noreferrer">src/podcast_pipeline/synthesize.py</a><br />
+      3. 浏览器免安装离线检索实测：<a href="../../demo/">https://podlocal.madvincent.app/demo/</a>
+    </div>
+
+    <footer>
+      <span>PodLocal 工程笔记 · <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a></span>
+      <div class="nav-links">
+        <a href="../">专栏目录</a>
+        <a href="../../zh/">中文首页</a>
+        <a href="../obsidian-split-transcript-local-bm25-rag/">English Essay →</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

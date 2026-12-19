@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports &amp; Vectorless Local BM25 Podcast Retrieval — PodLocal</title>
+  <meta name="description" content="How PodLocal keeps Obsidian vaults searchable with two-way linked split transcripts (--obsidian-split-transcript) and ranks 50,000+ bilingual speaker turns in milliseconds using pure-stdlib CJK-bigram BM25 (k1=1.5, b=0.75, max_per_episode=3) with zero vector DB." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports &amp; Vectorless Local BM25" />
+  <meta property="og:description" content="Separating curated notes from verbatim transcripts in Obsidian, and why pure-stdlib CJK-bigram BM25 beats heavy local vector DBs for cited podcast Q&A." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports & Vectorless Local BM25 Podcast Retrieval",
+    "datePublished": "2026-12-19",
+    "dateModified": "2026-12-19",
+    "inLanguage": "en",
+    "url": "https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/",
+    "author": {
+      "@type": "Person",
+      "name": "Jinghao Zhao",
+      "url": "https://github.com/JinghaoZhao"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.75; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(25px, 4.4vw, 36px); line-height: 1.22; letter-spacing: -0.022em; margin: 0 0 22px; }
+    h2 { font-size: 21.5px; margin: 38px 0 14px; letter-spacing: -0.015em; }
+    p { margin: 0 0 18px; font-size: 16px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .sources { margin-top: 34px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 14px; color: var(--muted); }
+    .sources a { color: var(--accent); text-decoration: none; }
+    footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← All Notes</a>
+        <a href="../obsidian-split-transcript-bm25-rag-zh/">中文版</a>
+        <a href="../../demo/">Live Demo</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">December 19, 2026 · Architecture &amp; Retrieval Notes · Obsidian / BM25 / Local-First PKM</div>
+    <h1>Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports &amp; Vectorless Local BM25 Podcast Retrieval</h1>
+
+    <p>Putting an executive summary and a full verbatim podcast transcript inside a single Markdown file feels convenient for your first ten episodes. By episode fifty, vault-wide search starts degrading noticeably: a handwritten engineering or book note is typically 800 to 2,000 words, whereas a two-hour interview transcript easily exceeds 20,000 words of casual tangents, conversational filler, and passing analogies that drown out your curated notes in lexical ranking.</p>
+
+    <h2>Physical Separation With Two-Way Wiki-Links</h2>
+
+    <p>In PodLocal's stable <code>v0.6.1</code> CLI, <code>--export obsidian</code> writes a single self-contained Markdown note so first-time users don't have to manage multiple paths. On our <code>main</code> branch CLI preview, passing <code>--obsidian-split-transcript</code> physically separates curated synthesis from verbatim speaker turns while linking both files in YAML frontmatter:</p>
+
+    <pre><code># Main-branch CLI preview: split curated summary note from verbatim transcript
+podlocal export ./episodes/ep01 \
+  --format obsidian \
+  --obsidian-split-transcript \
+  --out ~/Obsidian/MyVault/Podcasts/ep01.md
+# Produces:
+# 1. ~/Obsidian/MyVault/Podcasts/ep01.md (YAML transcript: "[[Transcripts/ep01-transcript]]")
+# 2. ~/Obsidian/MyVault/Podcasts/Transcripts/ep01-transcript.md (YAML episode_note: "[[ep01]]")</code></pre>
+
+    <p>An important operational boundary: splitting files on disk does not automatically change Obsidian's search scope. To keep raw dialogue out of daily searches, either add <code>-path:"Transcripts/"</code> to ad-hoc search queries or add <code>Podcasts/Transcripts/</code> under Obsidian's <em>Settings → Files &amp; Links → Excluded files</em> (noting that Excluded files also de-prioritizes those transcript nodes in Graph View), while keeping the full timestamped transcript one click away from the main note.</p>
+
+    <h2>Why We Skipped a Local Vector Database for Cross-Episode Q&amp;A</h2>
+
+    <p>When listeners press <code>⌘⇧J</code> (<code>Ctrl+Shift+J</code> on Windows/Linux) for <em>Ask Your Library</em>—or when an AI agent invokes <code>ask_podcast_library</code> over MCP—their queries almost always anchor on exact technical nouns, guest names, tickers, or failure modes (<code>CoreML</code>, <code>GLIBC_2.38</code>, <code>CAM++</code>, <code>HF_TOKEN</code>). Dense embedding models without a cross-encoder reranker frequently drift toward semantically adjacent paragraphs that never mention the exact identifier, while adding hundreds of megabytes of embedding weights and index synchronization state.</p>
+
+    <p>At realistic personal podcast library scale (say 200 episodes × ~250 merged speaker turns = ~50,000 short passages), scoring on-disk JSON notes in memory with a pure Python standard-library BM25 ranker finishes in tens of milliseconds with zero vector index drift and zero C++ database dependencies.</p>
+
+    <h2>Zero-Dictionary CJK Bigrams &amp; Per-Episode Diversity Caps</h2>
+
+    <p>Whitespace tokenization works for English transcripts, but fails completely on Chinese or Japanese Kanji runs where words have no spaces—and pulling in external segmentation dictionaries slows down CLI and STDIO MCP cold starts. In <code>src/podcast_pipeline/synthesize.py</code>, <code>_tokenize_bilingual</code> combines stopword-filtered Latin word tokens with <strong>unigrams plus overlapping character bigrams</strong> across contiguous CJK spans (<code>[\u4e00-\u9fff]+</code>):</p>
+
+    <pre><code># src/podcast_pipeline/synthesize.py — pure-stdlib bilingual BM25 parameters
+k1 = 1.5
+b = 0.75
+# Library-wide retrieval diversity cap:
+# retrieve_library_context(episodes, query, top_k=8, max_per_episode=3)</code></pre>
+
+    <p>Pairing standard BM25 length normalization (<code>k1 = 1.5</code>, <code>b = 0.75</code>) with an explicit per-episode cap (<code>max_per_episode = 3</code> across <code>top_k = 8</code> total library hits) solves a common long-audio retrieval failure: without a per-episode ceiling, a single three-hour deep dive on a topic monopolizes all eight context slots and hides corroborating or contrasting quotes from other shows. With the diversity cap in place—and <code>llm="none"</code> available in <code>ask_podcast_library</code> when you want raw cited passages returned to Claude or Cursor without a second model call from PodLocal—every claim points back to a speaker-attributed <code>[MM:SS]</code> moment you can verify against the original audio.</p>
+
+    <div class="sources">
+      <strong>Source Code &amp; Live Browser Demo:</strong><br />
+      1. Obsidian split-transcript exporter &amp; tests: <a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/exporters.py" target="_blank" rel="noopener noreferrer">src/podcast_pipeline/exporters.py</a> · <a href="https://github.com/JinghaoZhao/podlocal/blob/main/tests/test_exporters_and_cli.py" target="_blank" rel="noopener noreferrer">tests/test_exporters_and_cli.py</a><br />
+      2. Bilingual CJK-bigram BM25 &amp; diversity cap: <a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/synthesize.py#L1396-L1565" target="_blank" rel="noopener noreferrer">src/podcast_pipeline/synthesize.py</a><br />
+      3. Interactive zero-install browser search &amp; quote cards: <a href="../../demo/">https://podlocal.madvincent.app/demo/</a>
+    </div>
+
+    <footer>
+      <span>PodLocal Engineering Notes · <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a></span>
+      <div class="nav-links">
+        <a href="../">All Notes</a>
+        <a href="../obsidian-split-transcript-bm25-rag-zh/">阅读中文版 →</a>
+        <a href="../../">PodLocal Home</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

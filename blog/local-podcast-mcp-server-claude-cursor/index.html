@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server — Jinghao Zhao</title>
-  <meta name="description" content="How we built podlocal-mcp using only the Python standard library, rated Grade A on Glama and published via GitHub OIDC to the official Anthropic MCP Registry so Claude Desktop &amp; Cursor can cite [MM:SS] podcast timestamps offline." />
+  <title>Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK — Jinghao Zhao</title>
+  <meta name="description" content="How we built podlocal-mcp's JSON-RPC 2.0 STDIO protocol layer using only the Python standard library (without a third-party MCP SDK), rated Grade A on Glama and published via GitHub OIDC to the official MCP Registry." />
   <link rel="canonical" href="https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/" />
   <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
   <meta property="og:type" content="article" />
-  <meta property="og:title" content="Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server" />
+  <meta property="og:title" content="Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK" />
   <meta property="og:description" content="Pure-stdlib JSON-RPC 2.0 STDIO framing, MCP tool safety annotations, offline BM25 [MM:SS] citations, and passwordless GitHub OIDC registry publishing." />
   <meta property="og:url" content="https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/" />
   <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
@@ -17,7 +17,7 @@
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server for Claude & Cursor",
+    "headline": "Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK",
     "datePublished": "2026-12-18",
     "dateModified": "2026-12-19",
     "inLanguage": "en",
@@ -83,7 +83,7 @@
     </nav>
 
     <div class="meta">By <a href="https://github.com/JinghaoZhao" style="color:inherit;">Jinghao Zhao</a> · December 18, 2026 · Model Context Protocol / Local-First RAG</div>
-    <h1>Turning a Local Podcast Library into a Zero-Dependency STDIO MCP Server for Claude &amp; Cursor</h1>
+    <h1>Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK</h1>
 
     <p>Once you transcribe a few dozen technical podcasts locally on your Mac or Linux box, an unexpected second use case appears: while designing a system in Cursor or writing a memo in Claude Desktop, you remember a guest explaining a specific failure mode forty minutes into an interview—but you don't want to leave your editor to hunt for the timestamp.</p>
 
