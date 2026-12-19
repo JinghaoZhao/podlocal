@@ -13,7 +13,7 @@
 [![AI: 14 Platforms](https://img.shields.io/badge/AI_Providers-14_Platforms_(Free_Ollama%2FGemini%2FGroq)-0EA5E9?style=flat-square)](#14-ai-platforms--visual-settings-setup)
 [![iOS TestFlight Beta](https://img.shields.io/badge/iOS_Beta-Join_TestFlight-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
 [![Featured in: open-source-mac-os-apps (52k★)](https://img.shields.io/badge/Featured_in-open--source--mac--os--apps_(52k★)-10B981?style=flat-square&logo=apple)](https://github.com/serhii-londar/open-source-mac-os-apps)
-[![Featured in: agentic-awesome-skills (51k★)](https://img.shields.io/badge/Featured_in-agentic--awesome--skills_(51k★)-059669?style=flat-square&logo=github)](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills/podcast-local-notes/SKILL.md)
+[![Companion skill in: agentic-awesome-skills (51k★)](https://img.shields.io/badge/Companion_skill_in-agentic--awesome--skills_(51k★)-059669?style=flat-square&logo=github)](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills/podcast-local-notes/SKILL.md)
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.JinghaoZhao%2Fpodlocal-4F46E5?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
 [![PodLocal MCP Server](https://glama.ai/mcp/servers/JinghaoZhao/podlocal/badges/score.svg)](https://glama.ai/mcp/servers/JinghaoZhao/podlocal)
 [![GitHub stars](https://img.shields.io/github/stars/JinghaoZhao/podlocal?style=flat-square&logo=github&color=f59e0b)](https://github.com/JinghaoZhao/podlocal/stargazers)
@@ -70,11 +70,11 @@
 
 | Feature | **PodLocal (MIT)** | **Podwise** | **Snipd** | **MacWhisper** |
 | --- | --- | --- | --- | --- |
-| **Pricing** | **Free & Open Source (MIT)** | \$15–\$20/mo | \$10–\$15/mo | \$49+ one-time (Pro) |
+| **Pricing** | **Free & Open Source (MIT, local processing)** | \$9.90–\$19.90/mo | \$11.99/mo | Free / Pro one-time |
 | **Local Transcription** | **75× RT Apple Silicon MLX + CoreML** · `faster-whisper` on Linux/Win · On-device Apple Speech on iOS | Cloud only | Cloud only | Local Whisper (macOS) |
 | **Zero-`HF_TOKEN` Speaker Diarization** | **Yes** (CoreML Senko + `sherpa-onnx`) | Cloud | Cloud | Pro tier |
 | **AI Notes & Q&A Privacy** | **100% local via Ollama/LM Studio** on Mac/Linux/Docker (or BYO key across 14 providers on iPhone/desktop) | Cloud | Cloud | Basic summary |
-| **Cross-Episode Library RAG (`⌘J`)** | **Built-in** (offline BM25 + LLM, clickable `[MM:SS]` audio jump) | Limited | Partial | No |
+| **Cross-Episode Library RAG (`⌘⇧J`)** | **Built-in** (offline BM25 + LLM, clickable `[MM:SS]` audio jump) | Limited | Partial | No |
 | **9-Language Bilingual Notes** | **Built-in** (side-by-side EN/中文/JA/KO/ES/FR/DE/PT) | EN ↔ ZH focus | No | Translation only |
 | **PKM & Study Exports** | **11 formats** (Obsidian, Notion, Readwise, Logseq, Tana, Anki, SRT/VTT, HTML, JSON) | Notion / Readwise | Readwise / Notion / Obsidian | Text / SRT / VTT |
 | **Platforms** | **macOS · Windows · Linux · Docker · iOS TestFlight** | Web / Mobile | iOS / Android | macOS only |
@@ -174,9 +174,9 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
 
 ## Why PodLocal? vs. Podwise, Snipd & Cloud Tools
 
-| Capability | **PodLocal (Open Source)** | Podwise (SaaS) | Snipd / Castmagic | DIY Whisper Scripts |
+| Capability | **PodLocal (Open Source)** | [Podwise](https://podwise.ai/pricing/compare) | [Snipd](https://www.snipd.com/pricing) | DIY Whisper Scripts |
 |---|---|---|---|---|
-| **Cost** | **$0 (MIT License)** | $15–$20 / month | $10–$39 / month | Paid ASR + LLM API bills |
+| **Cost** | **\$0 local processing (MIT License)** | \$9.90–\$19.90 / month | \$11.99 / month (Free tier capped) | Paid ASR + LLM API bills |
 | **Speed (56-min episode)** | **~42–45s (~75× RT)** on Apple M5 Pro | Upload + cloud queue | Cloud processing wait | Upload + API polling |
 | **Platforms & Apps** | **macOS App + Linux/Win Docker + PWA + SwiftUI iOS** | Cloud only | Mobile / Cloud only | Single OS scripts |
 | **Audio Privacy** | **100% on-device / self-hosted** | Cloud servers | Cloud servers | 3rd-party API servers |

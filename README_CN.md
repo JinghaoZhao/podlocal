@@ -70,11 +70,11 @@
 
 | 核心能力 | **PodLocal (MIT 开源)** | **Podwise** | **Snipd** | **MacWhisper** |
 | --- | --- | --- | --- | --- |
-| **价格** | **免费开源（MIT）** | \$15–\$20 / 月 | \$10–\$15 / 月 | \$49+ 买断（Pro） |
+| **价格** | **免费开源（MIT，本地处理零费用）** | \$9.90–\$19.90 / 月 | \$11.99 / 月 | 免费版 / Pro 买断 |
 | **本地转写速度** | **75× 实时 Apple Silicon MLX + CoreML** · Linux/Win `faster-whisper` · iPhone 端侧 Apple Speech | 仅云端 | 仅云端 | 本地 Whisper（仅 macOS） |
 | **零 `HF_TOKEN` 说话人分离** | **开箱即用**（CoreML Senko + `sherpa-onnx`） | 云端 | 云端 | 仅 Pro 版 |
 | **AI 笔记与问答隐私** | **Mac/Linux/Docker 支持 100% 本地 Ollama**；iPhone 端支持连自托管或自配 14 家免费/付费 API Key | 云端 | 云端 | 仅基础摘要 |
-| **跨期播客库问答（`⌘J`）** | **内置**（离线 BM25 + LLM，点击 `[MM:SS]` 秒跳原声） | 有限 | 部分支持 | 不支持 |
+| **跨期播客库问答（`⌘⇧J`）** | **内置**（离线 BM25 + LLM，点击 `[MM:SS]` 秒跳原声） | 有限 | 部分支持 | 不支持 |
 | **9 语种双语精读** | **内置**（紫底中英/日/韩/西/法/德/葡对照） | 主打中英 | 不支持 | 仅翻译文本 |
 | **知识库导出** | **11 种格式**（Obsidian / Notion / Readwise / Logseq / Tana / Anki / SRT / HTML / JSON） | Notion / Readwise | Readwise / Notion / Obsidian | 纯文本 / SRT / VTT |
 | **支持平台** | **macOS · Windows · Linux · Docker · iOS TestFlight** | Web / 移动端 | iOS / Android | 仅 macOS |
@@ -140,7 +140,7 @@ npx skills add JinghaoZhao/podlocal -g
 ## 支持的播客输入与 11 种导出格式
 
 - **播客输入**：内置 Apple iTunes 播客搜索 + RSS/OPML 自动追更 + **小宇宙**、**Apple Podcasts**、**Spotify**、**Overcast**、**Pocket Casts**、**Castro**、**Substack**、**Podbean**、**Castbox**、**Transistor**、**Buzzsprout**、**Snipd**、**YouTube**、任意含 `JSON-LD`/`<audio>`/`og:audio` 网页与本地音频；弹窗内还提供 **`🎙️ Send to PodLocal`** 浏览器一键采集书签。
-- **11 种导出格式**：`obsidian`（YAML + Callout + `[[双链]]`，支持 `--obsidian-split-transcript` 将完整逐字稿自动拆至独立 `Transcripts/` 子目录免污染日常搜索）、`notion-md`（Podwise 紫底 `purple_bg` + Notion MCP/REST）、`readwise-csv` / `readwise-api`、`logseq`（`property::` + 大纲）、`anki`（术语+问答+双语金句 `.tsv` 闪卡）、`tana`（`%%tana%%` `#podcast`）、`markdown`（Bear / Apple Notes / Craft / Capacities 通用清爽版）、`srt` / `vtt` 双语字幕、`html` 单文件离线阅读页、`json`。
+- **11 种导出格式**：`obsidian`（YAML + Callout + `[[双链]]`，主分支 CLI 支持 `--obsidian-split-transcript` 将逐字稿单独保存到 `Transcripts/` 文件夹，方便在 Obsidian 设置中手动排除该目录）、`notion-md`（Podwise 紫底 `purple_bg` + Notion MCP/REST）、`readwise-csv` / `readwise-api`、`logseq`（`property::` + 大纲）、`anki`（术语+问答+双语金句 `.tsv` 闪卡）、`tana`（`%%tana%%` `#podcast`）、`markdown`（Bear / Apple Notes / Craft / Capacities 通用清爽版）、`srt` / `vtt` 双语字幕、`html` 单文件离线阅读页、`json`。
 
 ---
 
