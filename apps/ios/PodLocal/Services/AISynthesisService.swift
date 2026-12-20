@@ -91,9 +91,6 @@ enum AISynthesisService {
                 req.setValue("https://podlocal.madvincent.app", forHTTPHeaderField: "HTTP-Referer")
                 req.setValue("PodLocal", forHTTPHeaderField: "X-Title")
             }
-        case .anthropic:
-            req.setValue(cleanedKey, forHTTPHeaderField: "x-api-key")
-            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         }
 
         let (data, response): (Data, URLResponse)
@@ -544,45 +541,6 @@ enum AISynthesisService {
                 return content.trimmingCharacters(in: .whitespacesAndNewlines)
             }
             throw SynthesisError.invalidJSON("Missing choices[0].message.content")
-
-        case .anthropic:
-            guard let url = URL(string: "\(cleanBase)/messages") else {
-                throw SynthesisError.invalidEndpoint(cleanBase)
-            }
-            var req = URLRequest(url: url, timeoutInterval: 60)
-            req.httpMethod = "POST"
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-            let payload: [String: Any] = [
-                "model": model,
-                "max_tokens": maxTokens,
-                "system": systemPrompt,
-                "messages": [
-                    ["role": "user", "content": userPrompt]
-                ]
-            ]
-            req.httpBody = try JSONSerialization.data(withJSONObject: payload)
-            let (data, response): (Data, URLResponse)
-            do {
-                (data, response) = try await URLSession.shared.data(for: req)
-            } catch {
-                throw SynthesisError.missingConfiguration(
-                    friendlyNetworkError(error, providerName: preset.name, baseURL: cleanBase)
-                )
-            }
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                throw SynthesisError.httpFailure(
-                    http.statusCode,
-                    friendlyHTTPError(statusCode: http.statusCode, data: data, providerName: preset.name, model: model)
-                )
-            }
-            let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            if let blocks = obj?["content"] as? [[String: Any]],
-               let text = blocks.first?["text"] as? String {
-                return text.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            throw SynthesisError.invalidJSON("Missing content[0].text")
         }
     }
 

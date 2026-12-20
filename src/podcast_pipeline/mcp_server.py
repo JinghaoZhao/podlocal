@@ -2,8 +2,8 @@
 
 Exposes PodLocal's local-first podcast discovery, speaker-diarized transcription,
 structured bilingual notes, timestamp-cited library Q&A, and 11 PKM exporters
-over JSON-RPC 2.0 STDIO for Claude Desktop, Claude Code, Cursor, Windsurf,
-Raycast, Cline, Zed, OpenClaw, and Google Antigravity.
+over JSON-RPC 2.0 STDIO for Cursor, Windsurf, Raycast, Cline, Zed, Codex,
+OpenClaw, and Google Antigravity.
 
 Usage:
     podlocal mcp --episodes-dir ./episodes

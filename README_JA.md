@@ -26,7 +26,7 @@
 
 - **完全ローカル・爆速文字起こし（APIキー / `HF_TOKEN` 不要）**：Apple Silicon 上で **Senko CoreML**（話者分離）＋ **MLX `Qwen3-ASR-1.7B-8bit`** により、**56分の番組を約45秒（約75倍速）**で処理。Linux / Windows / NAS では **`faster-whisper`**（CPU `int8` / CUDA `float16`）に自動フォールバックします。
 - **日英バイリンガル精読モード（`--target-lang ja`）**：要約・要点・Q&A・用語集・ハイライト・2階層マインドマップ・話者別トランスクリプトのすべてに日本語訳を並置表示。英語のテック系ポッドキャスト（Lex Fridman、Acquired 等）の学習・リサーチに最適です。
-- **14の AI プラットフォームを GUI でワンクリック設定（`⚙️ Settings` / `⌘,`）**：**Ollama（完全無料ローカル）**、**Google Gemini（無料枠）**、**Groq（高速無料枠）**、**OpenRouter**、**OpenAI**、**Anthropic (Claude)**、**xAI (Grok)**、**DeepSeek**、**Mistral**、**Together AI**、**LM Studio**、**vLLM / MLX-LM**、カスタム互換 API をブラウザから直感的に設定・接続テスト可能。
+- **13の AI プラットフォームを GUI でワンクリック設定（`⚙️ Settings` / `⌘,`）**：**Ollama（完全無料ローカル）**、**Google Gemini（無料枠）**、**Groq（高速無料枠）**、**OpenRouter**、**OpenAI**、**xAI (Grok)**、**DeepSeek**、**Mistral**、**Together AI**、**LM Studio**、**vLLM / MLX-LM**、カスタム互換 API をブラウザから直感的に設定・接続テスト可能。
 - **番組検索 & 幅広い入力ソース**：内蔵の Apple iTunes 検索（`🔍 Discover` / `podlocal search`）、RSS / OPML 自動巡回（`podlocal watch`）、さらに **Apple Podcasts、Spotify、Overcast、Pocket Casts、Castro、Substack、Podbean、Castbox、Transistor、Buzzsprout、Snipd、YouTube、ローカル音声** を直接取り込み可能。
 - **11種類の PKM・学習エクスポート**：**Obsidian**、**Notion（MCP / REST API）**、**Readwise（API / CSV）**、**Logseq**、**Tana Paste**、**Anki 単語帳（`.tsv`）**、**Clean Markdown（Bear / Apple Notes / Craft）**、**SRT / VTT 字幕**、**単一 HTML**、**JSON**。
 - **Ask This Episode（`⌘J`）＆ Ask Your Library（`⌘⇧J`）**：エピソード単体または全ライブラリを横断検索・質問でき、回答内の **`[MM:SS]`** バッジをクリックすると音声プレーヤーがその秒数へ即座にジャンプします。

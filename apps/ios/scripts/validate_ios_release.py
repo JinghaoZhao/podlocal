@@ -49,6 +49,9 @@ def main() -> None:
     ]
     for slug in deprecated_slugs:
         assert slug not in models_text, f"Deprecated 2025 model slug found in PodLocalModels.swift: {slug}"
+    assert '"anthropic"' not in models_text.lower() and "claude-" not in models_text.lower(), (
+        "Anthropic / Claude model support must remain removed from PodLocalModels.swift"
+    )
 
     # 2. Verify App Group entitlements parity across Debug/Release + Main/Extension
     for rel in [

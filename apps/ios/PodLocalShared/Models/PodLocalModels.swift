@@ -1016,7 +1016,6 @@ public struct SubscribedPodcast: Codable, Identifiable, Hashable, Sendable {
 
 public enum AIAPIStyle: String, Codable, Sendable {
     case openAICompatible
-    case anthropic
 }
 
 public enum AIProviderCategory: String, CaseIterable, Identifiable, Sendable {
@@ -1133,7 +1132,7 @@ public struct AIProviderPreset: Identifiable, Hashable, Sendable {
             name: "OpenRouter",
             badge: "475+ Models",
             category: .freeTier,
-            tagline: "One key for Gemini 3.8, Claude 5.5, GPT-6.2, DeepSeek V4 & free models",
+            tagline: "One key for Gemini 3.8, GPT-6.2, DeepSeek V4, Qwen 3.8 & free open-weight models",
             iconName: "network",
             apiStyle: .openAICompatible,
             defaultBaseURL: "https://openrouter.ai/api/v1",
@@ -1143,7 +1142,6 @@ public struct AIProviderPreset: Identifiable, Hashable, Sendable {
                 .init(id: "google/gemma-4-31b-it:free", name: "Gemma 4 31B (Free)", detail: "Zero-cost open-weight synthesis via OpenRouter", badge: "Free"),
                 .init(id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", detail: "Ultra-affordable bilingual EN/ZH synthesis", badge: "Low Cost"),
                 .init(id: "qwen/qwen3.8-flash", name: "Qwen 3.8 Flash", detail: "Strong multilingual EN/ZH/JA/KO notes", badge: "Multilingual"),
-                .init(id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", detail: "Editorial-grade takeaways & Q&A writing", badge: "Best Writing"),
                 .init(id: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol", detail: "Crisp structured JSON extraction & summaries", badge: "Flagship")
             ],
             keyURL: "https://openrouter.ai/keys",
@@ -1219,29 +1217,6 @@ public struct AIProviderPreset: Identifiable, Hashable, Sendable {
             requiresAPIKey: true,
             supportsWhisper: true,
             whisperModel: "gpt-transcribe"
-        ),
-        .init(
-            id: "anthropic",
-            name: "Anthropic Claude",
-            badge: "Best Writing",
-            category: .cloudFrontier,
-            tagline: "Sharpest structured takeaways, nuance & Q&A extraction",
-            iconName: "text.quote",
-            apiStyle: .anthropic,
-            defaultBaseURL: "https://api.anthropic.com/v1",
-            defaultModel: "claude-sonnet-5-5",
-            models: [
-                .init(id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", detail: "Best editorial prose, mindmaps & nuance", badge: "Recommended", isRecommended: true),
-                .init(id: "claude-haiku-5-5", name: "Claude Haiku 5.5", detail: "Ultra-fast low-cost podcast notes & Ask AI", badge: "Fast"),
-                .init(id: "claude-opus-5-5", name: "Claude Opus 5.5", detail: "Maximum depth for complex technical interviews", badge: "Flagship"),
-                .init(id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6", detail: "Proven reliable structured synthesis", badge: "Stable"),
-                .init(id: "claude-opus-4-6", name: "Claude Opus 4.6", detail: "Deep analysis for long-form research shows", badge: "Reasoning")
-            ],
-            keyURL: "https://console.anthropic.com/settings/keys",
-            keyCTA: "Get Anthropic Key →",
-            requiresAPIKey: true,
-            supportsWhisper: false,
-            whisperModel: nil
         ),
         .init(
             id: "xai",

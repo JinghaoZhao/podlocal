@@ -2,16 +2,15 @@
 
 Zero third-party dependencies (Python stdlib `urllib.request` + `json` only).
 Allows running the full Local Podwise pipeline completely standalone without
-requiring Claude Code / Antigravity / external SDKs.
+requiring external AI IDEs or third-party SDKs.
 
 Supported `--llm` providers:
 - `auto`: probes running local Ollama (`OLLAMA_HOST` or `http://127.0.0.1:11434`),
   then falls back to `OPENAI_API_KEY` (or localhost `OPENAI_BASE_URL`),
-  then `ANTHROPIC_API_KEY`.
+  Gemini, DeepSeek, OpenRouter, Groq, xAI, Mistral, Together, or SiliconFlow.
 - `ollama:<model>`: local Ollama OpenAI-compatible endpoint (`/v1/chat/completions`)
-- `openai:<model>`: OpenAI or any OpenAI-compatible API (DeepSeek, OpenRouter,
-  LM Studio, vLLM, MLX-LM server via `OPENAI_BASE_URL` + `OPENAI_API_KEY`)
-- `anthropic:<model>`: Anthropic Messages API (`ANTHROPIC_API_KEY`)
+- `openai:<model>`: OpenAI or any OpenAI-compatible API (Gemini, DeepSeek, OpenRouter,
+  Groq, xAI, Mistral, LM Studio, vLLM, MLX-LM server via `OPENAI_BASE_URL` + `OPENAI_API_KEY`)
 """
 
 from __future__ import annotations
@@ -42,9 +41,7 @@ from podcast_pipeline.render_notion_md import (
 DEFAULT_PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "podwise_synthesis.md"
 DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
-DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
 DEFAULT_OPENAI_MODEL = "gpt-6.2-sol"
-DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5"
 DEFAULT_OLLAMA_MODEL = "qwen3:8b"
 DEFAULT_MAX_TRANSCRIPT_CHARS = 48_000
 DEFAULT_TURN_BATCH_CHARS = 12_000
@@ -75,7 +72,7 @@ class SynthesisError(RuntimeError):
 class LLMConfig:
     """Resolved LLM provider configuration."""
 
-    provider: str  # "ollama" | "openai" | "anthropic"
+    provider: str  # "ollama" | "openai" | OpenAI-compatible preset ID
     model: str
     base_url: str
     api_key: Optional[str] = None
@@ -137,10 +134,10 @@ def resolve_llm_config(
 
     Accepted formats:
     - `auto`: saved `~/.podlocal/config.json` -> local Ollama -> env keys
-      (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`,
-      `OPENROUTER_API_KEY`, `SILICONFLOW_API_KEY`)
+      (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`,
+      `OPENROUTER_API_KEY`, `SILICONFLOW_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`)
     - `<provider>:<model>` for any preset (`ollama`, `gemini`, `deepseek`, `openrouter`,
-      `siliconflow`, `openai`, `anthropic`, `lmstudio`, `custom`)
+      `siliconflow`, `openai`, `groq`, `xai`, `mistral`, `together`, `lmstudio`, `vllm`, `custom`)
     """
     spec = (llm or "auto").strip()
     probe_fn = ollama_probe or probe_ollama_models
@@ -186,19 +183,6 @@ def resolve_llm_config(
                 timeout=timeout,
             )
 
-        anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-        if anthropic_key:
-            base = (os.environ.get("ANTHROPIC_BASE_URL") or DEFAULT_ANTHROPIC_BASE_URL).rstrip("/")
-            endpoint = base if base.endswith("/messages") else f"{base}/messages"
-            model = os.environ.get("ANTHROPIC_MODEL", "").strip() or DEFAULT_ANTHROPIC_MODEL
-            return LLMConfig(
-                provider="anthropic",
-                model=model,
-                base_url=endpoint,
-                api_key=anthropic_key,
-                timeout=timeout,
-            )
-
         for preset_id in ("gemini", "deepseek", "openrouter", "siliconflow", "groq", "together", "mistral", "xai"):
             preset = PROVIDER_PRESETS_BY_ID[preset_id]
             env_key = os.environ.get(preset["env_var"], "").strip()
@@ -215,12 +199,11 @@ def resolve_llm_config(
         raise SynthesisError(
             "No LLM provider configured for synthesis.\n"
             "Choose one of these zero-setup options:\n"
-            "  1. Web UI Settings: open PodLocal -> Settings (⚙️) to pick Ollama, Gemini Free Tier, DeepSeek, or OpenRouter\n"
+            "  1. Web UI Settings: open PodLocal -> Settings (⚙️) to pick Ollama, Gemini Free Tier, Groq, DeepSeek, or OpenRouter\n"
             "  2. Local Ollama (100% free & private): run `ollama serve && ollama pull qwen3:8b`, "
             "then pass `--llm ollama:qwen3:8b`\n"
-            "  3. OpenAI-compatible API (Gemini / DeepSeek / OpenRouter / Groq / OpenAI / LM Studio): "
-            "export `OPENAI_API_KEY` (or `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` / `GROQ_API_KEY`), then pass `--llm openai:gpt-6.2-sol`\n"
-            "  4. Anthropic Claude: export `ANTHROPIC_API_KEY`, then pass `--llm anthropic:claude-sonnet-5-5`"
+            "  3. OpenAI-compatible API (Gemini / DeepSeek / OpenRouter / Groq / OpenAI / xAI / Mistral / LM Studio): "
+            "export `OPENAI_API_KEY` (or `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` / `GROQ_API_KEY`), then pass `--llm openai:gpt-6.2-sol`"
         )
 
     if ":" in spec:
@@ -275,24 +258,12 @@ def resolve_llm_config(
             timeout=timeout,
         )
 
-    if provider == "anthropic":
-        api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip() or saved_prov.get("api_key") or None
-        if not api_key:
-            raise SynthesisError(
-                "ANTHROPIC_API_KEY environment variable is required for `--llm anthropic:...`."
-            )
-        base = (
-            os.environ.get("ANTHROPIC_BASE_URL")
-            or saved_prov.get("base_url")
-            or DEFAULT_ANTHROPIC_BASE_URL
-        ).strip().rstrip("/")
-        endpoint = base if base.endswith("/messages") else f"{base}/messages"
-        return LLMConfig(
-            provider="anthropic",
-            model=model or os.environ.get("ANTHROPIC_MODEL", "").strip() or saved_prov.get("model") or DEFAULT_ANTHROPIC_MODEL,
-            base_url=endpoint,
-            api_key=api_key,
-            timeout=timeout,
+    if provider in ("anthropic", "claude"):
+        raise SynthesisError(
+            "Anthropic / Claude model support has been removed from PodLocal due to Anthropic's developer & research restrictions. "
+            "Use local Ollama (`--llm ollama:qwen3:8b`), Google Gemini (`--llm gemini:gemini-3.8-flash`), "
+            "Groq (`--llm groq:openai/gpt-oss-120b`), DeepSeek (`--llm deepseek:deepseek-flash`), "
+            "OpenAI (`--llm openai:gpt-6.2-sol`), xAI, Mistral, or any OpenAI-compatible endpoint."
         )
 
     if provider in PROVIDER_PRESETS_BY_ID:
@@ -345,33 +316,22 @@ def call_llm(
         "Accept": "application/json",
     }
 
-    if config.provider == "anthropic":
-        if not config.api_key:
-            raise SynthesisError("Missing ANTHROPIC_API_KEY for Anthropic provider.")
-        headers["x-api-key"] = config.api_key
-        headers["anthropic-version"] = "2023-06-01"
-        body: Dict[str, Any] = {
-            "model": config.model,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-            "system": system_prompt,
-            "messages": [{"role": "user", "content": user_prompt}],
-        }
-    else:
-        if config.api_key:
-            headers["Authorization"] = f"Bearer {config.api_key}"
-        if config.provider == "openrouter" or "openrouter.ai" in config.base_url.lower():
-            headers["HTTP-Referer"] = "https://podlocal.madvincent.app"
-            headers["X-Title"] = "PodLocal"
-        body = {
-            "model": config.model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
+    if config.provider in ("anthropic", "claude"):
+        raise SynthesisError("Anthropic / Claude provider support has been removed from PodLocal.")
+    if config.api_key:
+        headers["Authorization"] = f"Bearer {config.api_key}"
+    if config.provider == "openrouter" or "openrouter.ai" in config.base_url.lower():
+        headers["HTTP-Referer"] = "https://podlocal.madvincent.app"
+        headers["X-Title"] = "PodLocal"
+    body: Dict[str, Any] = {
+        "model": config.model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
 
     encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = Request(config.base_url, data=encoded, headers=headers, method="POST")
@@ -401,30 +361,17 @@ def call_llm(
     except ValueError as exc:
         raise SynthesisError(f"{config.provider} returned non-JSON response: {raw[:300]}") from exc
 
-    if config.provider != "anthropic":
-        choices = data.get("choices") or []
-        if not choices or not isinstance(choices[0], dict):
-            raise SynthesisError(f"Unexpected {config.provider} response shape (missing choices): {raw[:300]}")
-        message = choices[0].get("message") or {}
-        content = message.get("content")
-        if isinstance(content, list):
-            parts = [str(p.get("text") or "") for p in content if isinstance(p, dict)]
-            return "\n".join(parts).strip()
-        if not isinstance(content, str) or not content.strip():
-            raise SynthesisError(f"Empty content in {config.provider} response.")
-        return content.strip()
-
-    # Anthropic Messages API response
-    content_blocks = data.get("content") or []
-    texts = [
-        str(block.get("text") or "")
-        for block in content_blocks
-        if isinstance(block, dict) and block.get("type") == "text"
-    ]
-    joined = "\n".join(t for t in texts if t).strip()
-    if not joined:
-        raise SynthesisError(f"Empty text content in Anthropic response: {raw[:300]}")
-    return joined
+    choices = data.get("choices") or []
+    if not choices or not isinstance(choices[0], dict):
+        raise SynthesisError(f"Unexpected {config.provider} response shape (missing choices): {raw[:300]}")
+    message = choices[0].get("message") or {}
+    content = message.get("content")
+    if isinstance(content, list):
+        parts = [str(p.get("text") or "") for p in content if isinstance(p, dict)]
+        return "\n".join(parts).strip()
+    if not isinstance(content, str) or not content.strip():
+        raise SynthesisError(f"Empty content in {config.provider} response.")
+    return content.strip()
 
 
 def extract_json_object(raw_text: str) -> Dict[str, Any]:

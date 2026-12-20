@@ -176,10 +176,10 @@ class TestSynthesizeEngine(unittest.TestCase):
             self.assertEqual(cfg.provider, "openai")
             self.assertEqual(cfg.base_url, "https://api.deepseek.com/v1/chat/completions")
 
+        # ANTHROPIC_API_KEY is intentionally ignored after removing Claude/Anthropic support
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-test"}, clear=True):
-            cfg = resolve_llm_config("auto", ollama_probe=no_ollama)
-            self.assertEqual(cfg.provider, "anthropic")
-            self.assertTrue(cfg.base_url.endswith("/messages"))
+            with self.assertRaises(SynthesisError):
+                resolve_llm_config("auto", ollama_probe=no_ollama)
 
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(SynthesisError) as ctx:
@@ -200,9 +200,9 @@ class TestSynthesizeEngine(unittest.TestCase):
             self.assertIsNone(cfg.api_key)
 
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant"}, clear=True):
-            cfg = resolve_llm_config("anthropic:claude-sonnet-5-5")
-            self.assertEqual(cfg.provider, "anthropic")
-            self.assertEqual(cfg.model, "claude-sonnet-5-5")
+            with self.assertRaises(SynthesisError) as ctx:
+                resolve_llm_config("anthropic:claude-sonnet-5-5")
+            self.assertIn("removed", str(ctx.exception).lower())
 
         with self.assertRaises(SynthesisError):
             resolve_llm_config("unknown:model")
@@ -220,13 +220,11 @@ class TestSynthesizeEngine(unittest.TestCase):
         with self.assertRaises(SynthesisError):
             extract_json_object("no json anywhere")
 
-    def test_call_llm_mocked_openai_and_anthropic(self) -> None:
+    def test_call_llm_mocked_openai_and_removed_anthropic(self) -> None:
         captured: list = []
 
         def fake_urlopen(req, timeout=0):
             captured.append(req)
-            if req.full_url.endswith("/messages"):
-                return _FakeHTTPResponse({"content": [{"type": "text", "text": '{"ok": "anthropic"}'}]})
             return _FakeHTTPResponse({"choices": [{"message": {"content": '{"ok": "openai"}'}}]})
 
         with patch("podcast_pipeline.synthesize.urlopen", side_effect=fake_urlopen):
@@ -246,10 +244,8 @@ class TestSynthesizeEngine(unittest.TestCase):
                 base_url="https://api.anthropic.com/v1/messages",
                 api_key="sk-ant",
             )
-            res_ant = call_llm(ant_cfg, "sys", "usr")
-            self.assertEqual(res_ant, '{"ok": "anthropic"}')
-            self.assertEqual(captured[-1].get_header("X-api-key"), "sk-ant")
-            self.assertEqual(captured[-1].get_header("Anthropic-version"), "2023-06-01")
+            with self.assertRaises(SynthesisError):
+                call_llm(ant_cfg, "sys", "usr")
 
     def test_synthesize_single_pass_and_chunked(self) -> None:
         meta = _sample_metadata()
@@ -493,7 +489,7 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(a_tr.command, "transcribe")
         self.assertEqual(a_tr.num_speakers, 2)
 
-        a_syn = parser.parse_args(["synthesize", "episodes/ep1", "--llm", "anthropic:claude-sonnet-5-5", "--bilingual"])
+        a_syn = parser.parse_args(["synthesize", "episodes/ep1", "--llm", "gemini:gemini-3.8-flash", "--bilingual"])
         self.assertEqual(a_syn.command, "synthesize")
         self.assertTrue(a_syn.bilingual)
 

@@ -326,7 +326,7 @@ class WebServerTestCase(unittest.TestCase):
         self.assertTrue((out_dir / "data" / "exports" / f"{DEMO_EPISODE_ID}-tana.txt").is_file())
         self.assertTrue((out_dir / "data" / "exports" / f"{DEMO_EPISODE_ID}-markdown.md").is_file())
         presets_doc = json.loads((out_dir / "data" / "settings_presets.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(presets_doc.get("presets", [])), 14)
+        self.assertEqual(len(presets_doc.get("presets", [])), 13)
         self.assertGreaterEqual(len(presets_doc.get("target_languages", [])), 9)
         app_js = (out_dir / "app.js").read_text(encoding="utf-8")
         self.assertIn("askEpisodeStatic", app_js)

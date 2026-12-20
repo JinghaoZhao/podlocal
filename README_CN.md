@@ -4,7 +4,7 @@
 
 # PodLocal
 
-**开源、AI 原生本地播客客户端与知识库（Podwise / Snipd 本地平替）—— 内置全网播客搜索与 RSS 追更、14 家 AI 平台可视化一键配置、9 种目标语言双语精读、跨节目知识库问答，以及 11 种笔记/卡片导出。**
+**开源、AI 原生本地播客客户端与知识库（Podwise / Snipd 本地平替）—— 内置全网播客搜索与 RSS 追更、13 家开放与开发者友好型 AI 平台可视化一键配置、9 种目标语言双语精读、跨节目知识库问答，以及 11 种笔记/卡片导出。**
 
 [![CI](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml/badge.svg)](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
@@ -36,7 +36,7 @@
 - **全平台零 Token 说话人分离**：Apple Silicon 原生 CoreML **Senko** + Linux/Windows/Docker 端 **sherpa-onnx**（Pyannote 3.0 ONNX + 3D-Speaker ERes2Net），全程零 `HF_TOKEN`。
 - **Raycast & Apple Shortcuts 集成**：支持通过 Raycast Script Commands（`integrations/raycast/`）或 Siri 快捷指令一键收录播客或向播客库提问。
 - **内置播客搜索 + 全平台输入**：在界面内直接搜索全球与中文播客（`🔍 Discover` 或 `podlocal search "硅谷101"`）、导入 OPML 开启 `podlocal watch` 自动追更，同时支持 **小宇宙、Apple Podcasts、Spotify、Overcast、Pocket Casts、Castro、Substack、Podbean、Castbox、Transistor、Buzzsprout、Snipd、YouTube、RSS 及本地音频**。
-- **14 家 AI 平台可视化一键配置（`⚙️ Settings` / `⌘,`）**：无需手改环境变量，点选即可切换 **Ollama（免费本地）、DeepSeek、硅基流动 SiliconFlow（国内友好免费额度）、Google Gemini（免费额度）、Groq、OpenRouter（300+ 模型）、OpenAI、Anthropic (Claude)、xAI (Grok)、Together AI、Mistral、LM Studio、vLLM/MLX-LM、自定义接口**，内置免费 Key 申请入口与 **实时「测试连接」**。
+- **13 家 AI 平台可视化一键配置（`⚙️ Settings` / `⌘,`）**：无需手改环境变量，点选即可切换 **Ollama（免费本地）、DeepSeek、硅基流动 SiliconFlow（国内友好免费额度）、Google Gemini（免费额度）、Groq、OpenRouter（450+ 模型）、OpenAI、xAI (Grok)、Together AI、Mistral、LM Studio、vLLM/MLX-LM、自定义接口**，内置免费 Key 申请入口与 **实时「测试连接」**。（*注：因反对 Anthropic 近期针对外部开发者与底层研究者的封锁及内外双标限制，PodLocal 已正式移除内置 Anthropic / Claude 模型支持。*）
 - **9 种语言通用双语精读（`--target-lang`）**：英文播客自动呈现 Podwise 标志性的 **紫底 `purple_bg` 中英双语对照**，同样支持翻译为 **日本語、한국어、Español、Français、Deutsch、Português、English** 或纯单语模式（`none`）。
 - **11 种主流知识库与学习格式导出**：**Obsidian**、**Notion（MCP + REST API）**、**Readwise（API + CSV）**、**Logseq**、**Tana Paste**、**Anki 闪卡（`.tsv`）**、**通用 Markdown（Bear / Apple Notes / Craft / Capacities）**、**SRT / VTT 双语字幕**、**单文件离线 HTML** 与 **JSON**。
 - **单期问答（`⌘J`）+ 跨节目知识库问答（`⌘⇧J` / `podlocal ask`）**：严格基于原逐字稿溯源回答，附带可点击的 **`[MM:SS]`** 时间戳胶囊，点一下即可把音频精准跳到原话所在秒数。
@@ -73,7 +73,7 @@
 | **价格** | **免费开源（MIT，本地处理零费用）** | \$9.90–\$19.90 / 月 | \$11.99 / 月 | 免费版 / Pro 买断 |
 | **本地转写速度** | **75× 实时 Apple Silicon MLX + CoreML** · Linux/Win `faster-whisper` · iPhone 端侧 Apple Speech | 仅云端 | 仅云端 | 本地 Whisper（仅 macOS） |
 | **零 `HF_TOKEN` 说话人分离** | **开箱即用**（CoreML Senko + `sherpa-onnx`） | 云端 | 云端 | 仅 Pro 版 |
-| **AI 笔记与问答隐私** | **Mac/Linux/Docker 支持 100% 本地 Ollama**；iPhone 端支持连自托管或自配 14 家免费/付费 API Key | 云端 | 云端 | 仅基础摘要 |
+| **AI 笔记与问答隐私** | **Mac/Linux/Docker 支持 100% 本地 Ollama**；iPhone 端支持连自托管或自配 13 家免费/付费 API Key | 云端 | 云端 | 仅基础摘要 |
 | **跨期播客库问答（`⌘⇧J`）** | **内置**（离线 BM25 + LLM，点击 `[MM:SS]` 秒跳原声） | 有限 | 部分支持 | 不支持 |
 | **9 语种双语精读** | **内置**（紫底中英/日/韩/西/法/德/葡对照） | 主打中英 | 不支持 | 仅翻译文本 |
 | **知识库导出** | **11 种格式**（Obsidian / Notion / Readwise / Logseq / Tana / Anki / SRT / HTML / JSON） | Notion / Readwise | Readwise / Notion / Obsidian | 纯文本 / SRT / VTT |
@@ -117,7 +117,7 @@ docker compose exec ollama ollama pull qwen3:8b
 - **移动端 PWA（iOS / Android 立即可用）**：手机浏览器打开你的 PodLocal 地址并点击「添加到主屏幕」，支持锁屏 `MediaSession` 音频控制与移动阅读排版。
 - **原生 SwiftUI iOS 客户端（`apps/ios/`）**：支持独立使用（内置播客搜索、原生 `AVPlayer` + 锁屏/灵动岛控制、Keychain 存储免费 Gemini/DeepSeek Key）与一键连接自托管 Mac/NAS PodLocal 服务器同步完整库，并自带 iOS **Share Extension**（小宇宙/Apple Podcasts 一键分享到 PodLocal）。
 
-### 5. 作为 AI Agent Skill 使用（Antigravity / Claude Code / Codex / Cursor）
+### 5. 作为 AI Agent Skill 使用（Antigravity / Codex / Cursor / Windsurf）
 复用你现有的 AI Coding Agent 完成总结翻译与 Notion MCP 同步，零额外大模型 API 费用：
 ```bash
 npx skills add JinghaoZhao/podlocal -g
@@ -125,7 +125,9 @@ npx skills add JinghaoZhao/podlocal -g
 
 ---
 
-## 14 家 AI 平台可视化一键配置
+## 13 家 AI 平台可视化一键配置
+
+> **关于移除 Anthropic / Claude 支持的说明**：鉴于近期 Anthropic 对开发者账号的严苛封锁，以及在底层研究领域实施“对内豁免、对外拦截降级”的双标限制，PodLocal 已从桌面端、iOS 端及 CLI 中全面移除内置 Anthropic / Claude 模型支持，坚定转向 **100% 本地开源权重（`Ollama`、`LM Studio`、`vLLM`、`MLX-LM`）** 与对开发者开放友好的模型生态。
 
 点击右上角 **`⚙️ Settings`（`⌘,`）** 即可可视化选择模型、测试连接并设置默认双语目标语言。所有配置以 `0600` 权限仅保存在本地 `~/.podlocal/config.json`，Web UI 与 CLI 自动共享：
 
@@ -133,7 +135,7 @@ npx skills add JinghaoZhao/podlocal -g
 |---|---|---|
 | **100% 免费本地离线** | **Ollama**、**LM Studio**、**vLLM / MLX-LM / llama.cpp** | 零 API Key，数据完全不出本机 |
 | **国内友好 / 免费额度** | **DeepSeek**、**硅基流动 SiliconFlow**、**Google Gemini（免费额度）**、**Groq**、**OpenRouter** | 面板内直达 Key 申请页，支持实时测试延迟 |
-| **主流闭源与开源云** | **OpenAI**、**Anthropic (Claude)**、**xAI (Grok)**、**Together AI**、**Mistral AI**、**自定义兼容接口** | 各平台独立记忆 Key，页面永不回显明文 |
+| **主流云端与开源模型服务** | **OpenAI**、**xAI (Grok)**、**DeepSeek**、**Together AI**、**Mistral AI**、**自定义兼容接口** | 各平台独立记忆 Key，页面永不回显明文 |
 
 ---
 
@@ -155,11 +157,11 @@ npx skills add JinghaoZhao/podlocal -g
 
 ---
 
-## MCP 服务器（`podlocal mcp` — 支持 Claude Desktop、Cursor、Raycast 与 AI 代理）
+## MCP 服务器（`podlocal mcp` — 支持 Cursor、Windsurf、Raycast、Codex 与 AI 代理）
 
 PodLocal 原生内置零依赖 **Model Context Protocol (MCP)** 标准输入输出（STDIO）服务器（`podlocal mcp` / `podlocal-mcp`），提供 6 个带完整安全注解的本地工具：`search_podcasts`（搜索 Apple Podcasts / 预览 RSS 单集）、`list_episodes`（读取本地播客库）、`get_episode_notes`（读取 7 段式结构化笔记与逐字稿）、`ask_podcast_library`（跨全库带 `[HH:MM:SS]` 时间戳引用问答）、`transcribe_podcast`（小宇宙 / Apple Podcasts / Spotify / YouTube / RSS 等 15+ 平台本地 75× 实时 MLX + CoreML 说话人分离转写与 9 语种双语笔记合成，无需 `HF_TOKEN`）、`export_episode_notes`（导出 Obsidian 含 `--obsidian-split-transcript` 原文分仓、Notion、Readwise、Anki、SRT 等 11 种格式）。
 
-在 `claude_desktop_config.json`、`.cursor/mcp.json` 或 `.mcp.json` 中添加：
+在 `.cursor/mcp.json` 或 `.mcp.json` 中添加：
 
 ```json
 {

@@ -110,7 +110,6 @@ PROVIDER_PRESETS: List[Dict[str, Any]] = [
             "google/gemma-4-31b-it:free",
             "deepseek/deepseek-v4.1-flash",
             "qwen/qwen3.8-flash",
-            "anthropic/claude-sonnet-5.5",
             "openai/gpt-6.2-sol",
         ],
         "requires_api_key": True,
@@ -163,27 +162,6 @@ PROVIDER_PRESETS: List[Dict[str, Any]] = [
         "key_url": "https://platform.openai.com/api-keys",
         "docs_url": "https://platform.openai.com/docs/models",
         "description": "Fast structured JSON synthesis via OpenAI GPT-6.2.",
-    },
-    {
-        "id": "anthropic",
-        "name": "Anthropic Claude",
-        "api_style": "anthropic",
-        "default_base_url": "https://api.anthropic.com/v1",
-        "default_model": "claude-sonnet-5-5",
-        "suggested_models": [
-            "claude-sonnet-5-5",
-            "claude-haiku-5-5",
-            "claude-opus-5-5",
-            "claude-sonnet-4-6",
-            "claude-opus-4-6",
-        ],
-        "requires_api_key": True,
-        "env_var": "ANTHROPIC_API_KEY",
-        "badge": "Top Quality",
-        "setup_hint": "Official Anthropic Messages API key.",
-        "key_url": "https://console.anthropic.com/settings/keys",
-        "docs_url": "https://docs.anthropic.com/en/docs/about-claude/models",
-        "description": "Best-in-class nuance for long-form editorial notes & translation.",
     },
     {
         "id": "groq",
@@ -580,9 +558,8 @@ def get_public_config(config_path: Optional[Path | str] = None) -> Dict[str, Any
 
 
 def _endpoint_for_provider(api_style: str, base_url: str) -> str:
+    _ = api_style
     base = base_url.strip().rstrip("/")
-    if api_style == "anthropic":
-        return base if base.endswith("/messages") else f"{base}/messages"
     if base.endswith("/chat/completions"):
         return base
     if base.endswith("/v1") or base.endswith("/openai") or "/v1/" in base:
@@ -602,7 +579,7 @@ def resolve_saved_llm_config(
     cfg = load_config(path)
     llm = cfg["llm"]
     provider = (llm.get("provider") or "").strip().lower()
-    if not provider:
+    if not provider or provider in ("anthropic", "claude"):
         return None
 
     preset = PROVIDER_PRESETS_BY_ID.get(provider)
@@ -741,26 +718,17 @@ def test_llm_connection(
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
-    if api_style == "anthropic":
-        headers["x-api-key"] = eff_key
-        headers["anthropic-version"] = "2023-06-01"
-        payload: Dict[str, Any] = {
-            "model": eff_model,
-            "max_tokens": 8,
-            "messages": [{"role": "user", "content": "Reply OK"}],
-        }
-    else:
-        if eff_key:
-            headers["Authorization"] = f"Bearer {eff_key}"
-        if prov == "openrouter" or "openrouter.ai" in endpoint.lower():
-            headers["HTTP-Referer"] = "https://podlocal.madvincent.app"
-            headers["X-Title"] = "PodLocal"
-        payload = {
-            "model": eff_model or "local-model",
-            "max_tokens": 8,
-            "temperature": 0,
-            "messages": [{"role": "user", "content": "Reply OK"}],
-        }
+    if eff_key:
+        headers["Authorization"] = f"Bearer {eff_key}"
+    if prov == "openrouter" or "openrouter.ai" in endpoint.lower():
+        headers["HTTP-Referer"] = "https://podlocal.madvincent.app"
+        headers["X-Title"] = "PodLocal"
+    payload: Dict[str, Any] = {
+        "model": eff_model or "local-model",
+        "max_tokens": 8,
+        "temperature": 0,
+        "messages": [{"role": "user", "content": "Reply OK"}],
+    }
 
     req = Request(
         endpoint,

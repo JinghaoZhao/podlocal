@@ -2,7 +2,7 @@ import Foundation
 
 /// 3-tier Ask AI engine:
 /// 1. Connected self-hosted PodLocal server (`/api/ask` & `/api/episodes/<id>/ask`)
-/// 2. Direct BYO AI (Gemini Free Tier / Groq / DeepSeek / OpenRouter / OpenAI / Anthropic / Ollama)
+/// 2. Direct BYO AI (Gemini Free Tier / Groq / DeepSeek / OpenRouter / OpenAI / xAI / Mistral / Ollama)
 /// 3. Zero-config 100% offline BM25-style citation retrieval across transcripts & structured notes
 enum AskAIService {
     enum Scope {

@@ -26,7 +26,7 @@
 
 - **100% 로컬 초고속 음성 인식 (전사 API 키 / `HF_TOKEN` 불필요)**: Apple Silicon에서 **Senko CoreML**(화자 분리) + **MLX `Qwen3-ASR-1.7B-8bit`**로 **56분 에피소드를 약 45초(~75배속)** 만에 처리합니다. Linux / Windows / NAS 환경에서는 **`faster-whisper`**(CPU `int8` / CUDA `float16`)로 자동 전환됩니다.
 - **한영 이중언어 정독 모드 (`--target-lang ko`)**: 요약, 핵심 인사이트, Q&A, 용어집, 하이라이트, 2단계 마인드맵, 화자별 전문 스크립트 전체에 한국어 번역을 나란히 제공해 영어 테크·비즈니스 팟캐스트 학습과 리서치에 최적화되어 있습니다.
-- **14개 AI 플랫폼 원클릭 GUI 설정 (`⚙️ Settings` / `⌘,`)**: **Ollama(완전 무료 로컬)**, **Google Gemini(무료 티어)**, **Groq(초고속 무료 티어)**, **OpenRouter**, **OpenAI**, **Anthropic (Claude)**, **xAI (Grok)**, **DeepSeek**, **Mistral**, **Together AI**, **LM Studio**, **vLLM / MLX-LM**, 커스텀 OpenAI 호환 서버까지 웹 UI에서 바로 선택하고 연결 테스트할 수 있습니다.
+- **13개 AI 플랫폼 원클릭 GUI 설정 (`⚙️ Settings` / `⌘,`)**: **Ollama(완전 무료 로컬)**, **Google Gemini(무료 티어)**, **Groq(초고속 무료 티어)**, **OpenRouter**, **OpenAI**, **xAI (Grok)**, **DeepSeek**, **Mistral**, **Together AI**, **LM Studio**, **vLLM / MLX-LM**, 커스텀 OpenAI 호환 서버까지 웹 UI에서 바로 선택하고 연결 테스트할 수 있습니다.
 - **내장 팟캐스트 검색 & 글로벌 플랫폼 지원**: Apple iTunes 검색(`🔍 Discover` / `podlocal search`), RSS / OPML 자동 구독(`podlocal watch`), **Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Podbean, Castbox, Transistor, Buzzsprout, Snipd, YouTube, 로컬 오디오**를 모두 지원합니다.
 - **11종 PKM & 학습 도구 내보내기**: **Obsidian**, **Notion(MCP / REST API)**, **Readwise(API / CSV)**, **Logseq**, **Tana Paste**, **Anki 플래시카드(`.tsv`)**, **Clean Markdown(Bear / Apple Notes / Craft)**, **SRT / VTT 자막**, **단일 HTML**, **JSON**.
 - **Ask This Episode (`⌘J`) & Ask Your Library (`⌘⇧J`)**: 단일 에피소드 또는 전체 라이브러리를 대상으로 질문하고, 답변에 포함된 **`[MM:SS]`** 타임스탬프 배지를 클릭해 오디오를 해당 발언 시점으로 즉시 이동할 수 있습니다.

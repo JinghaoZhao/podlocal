@@ -714,7 +714,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument(
         "--llm",
         default="auto",
-        help="LLM provider for synthesis: auto | none | ollama:<model> | gemini:<model> | deepseek:<model> | openrouter:<model> | siliconflow:<model> | openai:<model> | anthropic:<model> (default: auto).",
+        help="LLM provider for synthesis: auto | none | ollama:<model> | gemini:<model> | groq:<model> | deepseek:<model> | openrouter:<model> | siliconflow:<model> | openai:<model> | xai:<model> | mistral:<model> (default: auto).",
     )
     p_run.add_argument(
         "--export",
@@ -783,7 +783,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_syn.add_argument(
         "--llm",
         default="auto",
-        help="LLM specifier: auto | ollama:<model> | gemini:<model> | deepseek:<model> | openrouter:<model> | siliconflow:<model> | openai:<model> | anthropic:<model> (default: auto).",
+        help="LLM specifier: auto | ollama:<model> | gemini:<model> | groq:<model> | deepseek:<model> | openrouter:<model> | siliconflow:<model> | openai:<model> | xai:<model> | mistral:<model> (default: auto).",
     )
     bi_grp = p_syn.add_mutually_exclusive_group()
     bi_grp.add_argument("--bilingual", action="store_true", help="Force bilingual output.")
@@ -881,7 +881,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ask.add_argument("question", help="Question in English or Chinese.")
     p_ask.add_argument("--episode", default=None, help="Optional single episode ID or directory path (default: search all episodes).")
     p_ask.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes library directory (default: episodes).")
-    p_ask.add_argument("--llm", default="auto", help="LLM provider: auto | none | ollama:<model> | openai:<model> | anthropic:<model> (default: auto).")
+    p_ask.add_argument("--llm", default="auto", help="LLM provider: auto | none | ollama:<model> | gemini:<model> | groq:<model> | deepseek:<model> | openai:<model> (default: auto).")
     p_ask.add_argument("--top-k", type=int, default=6, help="Max retrieved context passages (default: 6).")
     p_ask.add_argument("--demo", action="store_true", help="Fall back to built-in demo episodes when episodes-dir is empty.")
     p_ask.add_argument("--json", action="store_true", dest="as_json", help="Print structured JSON with answer and citations.")
@@ -911,7 +911,7 @@ def build_parser() -> argparse.ArgumentParser:
     # mcp
     p_mcp = sub.add_parser(
         "mcp",
-        help="Start the PodLocal Model Context Protocol (MCP) STDIO server for Claude Desktop, Cursor, Raycast, and coding agents.",
+        help="Start the PodLocal Model Context Protocol (MCP) STDIO server for Cursor, Windsurf, Raycast, Codex, and MCP clients.",
     )
     p_mcp.add_argument(
         "--episodes-dir",

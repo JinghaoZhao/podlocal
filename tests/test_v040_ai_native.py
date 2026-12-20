@@ -3,7 +3,7 @@
 Covers (100% offline, zero external HTTP calls):
 - `config_store.py`: PROVIDER_PRESETS, SUPPORTED_TARGET_LANGUAGES, `0o600` persistence,
   API key masking, per-provider key retention, `resolve_saved_llm_config`, and
-  mocked `test_llm_connection` (Ollama, Gemini/OpenAI-compat, Anthropic, error handling)
+  mocked `test_llm_connection` (Ollama, Gemini/OpenAI-compat, removed Anthropic rejection, error handling)
 - Multi-language bilingual mode (`--target-lang`): prompt generation, `notes.json`
   `target_language`, saved config default, Obsidian/HTML/SRT dynamic language labels,
   and 100% backward compatibility with `render_notion_md`
@@ -132,7 +132,6 @@ class TestConfigStore(unittest.TestCase):
             "openrouter",
             "siliconflow",
             "openai",
-            "anthropic",
             "groq",
             "together",
             "mistral",
@@ -141,8 +140,9 @@ class TestConfigStore(unittest.TestCase):
             "vllm",
             "custom",
         }
-        self.assertEqual(len(PROVIDER_PRESETS), 14)
+        self.assertEqual(len(PROVIDER_PRESETS), 13)
         self.assertEqual(ids, expected)
+        self.assertNotIn("anthropic", PROVIDER_PRESETS_BY_ID)
         self.assertEqual(
             PROVIDER_PRESETS_BY_ID["gemini"]["default_base_url"],
             "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -156,7 +156,6 @@ class TestConfigStore(unittest.TestCase):
         self.assertEqual(PROVIDER_PRESETS_BY_ID["siliconflow"]["default_model"], "deepseek-ai/DeepSeek-V4.1-Flash")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["deepseek"]["default_model"], "deepseek-flash")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["openai"]["default_model"], "gpt-6.2-sol")
-        self.assertEqual(PROVIDER_PRESETS_BY_ID["anthropic"]["default_model"], "claude-sonnet-5-5")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["xai"]["default_model"], "grok-4.7")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["mistral"]["default_model"], "mistral-large-latest")
         self.assertEqual(PROVIDER_PRESETS_BY_ID["ollama"]["default_model"], "qwen3:8b")
@@ -304,8 +303,8 @@ class TestConfigStore(unittest.TestCase):
                 config_path=cfg_path,
                 opener=fake_open,
             )
-            self.assertTrue(res_ant["ok"])
-            self.assertEqual(captured[-1].get_header("X-api-key"), "sk-ant-test-5678")
+            self.assertFalse(res_ant["ok"])
+            self.assertIn("Unknown provider", res_ant["message"])
 
             # Missing required key returns ok=False cleanly without network call
             with patch.dict(os.environ, {}, clear=True):

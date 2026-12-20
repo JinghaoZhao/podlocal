@@ -290,8 +290,8 @@ def _build_primary_demo() -> Tuple[Dict[str, Any], Dict[str, Any]]:
                 "translation": "在翻译逐字稿前先锁定核心术语表，可确保技术缩写、公司名称与领域概念在全部 7 个结构化笔记模块中保持 100% 一致。",
             },
             {
-                "text": "Supporting pluggable synthesis backends (local Ollama, OpenAI-compatible APIs, Anthropic, or Agent Skills) removes the biggest adoption barrier for self-hosted knowledge workers.",
-                "translation": "支持可插拔的合成后端（本地 Ollama、OpenAI 兼容接口、Anthropic 或 Agent Skill），消除了自托管知识工作者上手的最大门槛。",
+                "text": "Supporting pluggable synthesis backends (local Ollama, Google Gemini, DeepSeek, OpenAI-compatible APIs, or Agent Skills) removes the biggest adoption barrier for self-hosted knowledge workers.",
+                "translation": "支持可插拔的合成后端（本地 Ollama、Google Gemini、DeepSeek、OpenAI 兼容接口或 Agent Skill），消除了自托管知识工作者上手的最大门槛。",
             },
             {
                 "text": "Treating `notes.json` as the single canonical source of truth lets users export the exact same structured knowledge to a Local Web Reader, Obsidian Vault, Notion, SRT/VTT subtitles, and standalone HTML.",
@@ -525,8 +525,8 @@ def _build_primary_demo() -> Tuple[Dict[str, Any], Dict[str, Any]]:
                         "title_zh": "可插拔大模型与术语表先行翻译",
                         "bullets": [
                             {
-                                "text": "Runs via local Ollama, OpenAI-compatible endpoints, Anthropic, or Agent Skills",
-                                "translation": "兼容本地 Ollama、OpenAI 兼容接口、Anthropic 及 Agent Skill",
+                                "text": "Runs via local Ollama, Gemini, DeepSeek, OpenAI-compatible endpoints, or Agent Skills",
+                                "translation": "兼容本地 Ollama、Gemini、DeepSeek、OpenAI 兼容接口及 Agent Skill",
                             },
                             {
                                 "text": "Canonical glossary locks terminology across Summary, Q&A, Mindmap, and Transcript",
@@ -675,8 +675,8 @@ def _build_primary_demo() -> Tuple[Dict[str, Any], Dict[str, Any]]:
                         "time": "00:46:12",
                         "start": 2772,
                         "end": 2980,
-                        "text": "Good bilingual notes never force you to choose between fidelity and speed: English preserves technical precision, while the soft purple Chinese block unlocks effortless scanning. And because synthesis now supports local Ollama alongside OpenAI and Anthropic APIs, you don't even need an AI IDE to run it.",
-                        "translation": "好的双语笔记从不让你在精准和速度之间二选一：英文守住技术细节的原貌，柔和紫底中文块则释放极速扫读体验。而且现在合成阶段除了 OpenAI 和 Anthropic 接口外还原生支持本地 Ollama，连 AI IDE 都不再是必需品。",
+                        "text": "Good bilingual notes never force you to choose between fidelity and speed: English preserves technical precision, while the soft purple Chinese block unlocks effortless scanning. And because synthesis natively supports local Ollama alongside Gemini, DeepSeek, Groq, and OpenAI-compatible APIs, you don't even need an AI IDE to run it.",
+                        "translation": "好的双语笔记从不让你在精准和速度之间二选一：英文守住技术细节的原貌，柔和紫底中文块则释放极速扫读体验。而且现在合成阶段除了 Gemini、DeepSeek、Groq 和 OpenAI 兼容接口外还原生支持本地 Ollama，连 AI IDE 都不再是必需品。",
                     },
                     {
                         "speaker": "Alex Rivera",
