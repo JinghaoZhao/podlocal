@@ -130,59 +130,132 @@ jobs:
           chmod +x packaging/desktop/build_linux_packages.sh
           bash packaging/desktop/build_linux_packages.sh
 
-      - name: Smoke-test AppImage offline startup, QtWebEngine DOM & non-blank X11 render
+      - name: Smoke-test AppImage offline startup, QtWebEngine DOM/CSS, stderr & non-blank X11 render
         run: |
           set +e
-          rm -f /tmp/podlocal-dom-probe.json /tmp/podlocal-xvfb.png
+          rm -f /tmp/podlocal-dom-probe.json /tmp/podlocal-xvfb.png /tmp/podlocal-smoke.stderr
           cat > /tmp/run_xvfb_smoke.sh <<'EOS'
           #!/usr/bin/env bash
           set +e
-          export PODLOCAL_SMOKE_DOM_OUT=/tmp/podlocal-dom-probe.json
+          OUT_DIR="${1:-/tmp}"
+          APPIMAGE_BIN="${2:-./dist/PodLocal-x86_64.AppImage}"
+          export PODLOCAL_SMOKE_DOM_OUT="${OUT_DIR}/podlocal-dom-probe.json"
           xvfb-run -a -s "-screen 0 1280x840x24" bash -c '
-            ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run &
+            "$1" --appimage-extract-and-run 2>"$2/podlocal-smoke.stderr" &
             APP_PID=$!
             sleep 7
-            xwininfo -root -tree >/tmp/podlocal-xwininfo.txt 2>&1 || true
-            import -window root /tmp/podlocal-xvfb.png 2>/dev/null || true
+            xwininfo -root -tree >"$2/podlocal-xwininfo.txt" 2>&1 || true
+            import -window root "$2/podlocal-xvfb.png" 2>/dev/null || true
             sleep 3
             if kill -0 "$APP_PID" 2>/dev/null; then
               kill "$APP_PID" 2>/dev/null || true
               exit 124
             fi
             wait "$APP_PID"
-          '
+          ' _ "${APPIMAGE_BIN}" "${OUT_DIR}"
           EOS
           chmod +x /tmp/run_xvfb_smoke.sh
           if unshare -rn bash -c "ip link set lo up" >/dev/null 2>&1; then
             echo "Running AppImage smoke test inside isolated offline network namespace (unshare -rn)..."
-            unshare -rn bash -c "ip link set lo up && /tmp/run_xvfb_smoke.sh"
+            unshare -rn bash -c "ip link set lo up && /tmp/run_xvfb_smoke.sh /tmp ./dist/PodLocal-x86_64.AppImage"
             RC=$?
           else
             echo "unshare -rn unavailable on runner; running Xvfb smoke test directly..."
-            /tmp/run_xvfb_smoke.sh
+            /tmp/run_xvfb_smoke.sh /tmp ./dist/PodLocal-x86_64.AppImage
             RC=$?
           fi
           echo "AppImage xvfb smoke exit code: $RC"
           if [ "$RC" -ne 124 ]; then
+            cat /tmp/podlocal-smoke.stderr || true
             QT_DEBUG_PLUGINS=1 timeout 8s xvfb-run -a ./dist/PodLocal-x86_64.AppImage --appimage-extract-and-run || true
             exit 1
           fi
-          python - <<'PY'
-          import json, pathlib
+          set -e
+          python - /tmp <<'PY'
+          import importlib.util, json, pathlib, sys
           from PIL import Image, ImageStat
 
-          dom_file = pathlib.Path("/tmp/podlocal-dom-probe.json")
+          out_dir = pathlib.Path(sys.argv[1])
+          spec = importlib.util.spec_from_file_location("podlocal_desktop", "packaging/desktop/podlocal_desktop.py")
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+
+          stderr_file = out_dir / "podlocal-smoke.stderr"
+          stderr_text = stderr_file.read_text(encoding="utf-8", errors="replace") if stderr_file.exists() else ""
+          bad_lines = mod.scan_smoke_stderr(stderr_text)
+          assert not bad_lines, f"Fatal shared-library / runtime errors in stderr: {bad_lines}"
+
+          dom_file = out_dir / "podlocal-dom-probe.json"
           assert dom_file.exists(), "QtWebEngine DOM probe did not write output (blank or hung renderer)"
           dom = json.loads(dom_file.read_text(encoding="utf-8"))
           print("QtWebEngine DOM probe:", dom)
-          assert int(dom.get("text_len") or 0) > 20, f"Rendered DOM text too short: {dom}"
+          ok, reason = mod.validate_smoke_dom_info(dom)
+          assert ok, f"DOM/CSS readiness check failed: {reason}"
 
-          shot = pathlib.Path("/tmp/podlocal-xvfb.png")
+          shot = out_dir / "podlocal-xvfb.png"
           if shot.exists():
               im = Image.open(shot).convert("RGB")
               stddev = ImageStat.Stat(im).stddev
               print("Xvfb screenshot RGB stddev:", stddev)
               assert max(stddev) > 3.0, f"Captured X11 frame appears blank: stddev={stddev}"
+          PY
+
+      - name: Verify AppImage inside clean minimal Ubuntu 22.04 container (--network none)
+        run: |
+          mkdir -p /tmp/clean-smoke
+          chmod 777 /tmp/clean-smoke
+          docker build -t podlocal-clean-smoke:22.04 - <<'DOCKERFILE'
+          FROM ubuntu:22.04
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+                xvfb xauth x11-utils imagemagick ca-certificates \
+                libglib2.0-0 libnss3 libasound2 libgbm1 libxcomposite1 \
+                libxdamage1 libxrandr2 libxkbcommon0 libdbus-1-3 \
+                libx11-xcb1 libxcb1 libxext6 libxfixes3 libxi6 libxrender1 libxtst6 \
+                fontconfig fonts-dejavu-core \
+              && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+          set +e
+          docker run --rm --network none \
+            -v "$PWD/dist:/dist:ro" \
+            -v "/tmp/run_xvfb_smoke.sh:/run_xvfb_smoke.sh:ro" \
+            -v "/tmp/clean-smoke:/out" \
+            podlocal-clean-smoke:22.04 \
+            /run_xvfb_smoke.sh /out /dist/PodLocal-x86_64.AppImage
+          RC=$?
+          set -e
+          echo "Clean minimal Ubuntu 22.04 (--network none) exit code: $RC"
+          if [ "$RC" -ne 124 ]; then
+            cat /tmp/clean-smoke/podlocal-smoke.stderr || true
+            exit 1
+          fi
+          python - /tmp/clean-smoke <<'PY'
+          import importlib.util, json, pathlib, sys
+          from PIL import Image, ImageStat
+
+          out_dir = pathlib.Path(sys.argv[1])
+          spec = importlib.util.spec_from_file_location("podlocal_desktop", "packaging/desktop/podlocal_desktop.py")
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+
+          stderr_file = out_dir / "podlocal-smoke.stderr"
+          stderr_text = stderr_file.read_text(encoding="utf-8", errors="replace") if stderr_file.exists() else ""
+          bad_lines = mod.scan_smoke_stderr(stderr_text)
+          assert not bad_lines, f"Clean-container stderr shared-lib/ABI errors: {bad_lines}"
+
+          dom_file = out_dir / "podlocal-dom-probe.json"
+          assert dom_file.exists(), "Clean-container QtWebEngine DOM probe missing"
+          dom = json.loads(dom_file.read_text(encoding="utf-8"))
+          print("Clean-container QtWebEngine DOM probe:", dom)
+          ok, reason = mod.validate_smoke_dom_info(dom)
+          assert ok, f"Clean-container DOM/CSS readiness failed: {reason}"
+
+          shot = out_dir / "podlocal-xvfb.png"
+          if shot.exists():
+              im = Image.open(shot).convert("RGB")
+              stddev = ImageStat.Stat(im).stddev
+              print("Clean-container Xvfb RGB stddev:", stddev)
+              assert max(stddev) > 3.0, f"Clean-container X11 frame appears blank: stddev={stddev}"
           PY
 
       - name: Upload Linux artifacts

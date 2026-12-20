@@ -40,6 +40,41 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertIn("PodLocal-Windows-x64-Setup", text)
         self.assertIn("PodLocal.exe", text)
 
+    def test_smoke_dom_and_stderr_validators_catch_false_greens(self) -> None:
+        script = REPO_ROOT / "packaging" / "desktop" / "podlocal_desktop.py"
+        spec = importlib.util.spec_from_file_location("podlocal_desktop", script)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        healthy = {
+            "title": "PodLocal — Open-Source Local Podwise",
+            "ready": "complete",
+            "app_ready": True,
+            "shell_controls": True,
+            "css_loaded": True,
+            "has_api_error": False,
+            "text_len": 148,
+        }
+        ok, reason = mod.validate_smoke_dom_info(healthy)
+        self.assertTrue(ok, reason)
+
+        # Broken CSS or API error banner has plenty of text + contrast, must fail!
+        broken_css = dict(healthy, css_loaded=False)
+        self.assertFalse(mod.validate_smoke_dom_info(broken_css)[0])
+
+        api_error = dict(healthy, app_ready=False, has_api_error=True, text_len=82)
+        self.assertFalse(mod.validate_smoke_dom_info(api_error)[0])
+
+        stderr_sample = (
+            "Qt warning: harmless font fallback\n"
+            "error while loading shared libraries: libxcb-cursor.so.0: cannot open shared object file\n"
+            "/lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.38' not found\n"
+        )
+        hits = mod.scan_smoke_stderr(stderr_sample)
+        self.assertEqual(len(hits), 2)
+        self.assertEqual(mod.scan_smoke_stderr("normal startup log\n"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,6 +50,62 @@ def _wait_for_health(url: str, timeout_s: float = 15.0) -> bool:
     return False
 
 
+SMOKE_DOM_PROBE_JS = (
+    "(() => {"
+    " const shell = document.getElementById('app-shell');"
+    " const cssToken = (window.getComputedStyle(document.documentElement)"
+    ".getPropertyValue('--bg-app') || '').trim();"
+    " const bodyText = ((document.body && document.body.innerText) || '').trim();"
+    " return {"
+    "   title: document.title || '',"
+    "   ready: document.readyState || '',"
+    "   app_ready: Boolean(shell && shell.dataset && shell.dataset.podlocalReady === 'true'),"
+    "   shell_controls: Boolean(document.getElementById('global-search-input')"
+    " && document.getElementById('add-podcast-btn')),"
+    "   css_loaded: Boolean(cssToken.length > 0 && document.styleSheets && document.styleSheets.length > 0),"
+    "   has_api_error: bodyText.includes('Failed to connect to PodLocal API'),"
+    "   text_len: bodyText.length"
+    " };"
+    "})()"
+)
+
+_FATAL_SMOKE_STDERR_PATTERNS = (
+    "cannot open shared object file",
+    "undefined symbol:",
+    "version `glibc_",
+    "namespace webkit2 not available",
+    "failed to load python shared library",
+    "render process exited with code",
+)
+
+
+def validate_smoke_dom_info(info: object) -> tuple[bool, str]:
+    """Validate in-renderer DOM & CSS readiness beyond raw text length."""
+    if not isinstance(info, dict):
+        return False, f"expected dict from evaluate_js, got {type(info).__name__}"
+    if info.get("has_api_error"):
+        return False, f"UI rendered API error banner: {info}"
+    if not info.get("app_ready"):
+        return False, f"app-shell sentinel data-podlocal-ready!='true': {info}"
+    if not info.get("shell_controls"):
+        return False, f"core app controls missing from DOM: {info}"
+    if not info.get("css_loaded"):
+        return False, f"stylesheet / --bg-app CSS custom property not applied: {info}"
+    if int(info.get("text_len") or 0) <= 20:
+        return False, f"rendered text_len <= 20: {info}"
+    return True, "ok"
+
+
+def scan_smoke_stderr(stderr_text: str) -> list[str]:
+    """Return lines from smoke-test stderr indicating missing shared libs or ABI leaks."""
+    hits: list[str] = []
+    for raw_line in (stderr_text or "").splitlines():
+        lowered = raw_line.lower()
+        if any(pat in lowered for pat in _FATAL_SMOKE_STDERR_PATTERNS):
+            hits.append(raw_line.strip())
+    return hits
+
+
 def main() -> int:
     # Ensure bundled src is importable when running from source or PyInstaller
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -103,19 +159,22 @@ def main() -> int:
         def _smoke_dom_probe() -> None:
             import json as _json
 
+            last_info: object = None
             deadline = time.monotonic() + 8.0
             while time.monotonic() < deadline:
                 try:
-                    info = window.evaluate_js(
-                        "({title: document.title || '', ready: document.readyState || '', "
-                        "text_len: ((document.body && document.body.innerText) || '').trim().length})"
-                    )
-                    if isinstance(info, dict) and int(info.get("text_len") or 0) > 20:
-                        Path(smoke_dom_out).write_text(_json.dumps(info), encoding="utf-8")
-                        return
+                    info = window.evaluate_js(SMOKE_DOM_PROBE_JS)
+                    if isinstance(info, dict):
+                        last_info = info
+                        ok, _reason = validate_smoke_dom_info(info)
+                        if ok:
+                            Path(smoke_dom_out).write_text(_json.dumps(info), encoding="utf-8")
+                            return
                 except Exception:
                     pass
                 time.sleep(0.25)
+            if isinstance(last_info, dict):
+                Path(smoke_dom_out).write_text(_json.dumps(last_info), encoding="utf-8")
 
         start_kwargs: dict = {"debug": False}
         if sys.platform.startswith("linux"):

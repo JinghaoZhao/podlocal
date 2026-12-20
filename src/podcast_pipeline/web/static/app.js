@@ -3187,10 +3187,16 @@
     setupQuoteCardModal();
     setupKeyboardShortcuts();
 
+    let apiReady = false;
     try {
       await refreshLibrary();
+      apiReady = true;
     } catch (err) {
       els.readerContainer.innerHTML = `<div class="empty-state">Failed to connect to PodLocal API: ${escapeHtml(err.message)}</div>`;
+    }
+    const appShellEl = document.getElementById("app-shell");
+    if (appShellEl) {
+      appShellEl.dataset.podlocalReady = apiReady ? "true" : "error";
     }
 
     // Optional URL search query preload (e.g. ?q=CoreML) or Ask drawer preload (?ask=1 or ?ask=<question>)
