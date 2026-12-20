@@ -27,7 +27,9 @@
 - 中文 Podwise / 小宇宙 AI 播客笔记开源替代对比: https://podlocal.madvincent.app/zh/podwise-pingti/
 - Bilingual Engineering & Builder Blog (EN / 中文): https://podlocal.madvincent.app/blog/
 - Engineering Essay (中文): 不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒 — https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/
+- Engineering Essay (EN): 56-Minute Podcast Diarization & Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token — https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/
 - Engineering Essay (EN): Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK — https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/
+- Engineering Essay (中文): 不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务 — https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/
 - Engineering Essay (EN): Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports & Vectorless Local BM25 — https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/
 - Engineering Essay (中文): 三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答 — https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/
 - Public Engineering Case Study (EN): Debugging GLIBC_2.38, Missing WebKit2 & a 345 MB QtWebEngine Trade-Off in AppImageHub #13582 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/

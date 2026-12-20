@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务 — PodLocal</title>
+  <meta name="description" content="拆解 PodLocal 如何仅用 Python 标准库实现 JSON-RPC 2.0 STDIO MCP 通信协议层（无需第三方 MCP SDK），通过工具安全注解拿到 Glama A 级质量评分，并用 llm=&quot;none&quot; 支持无二次模型调用的本地 BM25 时间戳检索。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务" />
+  <meta property="og:description" content="用不到 450 行 Python 标准库写清 STDIO JSON-RPC 2.0 协议层、MCP 工具安全注解、llm=&quot;none&quot; 本地时间戳溯源与 GitHub OIDC 官方注册表免密发布。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务",
+    "datePublished": "2026-12-19",
+    "dateModified": "2026-12-19",
+    "inLanguage": "zh-CN",
+    "url": "https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/",
+    "publisher": {
+      "@type": "Organization",
+      "name": "PodLocal"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.82; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(24px, 4.2vw, 35px); line-height: 1.28; letter-spacing: -0.018em; margin: 0 0 22px; }
+    h2 { font-size: 21px; margin: 36px 0 14px; letter-spacing: -0.012em; }
+    p { margin: 0 0 18px; font-size: 16px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    ul { margin: 0 0 20px; padding-left: 22px; }
+    li { margin-bottom: 8px; font-size: 15.5px; }
+    .sources { margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; font-size: 14.5px; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../zh/"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← 工程专栏</a>
+        <a href="../local-podcast-mcp-server-claude-cursor/">English Version</a>
+        <a href="../../demo/">在线体验</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">2026 年 12 月 19 日 · STDIO MCP · Claude Desktop / Cursor · Python 标准库</div>
+    <h1>不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务</h1>
+
+    <p>给本地桌面工具接入 Model Context Protocol（MCP）时，很多项目第一反应是在依赖表里引入整套第三方 MCP SDK（通常连带异步 Web 框架、类型校验器和 SSE 运行时）。如果目标服务需要对外提供多租户远程 HTTP/SSE 接口，用现成框架确实省事；但对于像 <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a> 这样完全跑在用户本机、由 Claude Desktop、Cursor 或 Claude Code 按需拉起子进程的本地播客知识库来说，额外挂一层框架依赖反而会增加环境冲突和冷启动开销。</p>
+
+    <p>在主分支的 <a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/mcp_server.py" style="color:var(--accent);"><code>src/podcast_pipeline/mcp_server.py</code></a> 中，我们直接用 Python 标准库（<code>json</code>、<code>sys</code>、<code>pathlib</code>）写完了整套 STDIO MCP 协议通信层。这里需要先把边界说准：<strong>“无需第三方 MCP SDK”仅限定在 JSON-RPC 2.0 STDIO 通信协议层本身</strong>；当客户端真正调用本地语音转写或摘要合成功能时，仍然复用 PodLocal 原有的转写与处理运行时依赖。</p>
+
+    <h2>1. STDIO 帧协议只有一个铁律：守住 <code>stdout</code></h2>
+
+    <p>本地 MCP 客户端与子进程之间的 STDIO 传输本质上是按行分隔（Newline-delimited）的 JSON-RPC 2.0 消息流。整个生命周期只需要干净地处理四类消息：握手协商（<code>initialize</code>，需返回协议版本如 <code>2024-11-05</code> 及 <code>capabilities.tools</code>）、客户端就绪通知（<code>notifications/initialized</code>，属于无 <code>id</code> 的单向通知，服务端绝不能回包，否则会打乱部分客户端的响应队列）、工具清单枚举（<code>tools/list</code>）以及具体工具执行（<code>tools/call</code>）。</p>
+
+    <p>实操中最容易踩坑的不是协议字段，而是第三方底层库（例如音频解码或模型加载日志）冷不防往标准输出打印了一行普通文本。只要 <code>sys.stdout</code> 混入半行非 JSON 字符，宿主客户端的流解析器就会立刻断开连接。因此，我们在进入工具函数前统一把诊断日志与底层输出重定向至 <code>sys.stderr</code>，保证 <code>sys.stdout</code> 只写出单行序列化后的 JSON-RPC 响应并立即 <code>flush()</code>：</p>
+
+    <pre><code>def serve_stdio(episodes_dir: Path | None = None) -&gt; int:
+    server = PodLocalMCPServer(episodes_dir=episodes_dir)
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        msg = json.loads(line)
+        resp = server.handle_message(msg)
+        # 单向 Notification（无 id）严格不回写任何字节
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+    return 0</code></pre>
+
+    <h2>2. 六个工具的安全注解与 <code>llm="none"</code> 本地检索边界</h2>
+
+    <p>为了让主流 MCP 客户端和安全审计目录（如 <a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" style="color:var(--accent);">Glama MCP 目录</a>，该实现目前拿到 <strong>A 级</strong>工具定义评分）准确判断哪些操作可以免确认自动放行、哪些操作会写盘或发起外网请求，<code>podlocal-mcp</code> 对暴露的 6 个工具逐一声明了 MCP 规范中的 <code>annotations</code> 行为提示：</p>
+
+    <ul>
+      <li><strong>只读检索类（<code>readOnlyHint: true</code>, <code>destructiveHint: false</code>）</strong>：<code>list_episodes</code>（列出本地已处理的播客单集）、<code>get_episode_notes</code>（读取指定单集的章节纪要、双语要点或逐字稿）、<code>search_podcasts</code>（向公开播客目录检索节目，额外标记 <code>openWorldHint: true</code>）。</li>
+      <li><strong>跨集问答与本地 BM25 溯源（<code>ask_podcast_library</code>）</strong>：默认读取本地各集笔记与转写文件（默认 <code>top_k=6</code>，与 Web 阅读器内部 <code>retrieve_library_context</code> 的默认 <code>top_k=8</code> 各自独立，且不受 Obsidian 导出目录的 <em>Excluded files</em> 搜索排除设置影响）。这里有一条非常关键的隐私与调用边界：<code>ask_podcast_library</code> 的参数默认值为 <code>llm="auto"</code>，会按用户已保存的本地 Ollama 或云端模型配置再做一次归纳回答；<strong>如果你希望 PodLocal 这一步完全不触发第二次模型调用，只把本地 CJK Bigram BM25 命中的原声片段与说话人 <code>[MM:SS]</code> 时间戳直接交还给宿主的 Claude 或 Cursor 自行推理，调用时显式传入 <code>llm="none"</code> 即可</strong>（注：多集命中时优先按每集至多 3 段保证跨集覆盖再回填，零匹配得分时可能返回兜底片段，宿主侧应结合片段内容与得分判断相关性）。</li>
+      <li><strong>写盘工作流类（<code>readOnlyHint: false</code>）</strong>：<code>transcribe_podcast</code>（拉取 RSS/音频并在本机执行转写与笔记生成）与 <code>export_episode_notes</code>（向本地路径或已授权的 Obsidian、Notion 等目标导出文件）。</li>
+    </ul>
+
+    <h2>3. 接入配置（区分已发布 <code>v0.6.1</code> 与主分支源码预览）与 OIDC 注册表发布</h2>
+
+    <p>由于 <code>podlocal-mcp</code> 入口点是在 <code>v0.6.1</code> 桌面发行版打标之后合入主分支的，在下一版正式标签与 PyPI 包发布前，建议通过 <code>uvx</code> 直接从 GitHub 主分支拉起（并用 <code>--episodes-dir</code> 指向桌面端默认的数据目录）：</p>
+
+    <pre><code>{
+  "mcpServers": {
+    "podlocal": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/JinghaoZhao/podlocal.git",
+        "podlocal-mcp",
+        "--episodes-dir",
+        "/Users/你的用户名/Library/Application Support/PodLocal/episodes"
+      ]
+    }
+  }
+}</code></pre>
+
+    <p>在分发侧，仓库根目录同时维护了符合官方 Schema 的 <code>server.json</code> 与 GitHub Actions 免密工作流（<code>.github/workflows/publish-mcp-registry.yml</code>）。利用 GitHub OIDC 临时签发身份令牌，无需在仓库里存放长期密钥，即可直接将 <code>io.github.JinghaoZhao/podlocal</code> 同步至 Anthropic 与 Linux 基金会共建的官方 MCP Registry（<code>registry.modelcontextprotocol.io</code>），供 VS Code Copilot 与各类 MCP 客户端检索发现。</p>
+
+    <div class="sources">
+      <strong>源码与公开注册表核验：</strong><br />
+      1. STDIO 协议实现与单测：<a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/mcp_server.py" target="_blank" rel="noopener noreferrer">src/podcast_pipeline/mcp_server.py</a> · <a href="https://github.com/JinghaoZhao/podlocal/blob/main/tests/test_mcp_server.py" target="_blank" rel="noopener noreferrer">tests/test_mcp_server.py</a><br />
+      2. 官方 MCP Registry 条目：<a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal" target="_blank" rel="noopener noreferrer">io.github.JinghaoZhao/podlocal</a> · Glama 工具质量检查：<a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer">Grade A</a><br />
+      3. 网页端零安装体验：<a href="../../demo/">https://podlocal.madvincent.app/demo/</a>
+    </div>
+
+    <footer>
+      <span>PodLocal 工程笔记 · <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a></span>
+      <div class="nav-links">
+        <a href="../">专栏目录</a>
+        <a href="../../zh/">中文首页</a>
+        <a href="../local-podcast-mcp-server-claude-cursor/">Read in English →</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

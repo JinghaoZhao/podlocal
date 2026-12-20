@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>56-Minute Podcast Diarization &amp; Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token — PodLocal</title>
+  <meta name="description" content="How PodLocal pairs CoreML speaker diarization (Senko Cam++, 6.13s) with turn-merged 8-bit MLX Qwen3-ASR-1.7B (35.91s) on Apple Silicon unified memory—with zero HuggingFace token gate and honest single-pass vs stage-subtotal benchmarks." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="56-Minute Podcast Diarization &amp; Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token" />
+  <meta property="og:description" content="Replacing gated pyannote pipelines with CoreML Cam++ diarization and batched 8-bit MLX ASR: exact stage subtotals (42.04s / 79.6×), single-pass end-to-end runtime (86m59s in 71.26s / 73.2×), and real caveats." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "56-Minute Podcast Diarization & Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token",
+    "datePublished": "2026-12-19",
+    "dateModified": "2026-12-19",
+    "inLanguage": "en",
+    "url": "https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/",
+    "publisher": {
+      "@type": "Organization",
+      "name": "PodLocal"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.75; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(25px, 4.3vw, 36px); line-height: 1.22; letter-spacing: -0.022em; margin: 0 0 22px; }
+    h2 { font-size: 21px; margin: 36px 0 14px; letter-spacing: -0.015em; }
+    p { margin: 0 0 18px; font-size: 16px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    ul { margin: 0 0 20px; padding-left: 22px; }
+    li { margin-bottom: 8px; font-size: 15.5px; }
+    .sources { margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; font-size: 14.5px; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← Engineering Notes</a>
+        <a href="../apple-silicon-75x-podcast-mlx-zh/">阅读中文版</a>
+        <a href="../../demo/">Live Demo</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">December 19, 2026 · Apple Silicon · CoreML Diarization · 8-bit MLX ASR</div>
+    <h1>56-Minute Podcast Diarization &amp; Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token</h1>
+
+    <p>Most open-source local podcast transcribers hit two immediate walls when ordinary Mac listeners try to use them on multi-host interviews. First, standard Python speaker diarization stacks rely on gated <code>pyannote.audio</code> checkpoints—forcing non-technical users to register a HuggingFace account, manually accept multiple model license gates, and configure an <code>HF_TOKEN</code> environment variable before processing their first MP3. Second, feeding an hour-long audio stream sequentially through an unbatched PyTorch Whisper pipeline often takes 6 to 15 minutes even on modern laptops.</p>
+
+    <p>When building <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a>, we designed the Apple Silicon path in <a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/transcribe.py" style="color:var(--accent);"><code>src/podcast_pipeline/transcribe.py</code></a> and <code>diarize.py</code> to remove both bottlenecks without uploading a single byte of audio off the machine.</p>
+
+    <h2>1. Zero-Token CoreML Speaker Diarization (<code>Senko</code> Cam++)</h2>
+
+    <p>Instead of gated PyTorch diarization weights, PodLocal defaults on macOS Apple Silicon to <a href="https://pypi.org/project/senko/" style="color:var(--accent);"><code>senko</code></a> (CoreML voice activity detection paired with <code>Cam++</code> speaker embeddings and spectral/agglomerative clustering, with automatic fallback to ONNX <code>sherpa-onnx</code> on Intel Macs, Linux, and Windows). Because CoreML dispatches feature extraction and embedding passes across Apple Silicon's Neural Engine and GPU over unified memory, speaker turn boundaries are resolved in a few seconds with zero <code>HF_TOKEN</code> setup.</p>
+
+    <h2>2. Turn Merging Before 8-Bit MLX Decoding</h2>
+
+    <p>Raw VAD + diarization outputs frequently contain sub-second interjections; conversely, solo monologues can stretch for several minutes. Decoding hundreds of tiny slices wastes GPU launch overhead, while decoding a single 60-minute tensor spikes unified memory. Before running speech-to-text, PodLocal coalesces adjacent turns attributed to the same speaker (splitting oversized monologues only at natural silence boundaries) and feeds those merged speaker windows into 8-bit quantized <code>mlx-community/Qwen3-ASR-1.7B-8bit</code> (or <code>mlx-whisper</code> when Whisper checkpoints are selected), directly emitting <strong>speaker-attributed segment timestamps</strong>.</p>
+
+    <pre><code># Reproducible CLI invocation (after initial ~2 GB model download &amp; CoreML compile cache)
+podlocal run "https://example.com/podcast-episode.mp3" \
+  --out ./episodes/ep01 \
+  --asr-backend mlx \
+  --diarizer senko</code></pre>
+
+    <h2>3. Separating Stage Subtotals from Single-Command End-to-End Runtime</h2>
+
+    <p>Benchmark ratios in local audio tools are often muddled by mixing cached sub-steps with full pipeline runs. Computed strictly from <code>transcribe.py</code>'s recorded <code>duration_seconds / runtime_seconds.total</code> on a single Apple M5 Pro machine (warm model cache), here are two separate public podcast measurements side by side:</p>
+
+    <ul>
+      <li><strong>Two-step cached stage breakdown (`55:57` / `3,357.20s` two-host Chinese + English tech episode, <em>Consumption 101</em> E08)</strong>: CoreML <code>Senko</code> diarization completed in <code>6.13s</code> (~<code>548×</code> real-time); reusing that diarization JSON, 8-bit MLX <code>Qwen3-ASR-1.7B</code> transcribed all 234 merged speaker turns (20,940 characters) in <code>35.91s</code> (<code>36.03s</code> command wall time). The two-stage compute subtotal is <strong><code>42.04s</code></strong> (<code>42.16s</code> across the two commands = <strong><code>79.6×</code></strong>; factoring in ~2.5–3s for initial <code>ffmpeg</code> MP3 → <code>16 kHz</code> mono WAV normalization brings the full pass to <strong>~45 seconds</strong> / ~<strong><code>74.6×</code></strong>).</li>
+      <li><strong>Single-command uninterrupted end-to-end run (`01:26:59` / `5,218.69s`, ~87-minute long-form interview)</strong>: Executed in one continuous pass without intermediate manual steps, <code>runtime_seconds</code> recorded <code>audio_normalize: 0.01s</code> (pre-normalized input), <code>diarization: 19.91s</code>, <code>asr: 51.12s</code>, and end-to-end <strong><code>total: 71.26s</code></strong> (<code>rtf_total: 0.0137</code> = <strong><code>73.2×</code> strict end-to-end real-time</strong>).</li>
+    </ul>
+
+    <h2>4. Practical Boundaries &amp; Caveats</h2>
+
+    <p>Three engineering constraints are important to keep in mind before extrapolating these numbers:</p>
+
+    <ul>
+      <li><strong>Cold-start download &amp; CoreML compilation</strong>: Both measurements reflect warm-cache steady state. On the very first run, downloading ~2 GB of quantized ASR + diarization weights and compiling CoreML plans adds a one-time setup cost that depends on network bandwidth. Peak unified memory stays around ~2.1 GB during 8-bit MLX decoding.</li>
+      <li><strong>Overlapping cross-talk</strong>: Because segment-level turn attribution assigns each merged speech interval to a dominant speaker cluster, rapid multi-host cross-talk (two hosts speaking simultaneously over the same 2-second window) can still bleed speaker labels at turn edges.</li>
+      <li><strong>Downstream note synthesis</strong>: The diarization + ASR stage makes zero outbound network calls. Subsequent chapter summaries, mindmaps, and 8-language bilingual (or monolingual) notes can run 100% offline via local <code>Ollama</code>, or through your own Gemini, Claude, OpenAI, Groq, or DeepSeek API key.</li>
+    </ul>
+
+    <div class="sources">
+      <strong>Source Code &amp; Interactive Output Sample:</strong><br />
+      1. Apple Silicon MLX &amp; CoreML pipeline: <a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/transcribe.py" target="_blank" rel="noopener noreferrer">src/podcast_pipeline/transcribe.py</a> · <a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/diarize.py" target="_blank" rel="noopener noreferrer">src/podcast_pipeline/diarize.py</a><br />
+      2. Read-only browser demo (speaker-attributed timestamps &amp; quote cards): <a href="../../demo/">https://podlocal.madvincent.app/demo/</a>
+    </div>
+
+    <footer>
+      <span>PodLocal Engineering Notes · <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a></span>
+      <div class="nav-links">
+        <a href="../">All Notes</a>
+        <a href="../apple-silicon-75x-podcast-mlx-zh/">阅读中文版 →</a>
+        <a href="../../">PodLocal Home</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
