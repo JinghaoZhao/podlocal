@@ -180,6 +180,17 @@ PodLocal 原生内置零依赖 **Model Context Protocol (MCP)** 标准输入输�
 
 ---
 
+## 技术原理专栏与实测反馈
+
+- **中英文工程技术专栏（[全部文章](https://podlocal.madvincent.app/blog/)）**：
+  - [不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒](https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/)（[English](https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/)）
+  - [不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务](https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/)（[English](https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/)）
+  - [三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答](https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/)（[English](https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/)）
+  - [打包绿灯却启动即崩：AppImageHub `#13582` 的三次 Linux 兼容性排障与 345 MB 体积取舍](https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/)（[English](https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/)）
+- **真实播客工作流反馈**：如果你用自己的播客单集跑过转写、`[MM:SS]` 原声核对或 Obsidian / Notion / MCP 导出，欢迎在 **[GitHub Discussions `#9`](https://github.com/JinghaoZhao/podlocal/discussions/9)** 记录体感或兼容性问题（无需提供私人音频或笔记原文）。
+
+---
+
 ## 姐妹项目
 
 如果你只需要一个**轻量纯净的通用播客 AI Agent Skill**（不含 Web UI / Docker / iOS 客户端，同样支持 15+ 平台输入与 11 种导出），欢迎查看姐妹项目：**[podcast-agent-skill](https://github.com/JinghaoZhao/podcast-agent-skill)**。
@@ -188,4 +199,4 @@ PodLocal 原生内置零依赖 **Model Context Protocol (MCP)** 标准输入输�
 
 ## 开源协议
 
-[MIT](./LICENSE) —— 如果 PodLocal 帮你省下了每月 $20 的播客订阅费，欢迎点个 ⭐ Star 支持！
+[MIT](./LICENSE) —— 如果 PodLocal 对你的播客精读与知识沉淀有帮助，欢迎点个 ⭐ Star 支持！

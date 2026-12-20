@@ -274,6 +274,17 @@ PYTHONPATH=src .venv/bin/python -m podcast_pipeline.render_notion_md --self-test
 
 ---
 
+## Engineering Notes & Workflow Feedback
+
+- **Bilingual Engineering Blog (`EN` / `中文`)**:
+  - [56-Minute Podcast Diarization & Transcription in ~45s on Apple Silicon Without an `HF_TOKEN`](https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/) ([中文版](https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/))
+  - [Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK](https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/) ([中文版](https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/))
+  - [Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports & Vectorless Local BM25](https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/) ([中文版](https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/))
+  - [Debugging `GLIBC_2.38`, Missing `WebKit2` & a 345 MB `QtWebEngine` Trade-Off in AppImageHub `#13582`](https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/) ([中文版](https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/))
+- **Workflow Feedback (`[MM:SS]` Timestamp Checks & PKM Setup)**: Tried PodLocal on your own episodes? Share edge cases or workflow notes in **[GitHub Discussions `#9`](https://github.com/JinghaoZhao/podlocal/discussions/9)**.
+
+---
+
 ## Sister Project
 
 Looking for a **lightweight, pure AI Agent Skill** without the Web UI, Docker, or iOS app? Check out our sister repository: **[podcast-agent-skill](https://github.com/JinghaoZhao/podcast-agent-skill)** (same 15+ inputs, 11 exports, 9-language & cross-platform core engine, packaged specifically for Claude Code, Antigravity, Codex, and Cursor).
@@ -282,4 +293,4 @@ Looking for a **lightweight, pure AI Agent Skill** without the Web UI, Docker, o
 
 ## License
 
-[MIT](./LICENSE) — if PodLocal saved you a $20/month podcast subscription, consider giving the repo a ⭐!
+[MIT](./LICENSE) — if PodLocal is useful in your listening and note-taking workflow, consider giving the repo a ⭐!

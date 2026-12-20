@@ -125,10 +125,10 @@ Categories=AudioVideo;Audio;
 EOF
 cp "${APPDIR}/podlocal.desktop" "${APPDIR}/usr/share/applications/podlocal.desktop"
 
-cat > "${APPDIR}/usr/share/metainfo/podlocal.appdata.xml" <<EOF
+cat > "${APPDIR}/usr/share/metainfo/io.github.jinghaozhao.podlocal.appdata.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>app.madvincent.podlocal</id>
+  <id>io.github.jinghaozhao.podlocal</id>
   <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
   <name>PodLocal</name>
@@ -137,6 +137,7 @@ cat > "${APPDIR}/usr/share/metainfo/podlocal.appdata.xml" <<EOF
     <p>PodLocal is a free, private, open-source AI podcast player, transcriber, and knowledge base. Turn long episodes into structured summaries, bilingual transcripts, clickable timestamped Q&amp;A, and exports for Obsidian, Notion, Readwise, Anki, Logseq, and Tana.</p>
   </description>
   <launchable type="desktop-id">podlocal.desktop</launchable>
+  <content_rating type="oars-1.1"/>
   <url type="homepage">https://podlocal.madvincent.app</url>
   <url type="bugtracker">https://github.com/JinghaoZhao/podlocal/issues</url>
   <screenshots>
