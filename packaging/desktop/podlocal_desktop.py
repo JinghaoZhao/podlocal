@@ -101,6 +101,9 @@ def scan_smoke_stderr(stderr_text: str) -> list[str]:
     hits: list[str] = []
     for raw_line in (stderr_text or "").splitlines():
         lowered = raw_line.lower()
+        # Chromium/QtWebEngine under headless --disable-gpu probes optional dlopen("vulkan")
+        if "cannot load library vulkan" in lowered or "failed to load vulkan" in lowered:
+            continue
         if any(pat in lowered for pat in _FATAL_SMOKE_STDERR_PATTERNS):
             hits.append(raw_line.strip())
     return hits
@@ -141,7 +144,7 @@ def main() -> int:
             os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
             os.environ.setdefault(
                 "QTWEBENGINE_CHROMIUM_FLAGS",
-                "--no-sandbox --disable-gpu --disable-dev-shm-usage",
+                "--no-sandbox --disable-gpu --disable-vulkan --disable-dev-shm-usage",
             )
 
         import webview

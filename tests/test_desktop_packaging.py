@@ -68,6 +68,7 @@ class DesktopPackagingTests(unittest.TestCase):
 
         stderr_sample = (
             "Qt warning: harmless font fallback\n"
+            "Failed to load vulkan: Cannot load library vulkan: vulkan: cannot open shared object file: No such file or directory\n"
             "error while loading shared libraries: libxcb-cursor.so.0: cannot open shared object file\n"
             "/lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.38' not found\n"
         )
