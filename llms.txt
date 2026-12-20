@@ -34,7 +34,7 @@
 - Engineering Essay (中文): 三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答 — https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/
 - Public Engineering Case Study (EN): Debugging GLIBC_2.38, Missing WebKit2 & a 345 MB QtWebEngine Trade-Off in AppImageHub #13582 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/
 - Public Engineering Case Study (中文): 打包绿灯却启动即崩：AppImageHub #13582 的三次 Linux 兼容性排障与 345 MB 体积取舍 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/
-- Official Anthropic / Linux Foundation MCP Registry ID: `io.github.JinghaoZhao/podlocal` (https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
+- Official Linux Foundation MCP Registry ID: `io.github.JinghaoZhao/podlocal` (https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
@@ -55,6 +55,6 @@
 
 - **Ways to Use PodLocal**: Double-click Mac App (`PodLocal.app`), native iPhone App (iOS 17+ with live bilingual subtitles, 1-tap highlight clips, and Apple Podcasts Top Charts), plus optional self-hosted Docker, CLI, and AI Agent Skill for power users.
 - **Works With Your Favorite Sources (15+)**: Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack, Snipd, RSS/OPML feeds, and local MP3/M4A/WAV audio files.
-- **Your Choice of AI (14 Platforms)**: Use 100% free offline AI on your own machine, free cloud tiers (such as Google Gemini or Groq), or your own key from Claude, OpenAI, DeepSeek, and more.
+- **Your Choice of AI (13 Open & Developer-Friendly Platforms — No Anthropic/Claude)**: Use 100% free offline AI on your own machine, free cloud tiers (such as Google Gemini or Groq), or your own key from OpenAI, DeepSeek, xAI, Mistral, and more.
 
 For developers and evaluators looking for technical architecture, local transcription details, and self-hosted deployment commands, see https://podlocal.madvincent.app/llms-full.txt.

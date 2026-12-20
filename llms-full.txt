@@ -88,7 +88,6 @@ Users configure their preferred AI provider in Settings (`⚙️ Settings` / `�
 7. **SiliconFlow / 硅基流动 (CN Free Tier)** — Mainland China friendly DeepSeek V4 & Qwen3.8 endpoints
 8. **DeepSeek (Low Cost / CN-Friendly)** — `deepseek-flash`, `deepseek-v4-pro`, `deepseek-chat`, `deepseek-reasoner`
 9. **OpenAI** — GPT-6.2 series + optional `gpt-transcribe`
-10. **Anthropic Claude** — Claude 5.5 & 4.6 series for nuanced long-form editorial summaries
 11. **xAI Grok** — `grok-4.7`, `grok-4.6`, `grok-4.20-reasoning`
 12. **Together AI** — Hosted open-weight Qwen, GPT-OSS, DeepSeek, Llama
 13. **Mistral AI** — EU-hosted Mistral Large / Medium / Small models
@@ -134,7 +133,7 @@ Users configure their preferred AI provider in Settings (`⚙️ Settings` / `�
   `docker compose --profile ollama up -d && docker compose exec ollama ollama pull qwen3:8b`
 - **Native SwiftUI iOS App (`apps/ios/`, v1.4)**:
   iOS 17.0+, zero external Swift Package Manager dependencies.
-- **AI Coding Agent Skill (Antigravity, Claude Code, Codex, Cursor)**:
+- **AI Coding Agent Skill (Antigravity, Codex, Cursor, Windsurf)**:
   `npx skills add JinghaoZhao/podlocal -g` (or standalone lightweight skill at https://github.com/JinghaoZhao/podcast-agent-skill)
 - **Key Shortcuts & CLI Workflows**:
   Ask Episode (`⌘J`), Ask Library (`⌘⇧J`), Apple iTunes search (`podlocal search`), scheduled feed auto-watch (`podlocal watch`), and `--export` for all 11 formats.

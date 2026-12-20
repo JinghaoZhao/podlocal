@@ -113,7 +113,7 @@ podlocal run "https://example.com/podcast-episode.mp3" \
     <ul>
       <li><strong>Cold-start download &amp; CoreML compilation</strong>: Both measurements reflect warm-cache steady state. On the very first run, downloading ~2 GB of quantized ASR + diarization weights and compiling CoreML plans adds a one-time setup cost that depends on network bandwidth. Peak unified memory stays around ~2.1 GB during 8-bit MLX decoding.</li>
       <li><strong>Overlapping cross-talk</strong>: Because segment-level turn attribution assigns each merged speech interval to a dominant speaker cluster, rapid multi-host cross-talk (two hosts speaking simultaneously over the same 2-second window) can still bleed speaker labels at turn edges.</li>
-      <li><strong>Downstream note synthesis</strong>: The diarization + ASR stage makes zero outbound network calls. Subsequent chapter summaries, mindmaps, and 8-language bilingual (or monolingual) notes can run 100% offline via local <code>Ollama</code>, or through your own Gemini, Claude, OpenAI, Groq, or DeepSeek API key.</li>
+      <li><strong>Downstream note synthesis</strong>: The diarization + ASR stage makes zero outbound network calls. Subsequent chapter summaries, mindmaps, and 8-language bilingual (or monolingual) notes can run 100% offline via local <code>Ollama</code>, or through your own Gemini, OpenAI, Groq, or DeepSeek API key.</li>
     </ul>
 
     <div class="sources">

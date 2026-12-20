@@ -76,10 +76,10 @@
       </div>
     </nav>
 
-    <div class="meta">2026 年 12 月 19 日 · STDIO MCP · Claude Desktop / Cursor · Python 标准库</div>
+    <div class="meta">2026 年 12 月 19 日 · STDIO MCP · Cursor / Windsurf · Python 标准库</div>
     <h1>不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务</h1>
 
-    <p>给本地桌面工具接入 Model Context Protocol（MCP）时，很多项目第一反应是在依赖表里引入整套第三方 MCP SDK（通常连带异步 Web 框架、类型校验器和 SSE 运行时）。如果目标服务需要对外提供多租户远程 HTTP/SSE 接口，用现成框架确实省事；但对于像 <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a> 这样完全跑在用户本机、由 Claude Desktop、Cursor 或 Claude Code 按需拉起子进程的本地播客知识库来说，额外挂一层框架依赖反而会增加环境冲突和冷启动开销。</p>
+    <p>给本地桌面工具接入 Model Context Protocol（MCP）时，很多项目第一反应是在依赖表里引入整套第三方 MCP SDK（通常连带异步 Web 框架、类型校验器和 SSE 运行时）。如果目标服务需要对外提供多租户远程 HTTP/SSE 接口，用现成框架确实省事；但对于像 <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a> 这样完全跑在用户本机、由 Cursor、Windsurf 或 Raycast 按需拉起子进程的本地播客知识库来说，额外挂一层框架依赖反而会增加环境冲突和冷启动开销。</p>
 
     <p>在主分支的 <a href="https://github.com/JinghaoZhao/podlocal/blob/main/src/podcast_pipeline/mcp_server.py" style="color:var(--accent);"><code>src/podcast_pipeline/mcp_server.py</code></a> 中，我们直接用 Python 标准库（<code>json</code>、<code>sys</code>、<code>pathlib</code>）写完了整套 STDIO MCP 协议通信层。这里需要先把边界说准：<strong>“无需第三方 MCP SDK”仅限定在 JSON-RPC 2.0 STDIO 通信协议层本身</strong>；当客户端真正调用本地语音转写或摘要合成功能时，仍然复用 PodLocal 原有的转写与处理运行时依赖。</p>
 
@@ -109,7 +109,7 @@
 
     <ul>
       <li><strong>只读检索类（<code>readOnlyHint: true</code>, <code>destructiveHint: false</code>）</strong>：<code>list_episodes</code>（列出本地已处理的播客单集）、<code>get_episode_notes</code>（读取指定单集的章节纪要、双语要点或逐字稿）、<code>search_podcasts</code>（向公开播客目录检索节目，额外标记 <code>openWorldHint: true</code>）。</li>
-      <li><strong>跨集问答与本地 BM25 溯源（<code>ask_podcast_library</code>）</strong>：默认读取本地各集笔记与转写文件（默认 <code>top_k=6</code>，与 Web 阅读器内部 <code>retrieve_library_context</code> 的默认 <code>top_k=8</code> 各自独立，且不受 Obsidian 导出目录的 <em>Excluded files</em> 搜索排除设置影响）。这里有一条非常关键的隐私与调用边界：<code>ask_podcast_library</code> 的参数默认值为 <code>llm="auto"</code>，会按用户已保存的本地 Ollama 或云端模型配置再做一次归纳回答；<strong>如果你希望 PodLocal 这一步完全不触发第二次模型调用，只把本地 CJK Bigram BM25 命中的原声片段与说话人 <code>[MM:SS]</code> 时间戳直接交还给宿主的 Claude 或 Cursor 自行推理，调用时显式传入 <code>llm="none"</code> 即可</strong>（注：多集命中时优先按每集至多 3 段保证跨集覆盖再回填，零匹配得分时可能返回兜底片段，宿主侧应结合片段内容与得分判断相关性）。</li>
+      <li><strong>跨集问答与本地 BM25 溯源（<code>ask_podcast_library</code>）</strong>：默认读取本地各集笔记与转写文件（默认 <code>top_k=6</code>，与 Web 阅读器内部 <code>retrieve_library_context</code> 的默认 <code>top_k=8</code> 各自独立，且不受 Obsidian 导出目录的 <em>Excluded files</em> 搜索排除设置影响）。这里有一条非常关键的隐私与调用边界：<code>ask_podcast_library</code> 的参数默认值为 <code>llm="auto"</code>，会按用户已保存的本地 Ollama 或云端模型配置再做一次归纳回答；<strong>如果你希望 PodLocal 这一步完全不触发第二次模型调用，只把本地 CJK Bigram BM25 命中的原声片段与说话人 <code>[MM:SS]</code> 时间戳直接交还给宿主的 Cursor 或 Windsurf 自行推理，调用时显式传入 <code>llm="none"</code> 即可</strong>（注：多集命中时优先按每集至多 3 段保证跨集覆盖再回填，零匹配得分时可能返回兜底片段，宿主侧应结合片段内容与得分判断相关性）。</li>
       <li><strong>写盘工作流类（<code>readOnlyHint: false</code>）</strong>：<code>transcribe_podcast</code>（拉取 RSS/音频并在本机执行转写与笔记生成）与 <code>export_episode_notes</code>（向本地路径或已授权的 Obsidian、Notion 等目标导出文件）。</li>
     </ul>
 
@@ -132,7 +132,7 @@
   }
 }</code></pre>
 
-    <p>在分发侧，仓库根目录同时维护了符合官方 Schema 的 <code>server.json</code> 与 GitHub Actions 免密工作流（<code>.github/workflows/publish-mcp-registry.yml</code>）。利用 GitHub OIDC 临时签发身份令牌，无需在仓库里存放长期密钥，即可直接将 <code>io.github.JinghaoZhao/podlocal</code> 同步至 Anthropic 与 Linux 基金会共建的官方 MCP Registry（<code>registry.modelcontextprotocol.io</code>），供 VS Code Copilot 与各类 MCP 客户端检索发现。</p>
+    <p>在分发侧，仓库根目录同时维护了符合官方 Schema 的 <code>server.json</code> 与 GitHub Actions 免密工作流（<code>.github/workflows/publish-mcp-registry.yml</code>）。利用 GitHub OIDC 临时签发身份令牌，无需在仓库里存放长期密钥，即可直接将 <code>io.github.JinghaoZhao/podlocal</code> 同步至 Linux 基金会托管的官方 MCP Registry（<code>registry.modelcontextprotocol.io</code>），供 VS Code Copilot 与各类 MCP 客户端检索发现。</p>
 
     <div class="sources">
       <strong>源码与公开注册表核验：</strong><br />

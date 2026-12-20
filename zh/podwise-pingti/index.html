@@ -31,7 +31,7 @@
         "name": "PodLocal 和付费的 Podwise、Snipd 相比核心差异是什么？",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "PodLocal 采用 MIT 协议永久免费开源，无每月转写时长配额限制；在 Apple Silicon Mac 上通过 CoreML + 8-bit MLX 在本机以约 75 倍实时速度离线转写，支持接入本地 Ollama 或自有 Gemini/Claude/DeepSeek Key，笔记明文保存在本地硬盘并支持 11 种开放格式导出。"
+          "text": "PodLocal 采用 MIT 协议永久免费开源，无每月转写时长配额限制；在 Apple Silicon Mac 上通过 CoreML + 8-bit MLX 在本机以约 75 倍实时速度离线转写，支持接入本地 Ollama 或自有 Gemini/DeepSeek/OpenAI Key，笔记明文保存在本地硬盘并支持 11 种开放格式导出。"
         }
       },
       {
@@ -121,9 +121,9 @@
         <tbody>
           <tr><td><strong>费用与配额</strong></td><td class="win">本地转写与导出永久免费，无集数上限（若选用第三方云端大模型按对应平台计费）</td><td>Podwise 月付 $9.90–$19.90（年付折合 $5.90–$11.90/月）；Snipd 月付 $11.99（年付折合 $6.99/月），免费档均有额度限制</td></tr>
           <tr><td><strong>转写与说话人分离</strong></td><td class="win">端侧本地运行：Apple Silicon 75 倍速 MLX + CoreML（免 HF_TOKEN），Win/Linux/Docker 走 faster-whisper</td><td>必须上传云端排队转写</td></tr>
-          <tr><td><strong>大模型总结与隐私</strong></td><td class="win">Mac/Linux/Docker 可接本地 Ollama 100% 离线；也支持自带 DeepSeek、Gemini、Claude、OpenAI、硅基流动等 14 家接口</td><td>仅云端处理与托管存储</td></tr>
+          <tr><td><strong>大模型总结与隐私</strong></td><td class="win">Mac/Linux/Docker 可接本地 Ollama 100% 离线；也支持自带 DeepSeek、Gemini、OpenAI、Groq、硅基流动等 13 家开放与开发者友好接口（已移除 Anthropic/Claude）</td><td>仅云端处理与托管存储</td></tr>
           <tr><td><strong>知识库导出与防锁定</strong></td><td class="win">明文保存在本地硬盘，支持 Obsidian（摘要与逐字稿自动双链拆分）、Notion、Logseq、Tana、Readwise、Anki、HTML、SRT 等 11 种格式</td><td>部分高级导出需付费订阅解锁</td></tr>
-          <tr><td><strong>Claude / Cursor MCP 联动</strong></td><td class="win">内置官方 MCP Registry 认证的 <code>podlocal-mcp</code>（Glama Grade A），直接让 AI 跨整个本地播客库带 <code>[MM:SS]</code> 时间戳检索</td><td>封闭生态</td></tr>
+          <tr><td><strong>Cursor / Raycast MCP 联动</strong></td><td class="win">内置官方 MCP Registry 认证的 <code>podlocal-mcp</code>（Glama Grade A），直接让 AI 跨整个本地播客库带 <code>[MM:SS]</code> 时间戳检索</td><td>封闭生态</td></tr>
         </tbody>
       </table>
     </div>

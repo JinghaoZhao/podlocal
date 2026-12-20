@@ -86,7 +86,7 @@
     <div class="meta">By <a href="https://github.com/JinghaoZhao" style="color:inherit;">Jinghao Zhao</a> · December 18, 2026 · Model Context Protocol / Local-First RAG</div>
     <h1>Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK</h1>
 
-    <p>Once you transcribe a few dozen technical podcasts locally on your Mac or Linux box, an unexpected second use case appears: while designing a system in Cursor or writing a memo in Claude Desktop, you remember a guest explaining a specific failure mode forty minutes into an interview—but you don't want to leave your editor to hunt for the timestamp.</p>
+    <p>Once you transcribe a few dozen technical podcasts locally on your Mac or Linux box, an unexpected second use case appears: while designing a system in Cursor or writing a memo in an MCP desktop client, you remember a guest explaining a specific failure mode forty minutes into an interview—but you don't want to leave your editor to hunt for the timestamp.</p>
 
     <p>Because <a href="https://github.com/JinghaoZhao/podlocal" style="color:var(--accent);">PodLocal</a> already stores every episode as plain JSON, Markdown, and speaker-diarized segments on disk, exposing that local library over the <strong>Model Context Protocol (MCP)</strong> on our <code>main</code> branch took under 500 lines of Python—with zero external MCP SDK dependency in the protocol framing layer (while transcription and synthesis continue to use PodLocal's standard Python/ASR dependencies).</p>
 
@@ -107,7 +107,7 @@
 5. transcribe_podcast    (readOnlyHint=False, idempotentHint=True) — Run 75x RT MLX / faster-whisper locally
 6. export_episode_notes  (readOnlyHint=False, idempotentHint=True) — Export to Obsidian, Notion, Anki, HTML, SRT</code></pre>
 
-    <p>In <code>ask_podcast_library</code>, BM25 chunk ranking always runs locally against your on-disk transcript segments. By default (<code>llm="auto"</code>), PodLocal synthesizes a cited summary using your configured local (e.g., Ollama) or cloud LLM; set <code>llm</code> to <code>"none"</code> to retrieve speaker-attributed passages with exact <code>[MM:SS]</code> timestamps locally without a second model call from PodLocal—letting Claude Desktop or Cursor reason directly over the raw cited excerpts.</p>
+    <p>In <code>ask_podcast_library</code>, BM25 chunk ranking always runs locally against your on-disk transcript segments. By default (<code>llm="auto"</code>), PodLocal synthesizes a cited summary using your configured local (e.g., Ollama) or cloud LLM; set <code>llm</code> to <code>"none"</code> to retrieve speaker-attributed passages with exact <code>[MM:SS]</code> timestamps locally without a second model call from PodLocal—letting Cursor or Windsurf reason directly over the raw cited excerpts.</p>
 
     <h2>Passwordless Publishing to the Official MCP Registry</h2>
 
@@ -129,7 +129,7 @@
 
     <div class="cta-box">
       <strong>Try PodLocal in 10 Seconds</strong>
-      <p style="margin:6px 0 0;font-size:14.5px;color:var(--muted);">Inspect a real processed bilingual episode in your browser with zero install, install the Apple-notarized macOS desktop app, or add <code>podlocal-mcp</code> to Claude Desktop and Cursor.</p>
+      <p style="margin:6px 0 0;font-size:14.5px;color:var(--muted);">Inspect a real processed bilingual episode in your browser with zero install, install the Apple-notarized macOS desktop app, or add <code>podlocal-mcp</code> to Cursor and Windsurf.</p>
       <div class="cta-row">
         <a class="btn primary" href="../../demo/">Open Interactive Web Demo →</a>
         <a class="btn" href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal">View Glama Grade-A Listing</a>
