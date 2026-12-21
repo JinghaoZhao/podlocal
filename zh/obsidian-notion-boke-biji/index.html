@@ -26,7 +26,7 @@
         "name": "把播客导入 Obsidian 时，怎样避免几万字口语逐字稿淹没日常笔记搜索？",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "使用 --obsidian-split-transcript（或 MCP 参数 obsidian_split_transcript=true）即可开启双文件拆分：主笔记仅保留 YAML 属性、结构化要点、双链术语、思维导图与精选原话，完整说话人逐字稿单独写入 Podcast-Transcripts/<slug>-transcript.md 并与主笔记双向互链。随后在 Obsidian 的 Files & Links -> Excluded files 中填入 Podcast-Transcripts/ 即可把原始口水话隔离出日常全局搜索。"
+          "text": "在有章节的笔记上启用 --obsidian-split-transcript（或 MCP 参数 obsidian_split_transcript=true）即可拆分：用 run --out-dir Podcasts 时会按单集 ID 写入 Podcasts/<episode_id>/obsidian.md 与 Podcasts/<episode_id>/Podcast-Transcripts/obsidian-transcript.md；用单格式 export --format obsidian --out Podcasts/<slug>.md 时则直接生成 Podcasts/<slug>.md 与 Podcasts/Podcast-Transcripts/<slug>-transcript.md。随后在 Obsidian 的 Files & Links -> Excluded files 中添加匹配实际子目录的规则（例如正则 /Podcast-Transcripts/）即可把口语逐字稿隔离出日常全局搜索。"
         }
       },
       {
@@ -124,19 +124,27 @@ uv pip install --python .venv/bin/python -e .</code></pre>
     <p>直接传入小宇宙单集分享文本（解析器会自动剥离 <code>?s=</code> 等追踪尾巴并抓取原生 Shownotes 时间轴）、Apple Podcasts、YouTube 链接或本地录音文件即可。在 Apple Silicon Mac 上，默认走 CoreML <code>Senko</code> 说话人分离与 8-bit MLX <code>Qwen3-ASR-1.7B</code>，全程不需要申请 HuggingFace Token。以 M5 Pro 热缓存实测为例，55 分 57 秒播客两阶段纯计算共 42.04 秒（分离 6.13 秒 + 转写 35.91 秒），86 分 59 秒单集用单条 <code>run</code> 命令含音频解码预处理端到端耗时 71.26 秒；首次运行需拉取约 2 GB 本地模型权重，多人抢话重叠处仍建议点击时间戳回到原声核对。Windows、Linux 与 Docker 环境会自动切换到 <code>faster-whisper</code>。</p>
 
     <h2>2. Obsidian 双文件拆分与搜索降噪（<code>--obsidian-split-transcript</code>）</h2>
-    <p>加上 <code>--obsidian-split-transcript</code> 后，导出器不再把几万字原始对话硬塞进主笔记底部，而是拆成双向互链的两份 Markdown 文件：</p>
-    <pre><code>.venv/bin/podlocal run "https://www.xiaoyuzhoufm.com/episode/6740..." \
+    <p>当单集生成了章节且开启 <code>--obsidian-split-transcript</code>（源码 <code>main</code> 分支预览特性）时，导出器不再把几万字原始对话硬塞进主笔记底部，而是拆成双向互链的两份 Markdown 文件。注意 <code>run</code> 与单格式 <code>export --out</code> 的落盘路径差异：</p>
+    <pre><code># 方式 A：一条命令跑完（run 会按单集 ID 建立子目录 Podcasts/&lt;episode_id&gt;/obsidian.md）
+.venv/bin/podlocal run "https://www.xiaoyuzhoufm.com/episode/6740..." \
   --llm ollama:qwen3:8b \
   --target-lang zh \
   --export obsidian \
   --obsidian-split-transcript \
   --obsidian-transcript-dir "Podcast-Transcripts" \
-  --out-dir ~/Obsidian/MyVault/Podcasts</code></pre>
+  --out-dir ~/Obsidian/MyVault/Podcasts
+
+# 方式 B：自定义主笔记文件名（单格式 export --out 直接生成 Podcasts/ep01.md 与同级子目录）
+.venv/bin/podlocal export ./episodes/&lt;episode_id&gt; \
+  --format obsidian \
+  --obsidian-split-transcript \
+  --obsidian-transcript-dir "Podcast-Transcripts" \
+  --out ~/Obsidian/MyVault/Podcasts/ep01.md</code></pre>
     <div class="card">
       <ul>
-        <li><strong>主笔记（<code>&lt;slug&gt;.md</code>）</strong>：包含完整 YAML frontmatter（<code>title</code>、<code>podcast</code>、<code>speakers</code>、<code>tags</code>）、摘要、核心要点、自动转为 <code>[[双链]]</code> 的术语表、嵌套思维导图、精选金句以及顶部指向完整逐字稿的链接。</li>
-        <li><strong>独立逐字稿（<code>Podcast-Transcripts/&lt;slug&gt;-transcript.md</code>）</strong>：顶部带回跳主笔记的 <code>[[&lt;slug&gt;]]</code> 链接，按章节保留带说话人标签与 <code>[MM:SS]</code> 分段时间戳的完整对话（英文或双语节目可附双语对照段落）。</li>
-        <li><strong>手动隔离口水话检索</strong>：打开 Obsidian 的 <code>Settings → Files &amp; Links → Excluded files</code>，手动填入 <code>Podcast-Transcripts/</code>。这样平时搜概念和双链图谱只命中高密度主笔记，需要查某句原话上下文时点一下互链就能跳回逐字稿。</li>
+        <li><strong>主笔记（方式 A 为 <code>Podcasts/&lt;episode_id&gt;/obsidian.md</code>，方式 B 为 <code>Podcasts/ep01.md</code>）</strong>：包含完整 YAML frontmatter（<code>title</code>、<code>podcast</code>、<code>speakers</code>、<code>tags</code>、<code>transcript</code>）、摘要、核心要点、自动转为 <code>[[双链]]</code> 的术语表、嵌套思维导图与精选金句。</li>
+        <li><strong>独立逐字稿（同级 <code>Podcast-Transcripts/obsidian-transcript.md</code> 或 <code>Podcast-Transcripts/ep01-transcript.md</code>）</strong>：顶部带回跳主笔记的双链，按章节保留带说话人标签与 <code>[MM:SS]</code> 分段时间戳的完整对话（双语节目附对照译文）。</li>
+        <li><strong>手动核对并隔离口水话检索</strong>：打开 Obsidian 的 <code>Settings → Files &amp; Links → Excluded files</code>，按实际目录层级填入排除规则（例如方式 B 可填 <code>Podcasts/Podcast-Transcripts/</code>，跨多层单集子目录的方式 A 可用正则 <code>/Podcast-Transcripts/</code> 并在列表预览中核对命中文件，或搜索时加 <code>-path:Podcast-Transcripts</code>）。这样日常搜概念只命中高密度主笔记，查原话上下文时点一下互链就能跳回逐字稿。</li>
       </ul>
     </div>
     <p class="note">Obsidian 的排除目录设置与 PodLocal 自带的跨集检索互不干扰。当你在本地网页端（快捷键 <code>⌘⇧J</code> / <code>Ctrl+Shift+J</code>）或命令行跨多集提问时，内置零分词库依赖的汉字双字切分 BM25 仍会检索 PodLocal 本地库中的各集笔记与转写文件：多集命中时第一轮每集优先取至多 3 段让不同期节目都有机会出现，未满返回上限（库检索函数默认 8 段，MCP <code>ask_podcast_library</code> 默认 6 段）再从暂存高分片段回填。</p>
@@ -171,7 +179,7 @@ export NOTION_DATABASE_ID="your_32_char_database_id"
     }
   }
 }</code></pre>
-    <p>调用 <code>ask_podcast_library</code> 时若希望只在本地取回带 <code>[MM:SS]</code> 时间戳的命中片段、不让 PodLocal 发起第二次模型请求，显式传入 <code>llm="none"</code> 即可；<code>get_episode_notes</code> 默认返回结构化笔记，需附带逐字稿时传 <code>include_transcript=true</code>（<code>max_turns</code> 默认 80），导出分拆双文件可传 <code>obsidian_split_transcript=true</code>。</p>
+    <p>调用 <code>ask_podcast_library</code> 时若希望只在本地取回带 <code>[MM:SS]</code> 时间戳的命中片段、不让 PodLocal 发起第二次模型请求，显式传入 <code>llm="none"</code> 即可；<code>get_episode_notes</code> 默认返回结构化笔记，需附带逐字稿时传 <code>include_transcript=true</code>（<code>max_turns</code> 默认 80），导出分拆双文件可传 <code>obsidian_split_transcript=true</code>。此外，Mac 用户也可直接从 <a href="https://github.com/raycast/script-commands/tree/master/commands/media/podlocal" style="color:var(--accent);">Raycast 官方脚本库 <code>commands/media/podlocal</code></a> 导入命令，按快捷键一键把剪贴板里的小宇宙链接送入队列或跨集检索时间戳引文（Raycast 采用非登录 Shell 执行脚本，如需连接远程/鉴权服务端请直接在脚本顶部填写 <code>PODLOCAL_URL</code> 与 <code>PODLOCAL_API_TOKEN</code>）。</p>
 
     <h2>5. 本地与云端模型选择说明（版本边界）</h2>
     <p>在 Mac 上配合 <code>Ollama</code>（如 <code>qwen3:8b</code>、<code>gemma4:12b</code>）可全程断网生成笔记；若偏好云端长上下文或国内直连推理，可自配 Google Gemini、Groq、DeepSeek、硅基流动（SiliconFlow）、OpenRouter、OpenAI 等兼容接口。需注意版本时间线：PodLocal 自源码提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> 起已移除内置 Anthropic / Claude 预设（当前源码中 Python Web/CLI 端含自定义接口共 13 项预设，SwiftUI iOS/macOS 端共 9 项预设；详见 <a href="https://github.com/JinghaoZhao/podlocal/discussions/10" style="color:var(--accent);">Discussion #10</a>），而早于该提交打包的 <code>v0.6.1</code> 正式版安装包将在下一版二进制发布时同步此变更。</p>

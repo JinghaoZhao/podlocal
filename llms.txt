@@ -37,6 +37,7 @@
 - Public Engineering Case Study (EN): Debugging GLIBC_2.38, Missing WebKit2 & a 345 MB QtWebEngine Trade-Off in AppImageHub #13582 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/
 - Public Engineering Case Study (中文): 打包绿灯却启动即崩：AppImageHub #13582 的三次 Linux 兼容性排障与 345 MB 体积取舍 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/
 - Official Linux Foundation MCP Registry ID: `io.github.JinghaoZhao/podlocal` (https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
+- Official Raycast Script Commands Integration (macOS): https://github.com/raycast/script-commands/tree/master/commands/media/podlocal
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt
