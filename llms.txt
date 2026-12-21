@@ -36,8 +36,10 @@
 - Engineering Essay (中文): 三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答 — https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/
 - Public Engineering Case Study (EN): Debugging GLIBC_2.38, Missing WebKit2 & a 345 MB QtWebEngine Trade-Off in AppImageHub #13582 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/
 - Public Engineering Case Study (中文): 打包绿灯却启动即崩：AppImageHub #13582 的三次 Linux 兼容性排障与 345 MB 体积取舍 — https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/
+- Public Engineering Case Study (EN): Queue Now, Cite Later: Getting Two Local Podcast Commands Accepted Into raycast/script-commands (#1053) — https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/
+- Public Engineering Case Study (中文): 不切窗口把播客送进队列、回头按原话检索：两条脚本获 Raycast 官方脚本仓库收录的设计与非登录 Shell 边界（#1053） — https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/
 - Official Linux Foundation MCP Registry ID: `io.github.JinghaoZhao/podlocal` (https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
-- Official Raycast Script Commands Integration (macOS): https://github.com/raycast/script-commands/tree/master/commands/media/podlocal
+- Raycast Script Commands (2 commands accepted into official `raycast/script-commands` repo; add directory manually in Raycast Settings with a running PodLocal server): https://github.com/raycast/script-commands/tree/master/commands/media/podlocal
 - iPhone App & Setup Support: https://podlocal.madvincent.app/support/
 - Privacy Policy (Zero Telemetry): https://podlocal.madvincent.app/privacy/
 - Complete Reference & Technical Appendix: https://podlocal.madvincent.app/llms-full.txt

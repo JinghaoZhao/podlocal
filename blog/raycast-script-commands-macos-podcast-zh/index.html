@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>不切窗口把播客送进队列、回头按原话检索：两条脚本获 Raycast 官方脚本仓库收录的设计与非登录 Shell 边界（#1053）— PodLocal</title>
+  <meta name="description" content="公开工程案例复盘（raycast/script-commands PR #1053）：如何把 macOS 上的播客入队与带时间戳跨集原话检索拆成两条轻量脚本、修复非登录 Shell 环境变量盲区，以及手动挂载脚本目录的实际使用条件。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="不切窗口把播客送进队列、回头按原话检索：两条脚本获 Raycast 官方脚本仓库收录（#1053）" />
+  <meta property="og:description" content="拆解 send-podcast-to-podlocal.sh 与 ask-podlocal-library.sh 的双命令交互拆分、标准库 JSON 安全编码与非登录 Shell 配置边界。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "不切窗口把播客送进队列、回头按原话检索：两条脚本获 Raycast 官方脚本仓库收录的设计与非登录 Shell 边界（#1053）",
+    "datePublished": "2026-12-21",
+    "dateModified": "2026-12-21",
+    "inLanguage": "zh-CN",
+    "url": "https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/",
+    "author": {
+      "@type": "Person",
+      "name": "Jinghao Zhao",
+      "url": "https://github.com/JinghaoZhao"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.76; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(24px, 4.3vw, 34px); line-height: 1.26; letter-spacing: -0.02em; margin: 0 0 22px; }
+    h2 { font-size: 21px; margin: 38px 0 14px; letter-spacing: -0.01em; }
+    p, li { font-size: 15.8px; }
+    p { margin: 0 0 18px; }
+    ul { padding-left: 20px; margin: 0 0 20px; }
+    li { margin-bottom: 8px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .sources { margin-top: 34px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 14px; color: var(--muted); }
+    .sources a { color: var(--accent); text-decoration: none; }
+    footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../zh/"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← 全部文章</a>
+        <a href="../raycast-script-commands-non-login-shell-case-study/">English</a>
+        <a href="../../demo/">在线样稿</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">2026-12-21 · 公开工程案例 · macOS · Raycast Script Commands #1053</div>
+    <h1>不切窗口把播客送进队列、回头按原话检索：两条脚本获 Raycast 官方脚本仓库收录的设计与非登录 Shell 边界（<code>#1053</code>）</h1>
+
+    <p>平时在 Mac 上读文章或逛论坛看到一期别人推荐的播客，怎样不用切去打开播客客户端，顺手就把它丢进本地转写队列，隔几天写东西需要引用某位嘉宾的原话时，又能直接调出出处和时间戳？我没有去写一套带 Node 打包依赖的厚重插件，而是围绕本机运行的 PodLocal HTTP 接口把动作拆成两条极简脚本提交到 <a href="https://github.com/raycast/script-commands/pull/1053" style="color:var(--accent);"><code>raycast/script-commands#1053</code></a>。在补齐审核指出的非登录 Shell 环境变量配置说明后，这两条命令于 2026 年 12 月 21 日获维护者人工批准并合入 <a href="https://github.com/raycast/script-commands/commit/9af6f60032726540327f26e1e60be4c848bb78ff" style="color:var(--accent);"><code>raycast/script-commands</code> 官方脚本仓库</a>。</p>
+
+    <h2>1. 把「随手入队」与「带出处查原话」拆成两种输出形态</h2>
+    <p>收集链接和翻查资料对界面停留时间的要求完全相反：丢链接进去只求一秒内确认收到、立刻回到手头正在读的网页；而跨几十期播客查观点则需要一块能完整摊开答案与多条原话出处的面板。</p>
+    <ul>
+      <li><strong>发送单集入队（<code>send-podcast-to-podlocal.sh</code>，<code>@raycast.mode compact</code>）</strong>：优先读取输入框参数，留空时自动抓取系统剪贴板（<code>pbpaste</code>），校验 <code>http(s)://</code> 后向 <code>POST /api/jobs</code> 提交 <code>{"url": url, "llm": "auto"}</code>（超时 15 秒），在底部单行提示栏返回排队任务编号即刻收起。</li>
+      <li><strong>跨集查原话（<code>ask-podlocal-library.sh</code>，<code>@raycast.mode fullOutput</code>）</strong>：向已有本地资料库发起 <code>POST /api/ask</code>（<code>{"question": question, "llm": "auto", "top_k": 6}</code>，超时 45 秒），上方打印综合回答，下方在 <code>--- Sources ---</code> 列出最多 6 条命中来源，逐条展示节目名称、最长 160 字符的原话摘录，并在存在时间戳时一并标出 <code>[时间戳]</code>。</li>
+    </ul>
+
+    <h2>2. 用环境变量配合 Python 标准库避开 Shell 引号注入</h2>
+    <p>写 Shell 启动器脚本最容易踩的坑，是直接拿字符串拼接构造 <code>curl -d "{\"question\": \"$1\"}"</code>——只要提问里带了英文双引号、反引号，或者小宇宙、YouTube 分享链接里带了 <code>&amp;</code> 参数，轻则 JSON 解析报错，重则触发命令注入。两条脚本都通过环境变量把原始输入传进单引号封闭的 <code>python3 - &lt;&lt;'PY'</code> 标准库代码块，由 <code>json.dumps()</code> 负责序列化：</p>
+    <pre><code>PODLOCAL_URL="${PODLOCAL_URL}" PODLOCAL_API_TOKEN="${PODLOCAL_API_TOKEN}" INPUT_URL="${INPUT_URL}" python3 - &lt;&lt;'PY'
+import json, os, urllib.request
+
+base_url = os.environ["PODLOCAL_URL"].rstrip("/")
+token = os.environ.get("PODLOCAL_API_TOKEN", "").strip()
+url = os.environ["INPUT_URL"].strip()
+
+payload = json.dumps({"url": url, "llm": "auto"}).encode("utf-8")
+headers = {"Content-Type": "application/json", "Accept": "application/json"}
+if token:
+    headers["Authorization"] = f"Bearer {token}"
+req = urllib.request.Request(f"{base_url}/api/jobs", data=payload, headers=headers, method="POST")
+...</code></pre>
+
+    <h2>3. 外部代码审核抓出的盲区：Raycast 的非登录 Shell 环境</h2>
+    <p>首版脚本虽然留了 <code>PODLOCAL_URL="${PODLOCAL_URL:-http://127.0.0.1:8765}"</code> 和 <code>PODLOCAL_API_TOKEN="${PODLOCAL_API_TOKEN:-}"</code> 两个变量，却默认以为用户像平时跑终端命令一样把自定义地址写在 <code>~/.zshrc</code> 里就行。<a href="https://github.com/raycast/script-commands/pull/1053#discussion_r4895618259" style="color:var(--accent);">PR 评审意见</a>指出了一个真实落差：<strong>Raycast 在非登录 Shell（non-login shell）中执行脚本命令</strong>，用户在 <code>~/.zshrc</code> 或 <code>~/.zprofile</code> 里写的 <code>export</code> 根本不会被加载；一旦有人把 PodLocal 跑在家里另一台 Mac mini、NAS 或开启了 Bearer Token 鉴权的 Tailscale 节点上，脚本就会静默连回本机默认端口报错。</p>
+    <p>顺着这条反馈，我在两条脚本第 28–33 行和主仓库 <code>integrations/README.md</code>（<a href="https://github.com/JinghaoZhao/podlocal/commit/7a6c657" style="color:var(--accent);"><code>7a6c657</code></a>）补齐了非登录 Shell 说明，明确提示连接远端或鉴权服务时直接在本地脚本副本顶部修改默认变量。随后 Raycast 维护者 <code>@nhojb</code> <a href="https://github.com/raycast/script-commands/pull/1053#pullrequestreview-6440009515" style="color:var(--accent);">批准审核</a>并将提交 <a href="https://github.com/raycast/script-commands/commit/9af6f60032726540327f26e1e60be4c848bb78ff" style="color:var(--accent);"><code>9af6f60</code></a> 合入 <code>master</code>。</p>
+
+    <h2>4. 实际使用范围与前置条件</h2>
+    <p>需要如实区分的是：这两条命令是<strong>获 Raycast 官方脚本仓库（<code>raycast/script-commands</code>）收录</strong>，并非在 Raycast Store 扩展商店上架的独立扩展，也不会随安装 Raycast 默认内置。参照官方脚本仓库的<a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/README.md#L35-L48" style="color:var(--accent);">挂载说明</a>，实际启用只需两步：</p>
+    <ul>
+      <li>将脚本所在目录（可取自 <code>raycast/script-commands</code> 仓库下的 <code>commands/media/podlocal/</code>，或直接选本机 PodLocal 仓库里的 <code>integrations/raycast/</code>）在 <strong>Raycast Settings → Extensions → Script Commands → Add Directories</strong> 中手动添加进去。</li>
+      <li>后台保持 PodLocal 服务运行（打开苹果公证版 Mac 桌面应用，或终端运行 <code>podlocal ui</code> 监听默认 <code>127.0.0.1:8765</code>）；若指向局域网 / Tailscale 地址，在本地脚本第 32–33 行填好地址与可选 Token 即可。</li>
+    </ul>
+
+    <div class="sources">
+      <strong>公开可核验记录</strong><br />
+      · PR 与审核记录：<a href="https://github.com/raycast/script-commands/pull/1053">raycast/script-commands#1053</a>（<a href="https://github.com/raycast/script-commands/pull/1053#pullrequestreview-6440009515">@nhojb 批准页</a>）<br />
+      · 合入 <code>master</code> 提交：<a href="https://github.com/raycast/script-commands/commit/9af6f60032726540327f26e1e60be4c848bb78ff">9af6f6003272</a><br />
+      · 发送单集脚本：<a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/commands/media/podlocal/send-podcast-to-podlocal.sh#L60-L78">commands/media/podlocal/send-podcast-to-podlocal.sh#L60-L78</a><br />
+      · 跨集提问脚本：<a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/commands/media/podlocal/ask-podlocal-library.sh#L52-L83">commands/media/podlocal/ask-podlocal-library.sh#L52-L83</a><br />
+      · 官方脚本目录添加说明：<a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/README.md#L35-L48">raycast/script-commands README.md#L35-L48</a>
+    </div>
+
+    <footer>
+      <span>作者：<a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT 开源协议</span>
+      <div class="nav-links">
+        <a href="../">全部技术文章</a>
+        <a href="../feed.xml">Atom / RSS</a>
+        <a href="../../demo/">在线样稿</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

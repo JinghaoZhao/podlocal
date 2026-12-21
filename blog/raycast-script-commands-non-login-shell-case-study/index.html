@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Queue Now, Cite Later: Two Local Podcast Commands Accepted Into raycast/script-commands (#1053) — PodLocal</title>
+  <meta name="description" content="Public engineering case study from raycast/script-commands PR #1053: splitting macOS podcast capture and timestamp-cited library Q&amp;A into two bounded shell commands, fixing non-login shell env-var pitfalls, and manual setup scope." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Queue Now, Cite Later: Two Local Podcast Commands Accepted Into raycast/script-commands (#1053)" />
+  <meta property="og:description" content="Splitting macOS podcast queueing and cited library Q&amp;A into two bounded Raycast Script Commands, and catching non-login shell environment traps during review." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Queue Now, Cite Later: Two Local Podcast Commands Accepted Into raycast/script-commands (#1053)",
+    "datePublished": "2026-12-21",
+    "dateModified": "2026-12-21",
+    "inLanguage": "en",
+    "url": "https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/",
+    "author": {
+      "@type": "Person",
+      "name": "Jinghao Zhao",
+      "url": "https://github.com/JinghaoZhao"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #4b5563; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #b8c7d6; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.75; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .meta { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    h1 { font-size: clamp(25px, 4.4vw, 36px); line-height: 1.22; letter-spacing: -0.022em; margin: 0 0 22px; }
+    h2 { font-size: 21.5px; margin: 38px 0 14px; letter-spacing: -0.015em; }
+    p, li { font-size: 16px; }
+    p { margin: 0 0 18px; }
+    ul { padding-left: 20px; margin: 0 0 20px; }
+    li { margin-bottom: 8px; }
+    pre { background: #0f172a; color: #f1f5f9; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 18px 0 24px; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .sources { margin-top: 34px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 14px; color: var(--muted); }
+    .sources a { color: var(--accent); text-decoration: none; }
+    footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">← All Notes</a>
+        <a href="../raycast-script-commands-macos-podcast-zh/">中文版</a>
+        <a href="../../demo/">Live Demo</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <div class="meta">2026-12-21 · Public Engineering Case Study · macOS · Raycast Script Commands #1053</div>
+    <h1>Queue Now, Cite Later: Getting Two Local Podcast Commands Accepted Into <code>raycast/script-commands</code> (#1053)</h1>
+
+    <p>How can a Mac listener drop an episode link they come across while reading into a local processing queue without switching to a podcast app—and days later retrieve the exact quote and timestamp while writing? Instead of building a heavy Node/React launcher bundle, we split the interaction into two bounded shell scripts backed by PodLocal's local HTTP server, submitted them in <a href="https://github.com/raycast/script-commands/pull/1053" style="color:var(--accent);"><code>raycast/script-commands#1053</code></a>, fixed a non-login shell environment pitfall caught during code review, and had both commands accepted and merged into the official <a href="https://github.com/raycast/script-commands/commit/9af6f60032726540327f26e1e60be4c848bb78ff" style="color:var(--accent);"><code>raycast/script-commands</code></a> repository on December 21, 2026.</p>
+
+    <h2>1. Splitting Capture and Retrieval Into Two Bounded Modes</h2>
+    <p>Podcast capture and podcast retrieval have opposite UI latency profiles. Queueing a link should take under a second and disappear immediately; querying a multi-episode transcript archive needs a readable multi-line pane showing both the synthesized answer and verifiable source quotes.</p>
+    <ul>
+      <li><strong>Capture (<code>send-podcast-to-podlocal.sh</code>, <code>@raycast.mode compact</code>)</strong>: Accepts an optional URL argument or falls back to <code>pbpaste</code>, validates the <code>http(s)://</code> scheme, and posts <code>{"url": url, "llm": "auto"}</code> to <code>POST /api/jobs</code> with a 15-second timeout, returning a single toast line with the queued job ID.</li>
+      <li><strong>Cited Retrieval (<code>ask-podlocal-library.sh</code>, <code>@raycast.mode fullOutput</code>)</strong>: Posts <code>{"question": question, "llm": "auto", "top_k": 6}</code> to <code>POST /api/ask</code> with a 45-second timeout, prints the answer, and formats up to six <code>--- Sources ---</code> bullets listing the episode title, quote excerpt (trimmed to 160 characters), and <code>[timestamp]</code> when available.</li>
+    </ul>
+
+    <h2>2. Avoiding Shell-Quoting Injection With Environment-Passed Stdlib Python</h2>
+    <p>A classic bug in Bash launcher scripts is building JSON payloads via string interpolation (<code>curl -d "{\"question\": \"$1\"}"</code>), which breaks or risks command injection whenever a user's question contains double quotes, backticks, CJK punctuation, or query-string ampersands (<code>&amp;</code>). Both scripts pass untrusted inputs strictly through environment variables into an inline <code>python3 - &lt;&lt;'PY'</code> block using single-quoted heredocs and <code>json.dumps()</code>:</p>
+    <pre><code>PODLOCAL_URL="${PODLOCAL_URL}" PODLOCAL_API_TOKEN="${PODLOCAL_API_TOKEN}" QUESTION="${QUESTION}" python3 - &lt;&lt;'PY'
+import json, os, urllib.request
+
+base_url = os.environ["PODLOCAL_URL"].rstrip("/")
+token = os.environ.get("PODLOCAL_API_TOKEN", "").strip()
+question = os.environ["QUESTION"].strip()
+
+payload = json.dumps({"question": question, "llm": "auto", "top_k": 6}).encode("utf-8")
+headers = {"Content-Type": "application/json", "Accept": "application/json"}
+if token:
+    headers["Authorization"] = f"Bearer {token}"
+...</code></pre>
+
+    <h2>3. What Code Review Caught: Raycast's Non-Login Shell Environment</h2>
+    <p>In our initial submission, both scripts read <code>PODLOCAL_URL="${PODLOCAL_URL:-http://127.0.0.1:8765}"</code> and <code>PODLOCAL_API_TOKEN="${PODLOCAL_API_TOKEN:-}"</code> without explaining where a user connecting to a LAN, NAS, or Tailscale server should set them. Automated review on <a href="https://github.com/raycast/script-commands/pull/1053#discussion_r4895618259" style="color:var(--accent);"><code>#1053</code></a> flagged a real macOS usability trap: <strong>Raycast runs script commands in a non-login shell</strong>, meaning <code>export PODLOCAL_URL=...</code> lines placed in <code>~/.zshrc</code> or <code>~/.zprofile</code> are never loaded when the script executes from the launcher.</p>
+    <p>We updated both scripts and PodLocal's <code>integrations/README.md</code> (<a href="https://github.com/JinghaoZhao/podlocal/commit/7a6c657" style="color:var(--accent);"><code>7a6c657</code></a>) to document explicit in-script configuration at lines 28–33 of the local script copy whenever pointing away from <code>http://127.0.0.1:8765</code> or enabling Bearer token authentication. Raycast maintainer <code>@nhojb</code> <a href="https://github.com/raycast/script-commands/pull/1053#pullrequestreview-6440009515" style="color:var(--accent);">approved</a> and merged the PR into <code>master</code> at commit <a href="https://github.com/raycast/script-commands/commit/9af6f60032726540327f26e1e60be4c848bb78ff" style="color:var(--accent);"><code>9af6f60</code></a>.</p>
+
+    <h2>4. Honest Scope &amp; Setup Requirements</h2>
+    <p>Being accepted into the official <code>raycast/script-commands</code> repository is distinct from publishing a pre-bundled extension in the Raycast Store—these scripts are not pre-installed in Raycast by default. Per the upstream <a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/README.md#L35-L48" style="color:var(--accent);"><code>raycast/script-commands</code> installation guide</a>:</p>
+    <ul>
+      <li>Clone or download the script folder (either <code>commands/media/podlocal/</code> from <code>raycast/script-commands</code> or <code>integrations/raycast/</code> inside a local PodLocal checkout) and register that folder under <strong>Raycast Settings → Extensions → Script Commands → Add Directories</strong>.</li>
+      <li>Keep a PodLocal HTTP service running locally (via the notarized macOS desktop app or <code>podlocal ui</code> on <code>127.0.0.1:8765</code>) or edit <code>PODLOCAL_URL</code> / <code>PODLOCAL_API_TOKEN</code> at the top of your local script copy for a LAN/Tailscale host.</li>
+    </ul>
+
+    <div class="sources">
+      <strong>Verifiable Public Sources</strong><br />
+      · Pull Request &amp; Review History: <a href="https://github.com/raycast/script-commands/pull/1053">raycast/script-commands#1053</a> (<a href="https://github.com/raycast/script-commands/pull/1053#pullrequestreview-6440009515">approval review</a>)<br />
+      · Merged Commit on <code>master</code>: <a href="https://github.com/raycast/script-commands/commit/9af6f60032726540327f26e1e60be4c848bb78ff">9af6f6003272</a><br />
+      · Queue Command Source: <a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/commands/media/podlocal/send-podcast-to-podlocal.sh#L60-L78">commands/media/podlocal/send-podcast-to-podlocal.sh#L60-L78</a><br />
+      · Cited Retrieval Source: <a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/commands/media/podlocal/ask-podlocal-library.sh#L52-L83">commands/media/podlocal/ask-podlocal-library.sh#L52-L83</a><br />
+      · Upstream Directory Setup Rules: <a href="https://github.com/raycast/script-commands/blob/9af6f60032726540327f26e1e60be4c848bb78ff/README.md#L35-L48">raycast/script-commands README.md#L35-L48</a>
+    </div>
+
+    <footer>
+      <span>By <a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT Open Source</span>
+      <div class="nav-links">
+        <a href="../">All Engineering Notes</a>
+        <a href="../feed.xml">Atom / RSS</a>
+        <a href="../../demo/">Live Demo</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

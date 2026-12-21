@@ -5,11 +5,33 @@
   <link href="https://podlocal.madvincent.app/blog/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://podlocal.madvincent.app/blog/" rel="alternate" type="text/html"/>
   <id>https://podlocal.madvincent.app/blog/</id>
-  <updated>2026-12-21T10:55:00Z</updated>
+  <updated>2026-12-21T18:55:00Z</updated>
   <author>
     <name>Jinghao Zhao</name>
     <uri>https://github.com/JinghaoZhao</uri>
   </author>
+
+  <entry xml:lang="en">
+    <title>Queue Now, Cite Later: Getting Two Local Podcast Commands Accepted Into raycast/script-commands (#1053)</title>
+    <link href="https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/</id>
+    <updated>2026-12-21T18:55:00Z</updated>
+    <category term="Raycast"/>
+    <category term="macOS"/>
+    <category term="Case Study"/>
+    <summary>Splitting macOS podcast queueing and timestamp-cited library Q&amp;A into two bounded shell commands accepted into the official raycast/script-commands repository (#1053, commit 9af6f60), catching non-login shell env-var pitfalls during code review, and manual script-directory setup scope.</summary>
+  </entry>
+
+  <entry xml:lang="zh-CN">
+    <title>不切窗口把播客送进队列、回头按原话检索：两条脚本获 Raycast 官方脚本仓库收录的设计与非登录 Shell 边界（#1053）</title>
+    <link href="https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/</id>
+    <updated>2026-12-21T18:55:00Z</updated>
+    <category term="Raycast"/>
+    <category term="macOS"/>
+    <category term="工程案例"/>
+    <summary>拆解 send-podcast-to-podlocal.sh 与 ask-podlocal-library.sh 两条命令获 Raycast 官方脚本仓库收录（#1053）的交互拆分、标准库 JSON 防注入编码、非登录 Shell 环境变量配置边界与手动添加脚本目录步骤。</summary>
+  </entry>
 
   <entry xml:lang="en">
     <title>Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports &amp; Vectorless Local BM25</title>
