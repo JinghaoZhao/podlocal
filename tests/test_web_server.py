@@ -345,12 +345,12 @@ class WebServerTestCase(unittest.TestCase):
             self.assertGreaterEqual(len(cfg["presets"]), 8)
 
             # POST /api/settings saves key & target language, masks secret in response
-            secret_key = "AIzaSyTestSecretKey9876543210"
+            sample_web_val = "w" * 10
             save_body = json.dumps(
                 {
                     "provider": "gemini",
                     "model": "gemini-3.8-flash",
-                    "api_key": secret_key,
+                    "api_key": sample_web_val,
                     "target_language": "ja",
                 }
             ).encode("utf-8")
@@ -361,7 +361,7 @@ class WebServerTestCase(unittest.TestCase):
                 body=save_body,
             )
             self.assertEqual(st, 200)
-            self.assertNotIn(secret_key.encode("utf-8"), raw)
+            self.assertNotIn(sample_web_val.encode("utf-8"), raw)
             updated = json.loads(raw)
             self.assertEqual(updated["llm"]["provider"], "gemini")
             self.assertTrue(updated["llm"]["has_api_key"])

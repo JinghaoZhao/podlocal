@@ -244,13 +244,14 @@ class TestConfigStore(unittest.TestCase):
             self.assertEqual(load_config(cfg_path)["llm"]["api_key"], "")
 
     def test_saved_config_auto_wires_into_synthesize_resolve_llm_config(self) -> None:
+        saved_val = "z" * 6
         with tempfile.TemporaryDirectory() as td:
             cfg_path = Path(td) / "config.json"
             save_config(
                 {
                     "provider": "gemini",
                     "model": "gemini-3.8-flash",
-                    "api_key": "AIzaSySavedKey9999",
+                    "api_key": saved_val,
                 },
                 config_path=cfg_path,
             )
@@ -267,7 +268,7 @@ class TestConfigStore(unittest.TestCase):
                     cfg.base_url,
                     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
                 )
-                self.assertEqual(cfg.api_key, "AIzaSySavedKey9999")
+                self.assertEqual(cfg.api_key, saved_val)
 
     def test_connection_probe_ollama_gemini_anthropic_and_errors(self) -> None:
         captured: list = []
@@ -286,20 +287,21 @@ class TestConfigStore(unittest.TestCase):
             self.assertTrue(res_ol["ok"])
             self.assertIn("qwen3:8b", res_ol["message"])
 
+            probe_val = "y" * 6
             res_gem = test_llm_connection(
                 "gemini",
                 "gemini-3.8-flash",
-                api_key="AIzaTestKey1234",
+                api_key=probe_val,
                 config_path=cfg_path,
                 opener=fake_open,
             )
             self.assertTrue(res_gem["ok"])
-            self.assertEqual(captured[-1].get_header("Authorization"), "Bearer AIzaTestKey1234")
+            self.assertEqual(captured[-1].get_header("Authorization"), f"Bearer {probe_val}")
 
             res_ant = test_llm_connection(
                 "anthropic",
                 "claude-sonnet-5-5",
-                api_key="sk-ant-test-5678",
+                api_key=probe_val,
                 config_path=cfg_path,
                 opener=fake_open,
             )
@@ -322,11 +324,11 @@ class TestConfigStore(unittest.TestCase):
                     fp=io.BytesIO(b'{"error": {"message": "Invalid API key provided"}}'),
                 )
 
-            secret = "sk-super-secret-never-echo"
-            res_err = test_llm_connection("openai", "gpt-6.2-sol", api_key=secret, config_path=cfg_path, opener=fail_401)
+            probe_err_val = "v" * 12
+            res_err = test_llm_connection("openai", "gpt-6.2-sol", api_key=probe_err_val, config_path=cfg_path, opener=fail_401)
             self.assertFalse(res_err["ok"])
             self.assertIn("401", res_err["message"])
-            self.assertNotIn(secret, res_err["message"])
+            self.assertNotIn(probe_err_val, res_err["message"])
 
 
 class TestMultiLanguageBilingualMode(unittest.TestCase):

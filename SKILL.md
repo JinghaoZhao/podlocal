@@ -14,7 +14,7 @@ Run a complete, local-first podcast knowledge pipeline on Apple Silicon Macs wit
 Podcast URL / Audio
   ─▶ 1. Ingest metadata, shownotes & audio (stdlib Python)
   ─▶ 2. Diarize & transcribe locally (Senko CoreML + MLX Qwen3-ASR, ~75× RT)
-  ─▶ 3. Proofread, translate (EN→ZH when applicable) & synthesize notes (Agent OR Ollama/OpenAI/Anthropic)
+  ─▶ 3. Proofread, translate (EN→ZH when applicable) & synthesize notes (Agent OR local Ollama / OpenAI-compatible providers)
   ─▶ 4. Export to Obsidian, Notion (MCP/REST), SRT/VTT, Standalone HTML, or Interactive Web Reader
 ```
 

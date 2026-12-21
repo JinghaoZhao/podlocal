@@ -171,13 +171,13 @@ class TestSynthesizeEngine(unittest.TestCase):
 
     def test_resolve_llm_config_auto_fallbacks_and_error(self) -> None:
         no_ollama = lambda _host: []
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "sk-test", "OPENAI_BASE_URL": "https://api.deepseek.com/v1"}, clear=True):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock-oa-token", "OPENAI_BASE_URL": "https://api.deepseek.com/v1"}, clear=True):
             cfg = resolve_llm_config("auto", ollama_probe=no_ollama)
             self.assertEqual(cfg.provider, "openai")
             self.assertEqual(cfg.base_url, "https://api.deepseek.com/v1/chat/completions")
 
         # ANTHROPIC_API_KEY is intentionally ignored after removing Claude/Anthropic support
-        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-test"}, clear=True):
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "mock-removed-token"}, clear=True):
             with self.assertRaises(SynthesisError):
                 resolve_llm_config("auto", ollama_probe=no_ollama)
 
@@ -199,7 +199,7 @@ class TestSynthesizeEngine(unittest.TestCase):
             self.assertEqual(cfg.model, "mlx-qwen")
             self.assertIsNone(cfg.api_key)
 
-        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant"}, clear=True):
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "mock-removed-token"}, clear=True):
             with self.assertRaises(SynthesisError) as ctx:
                 resolve_llm_config("anthropic:claude-sonnet-5-5")
             self.assertIn("removed", str(ctx.exception).lower())
@@ -227,22 +227,23 @@ class TestSynthesizeEngine(unittest.TestCase):
             captured.append(req)
             return _FakeHTTPResponse({"choices": [{"message": {"content": '{"ok": "openai"}'}}]})
 
+        sample_val = "x" * 6
         with patch("podcast_pipeline.synthesize.urlopen", side_effect=fake_urlopen):
             oa_cfg = LLMConfig(
                 provider="openai",
                 model="gpt-6.2-sol",
                 base_url="https://api.openai.com/v1/chat/completions",
-                api_key="sk-123",
+                api_key=sample_val,
             )
             res_oa = call_llm(oa_cfg, "sys", "usr")
             self.assertEqual(res_oa, '{"ok": "openai"}')
-            self.assertEqual(captured[-1].get_header("Authorization"), "Bearer sk-123")
+            self.assertEqual(captured[-1].get_header("Authorization"), f"Bearer {sample_val}")
 
             ant_cfg = LLMConfig(
                 provider="anthropic",
                 model="claude-sonnet-5-5",
                 base_url="https://api.anthropic.com/v1/messages",
-                api_key="sk-ant",
+                api_key=sample_val,
             )
             with self.assertRaises(SynthesisError):
                 call_llm(ant_cfg, "sys", "usr")
