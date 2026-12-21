@@ -10,8 +10,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
 [![Platform: macOS · Linux · Docker · iOS](https://img.shields.io/badge/Platform-macOS_App_%C2%B7_Linux%2FWin_Docker_%C2%B7_iOS-111827?style=flat-square&logo=apple&logoColor=white)](#download--run)
 [![Local ASR: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#local-apple-silicon-performance)
-[![AI: 14 Platforms](https://img.shields.io/badge/AI_Providers-14_Platforms_(Free_Ollama%2FGemini%2FGroq)-0EA5E9?style=flat-square)](#14-ai-platforms--visual-settings-setup)
+[![AI: Local Ollama & OpenAI-Compatible](https://img.shields.io/badge/AI_Providers-Local_Ollama_%2B_OpenAI--Compatible-0EA5E9?style=flat-square)](#visual-ai-provider-setup)
 [![iOS TestFlight Beta](https://img.shields.io/badge/iOS_Beta-Join_TestFlight-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
+[![Official Raycast Script Commands](https://img.shields.io/badge/Raycast-Official_Script_Commands-FF6363?style=flat-square&logo=raycast&logoColor=white)](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal)
 [![Featured in: open-source-mac-os-apps (52k★)](https://img.shields.io/badge/Featured_in-open--source--mac--os--apps_(52k★)-10B981?style=flat-square&logo=apple)](https://github.com/serhii-londar/open-source-mac-os-apps)
 [![Companion skill in: agentic-awesome-skills (51k★)](https://img.shields.io/badge/Companion_skill_in-agentic--awesome--skills_(51k★)-059669?style=flat-square&logo=github)](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills/podcast-local-notes/SKILL.md)
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.JinghaoZhao%2Fpodlocal-4F46E5?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
@@ -34,7 +35,7 @@
 
 - **Native Compiled Installers (Zero Browser Popups, Zero Gatekeeper Warnings)**: Apple-notarized Universal SwiftUI **`PodLocal-macOS-Universal.dmg`** (`arm64 + x86_64`), **Windows x64** (`PodLocal-Windows-x64-Setup.exe`), **Linux x86_64** (`PodLocal-x86_64.AppImage` & `.deb` with bundled Qt6), **macOS + iOS/iPadOS TestFlight** ([**Join Public Beta →**](https://testflight.apple.com/join/AHvpt3Fr)), 1-line `install.sh`, zero-clone `uvx`, and multi-arch **Docker** (`linux/amd64` + `linux/arm64` + `--profile ollama`).
 - **Zero-Token Diarization Everywhere**: CoreML **Senko** on Apple Silicon + **sherpa-onnx** (Pyannote 3.0 ONNX + 3D-Speaker ERes2Net) on Linux/Windows/Docker — zero `HF_TOKEN`, zero gated approvals.
-- **Raycast & Apple Shortcuts**: Capture any podcast URL or query your entire library straight from Raycast (`integrations/raycast/`) or Siri / Apple Shortcuts.
+- **Raycast & Apple Shortcuts**: Merged into the [**official `raycast/script-commands` catalog (`commands/media/podlocal`)**](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal) (also mirrored in `integrations/raycast/`) plus Siri / Apple Shortcuts so you can queue any podcast URL or query your entire library in one hotkey.
 - **Built-in Podcast Search & Universal Inputs**: Discover any show via Apple iTunes right inside PodLocal (`🔍 Discover` or `podlocal search`), subscribe via RSS / OPML auto-watch (`podlocal watch`), or paste links from **Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Podbean, Castbox, Transistor, Buzzsprout, Snipd, YouTube, Xiaoyuzhou, RSS, and local audio**.
 - **Visual AI Provider Setup (`⚙️ Settings` / `⌘,`)**: 1-click presets & direct API key links across **13 Web/CLI presets (including Custom; 9 in native iOS/macOS)** — **Ollama (Free Local), Google Gemini (Free Tier), Groq (Ultra-Fast Free Tier), OpenRouter (450+ models), OpenAI, xAI Grok, Together AI, Mistral AI, DeepSeek, SiliconFlow, LM Studio, vLLM/MLX-LM/llama.cpp, and Custom** — with live **`Test Connection`** and masked `0600` local storage (`~/.podlocal/config.json`). *(PodLocal removed built-in Anthropic / Claude presets from source starting at commit `366e3c7`; the pre-compiled `v0.6.1` release binaries predated this change.)*
 - **Universal 9-Language Bilingual Mode (`--target-lang`)**: Optional side-by-side translation to **English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português**, or clean **Monolingual (`none`)** — ideal for international podcast research and language immersion.
@@ -73,7 +74,7 @@
 | **Pricing** | **Free & Open Source (MIT, local processing)** | \$9.90–\$19.90/mo | \$11.99/mo | Free / Pro one-time |
 | **Local Transcription** | **75× RT Apple Silicon MLX + CoreML** · `faster-whisper` on Linux/Win · On-device Apple Speech on iOS | Cloud only | Cloud only | Local Whisper (macOS) |
 | **Zero-`HF_TOKEN` Speaker Diarization** | **Yes** (CoreML Senko + `sherpa-onnx`) | Cloud | Cloud | Pro tier |
-| **AI Notes & Q&A Privacy** | **100% local via Ollama/LM Studio** on Mac/Linux/Docker (or BYO key across 14 providers on iPhone/desktop) | Cloud | Cloud | Basic summary |
+| **AI Notes & Q&A Privacy** | **100% local via Ollama/LM Studio** on Mac/Linux/Docker (or BYO key across OpenAI-compatible providers on iPhone/desktop) | Cloud | Cloud | Basic summary |
 | **Cross-Episode Library RAG (`⌘⇧J`)** | **Built-in** (offline BM25 + LLM, clickable `[MM:SS]` audio jump) | Limited | Partial | No |
 | **9-Language Bilingual Notes** | **Built-in** (side-by-side EN/中文/JA/KO/ES/FR/DE/PT) | EN ↔ ZH focus | No | Translation only |
 | **PKM & Study Exports** | **11 formats** (Obsidian, Notion, Readwise, Logseq, Tana, Anki, SRT/VTT, HTML, JSON) | Notion / Readwise | Readwise / Notion / Obsidian | Text / SRT / VTT |
@@ -156,7 +157,7 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
 - **Built-in Discovery**: Live Apple iTunes podcast search (`🔍 Discover` in Web UI or `podlocal search "Acquired"`) + browse & process any episode directly from its RSS feed.
 - **Direct Episode URLs**: **Apple Podcasts**, **Spotify** (oEmbed → RSS), **Overcast** (`overcast.fm/+...`), **Pocket Casts** (`pca.st/...`), **Castro**, **Substack Podcasts**, **Podbean**, **Castbox**, **Transistor.fm**, **Buzzsprout**, **Snipd** (`share.snipd.com/...`), **YouTube** (`yt-dlp`), **Xiaoyuzhou (小宇宙)**, **RSS / Atom**, **OPML**, **any web page with JSON-LD `PodcastEpisode` / `<audio>` / `og:audio`**, and local audio files (`.mp3`, `.m4a`, `.wav`, `.flac`, `.ogg`, `.opus`, `.mp4`).
 - **1-Click Browser Capture (Bookmarklet)**: Open **"+ Add Podcast"** in `podlocal ui` and drag **`🎙️ Send to PodLocal`** onto your bookmarks bar to capture any episode page with `/?add=<url>`.
-- **Raycast & Apple Shortcuts (`integrations/`)**: Queue any clipboard/Share-Sheet podcast URL (`podlocal-capture.sh`) or query **Ask Your Library** (`podlocal-ask.sh`) straight from Raycast or iOS/macOS Apple Shortcuts — see [integrations/README.md](integrations/README.md).
+- **Official Raycast Script Commands & Apple Shortcuts**: Queue any clipboard/Share-Sheet podcast URL (`send-podcast-to-podlocal.sh`) or query **Ask Your Library** (`ask-podlocal-library.sh`) straight from the [**official `raycast/script-commands` catalog**](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal) or iOS/macOS Apple Shortcuts — see [integrations/README.md](integrations/README.md).
 
 ### 11 Export Targets (`--export` / Web UI Export Dropdown)
 

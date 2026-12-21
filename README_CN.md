@@ -10,8 +10,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
 [![Platform: macOS · Linux · Docker · iOS](https://img.shields.io/badge/Platform-macOS_App_%C2%B7_Linux%2FWin_Docker_%C2%B7_iOS-111827?style=flat-square&logo=apple&logoColor=white)](#下载与运行)
 [![Local ASR: MLX + CoreML + faster-whisper](https://img.shields.io/badge/Local_ASR-MLX_%2B_CoreML_%C2%B7_faster--whisper-7C3AED?style=flat-square)](#apple-silicon-本地性能实测)
-[![AI: 14 Platforms](https://img.shields.io/badge/AI_Providers-14_家平台_(免费_Ollama%2FGemini%2FDeepSeek%2F硅基流动)-0EA5E9?style=flat-square)](#14-家-ai-平台可视化一键配置)
+[![AI: 本地 Ollama 与 OpenAI 兼容平台](https://img.shields.io/badge/AI_Providers-本地_Ollama_%2B_OpenAI_兼容平台-0EA5E9?style=flat-square)](#可视化-ai-平台一键配置)
 [![iOS TestFlight 公测](https://img.shields.io/badge/iOS_公测-加入_TestFlight-007AFF?style=flat-square&logo=apple&logoColor=white)](https://testflight.apple.com/join/AHvpt3Fr)
+[![Raycast 官方脚本库收录](https://img.shields.io/badge/Raycast-官方_Script_Commands-FF6363?style=flat-square&logo=raycast&logoColor=white)](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal)
 [![Featured in: open-source-mac-os-apps (52k★)](https://img.shields.io/badge/Featured_in-open--source--mac--os--apps_(52k★)-10B981?style=flat-square&logo=apple)](https://github.com/serhii-londar/open-source-mac-os-apps)
 [![Featured in: agentic-awesome-skills (51k★)](https://img.shields.io/badge/Featured_in-agentic--awesome--skills_(51k★)-059669?style=flat-square&logo=github)](https://github.com/sickn33/agentic-awesome-skills/blob/main/skills/podcast-local-notes/SKILL.md)
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.JinghaoZhao%2Fpodlocal-4F46E5?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal)
@@ -34,7 +35,7 @@
 
 - **全平台原生独立安装包（零安全拦截、不弹浏览器）**：提供苹果开发者公证的通用版 **`PodLocal-macOS-Universal.dmg`**（Apple Silicon + Intel）、**Windows `.exe`**、**Linux `.AppImage` / `.deb`**（内置 Qt6）、**iOS / macOS TestFlight 公测**（[**立即加入 →**](https://testflight.apple.com/join/AHvpt3Fr)）、一行 `install.sh`、零克隆 `uvx` 与多架构 **Docker**（`linux/amd64` + `linux/arm64` + `--profile ollama`）。
 - **全平台零 Token 说话人分离**：Apple Silicon 原生 CoreML **Senko** + Linux/Windows/Docker 端 **sherpa-onnx**（Pyannote 3.0 ONNX + 3D-Speaker ERes2Net），全程零 `HF_TOKEN`。
-- **Raycast & Apple Shortcuts 集成**：支持通过 Raycast Script Commands（`integrations/raycast/`）或 Siri 快捷指令一键收录播客或向播客库提问。
+- **Raycast 官方脚本库收录 & Apple Shortcuts 集成**：已正式合入 [**Raycast 官方 `raycast/script-commands` 仓库（`commands/media/podlocal`）**](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal)（仓库内亦保留 `integrations/raycast/`），配合 Siri 快捷指令可一键收录播客或跨全库检索带时间戳原话。
 - **内置播客搜索 + 全平台输入**：在界面内直接搜索全球与中文播客（`🔍 Discover` 或 `podlocal search "硅谷101"`）、导入 OPML 开启 `podlocal watch` 自动追更，同时支持 **小宇宙、Apple Podcasts、Spotify、Overcast、Pocket Casts、Castro、Substack、Podbean、Castbox、Transistor、Buzzsprout、Snipd、YouTube、RSS 及本地音频**。
 - **可视化 AI 平台一键配置（`⚙️ Settings` / `⌘,`）**：无需手改环境变量，点选即可切换 **Ollama（免费本地）、DeepSeek、硅基流动 SiliconFlow（国内友好免费额度）、Google Gemini（免费额度）、Groq、OpenRouter（450+ 模型）、OpenAI、xAI (Grok)、Together AI、Mistral、LM Studio、vLLM/MLX-LM、自定义接口**（Web/CLI 端含自定义接口共 13 项预设，iOS/macOS 原生端共 9 项预设），内置免费 Key 申请入口与 **实时「测试连接」**。（*注：PodLocal 从源码提交 `366e3c7` 起移除内置 Claude 预设；`v0.6.1` 正式版发布早于此变更。*）
 - **9 种语言通用双语精读（`--target-lang`）**：英文播客自动呈现 Podwise 标志性的 **紫底 `purple_bg` 中英双语对照**，同样支持翻译为 **日本語、한국어、Español、Français、Deutsch、Português、English** 或纯单语模式（`none`）。
