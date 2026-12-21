@@ -4,9 +4,9 @@ Capture any podcast episode from anywhere on macOS or iOS — Apple Podcasts, Sp
 
 ---
 
-## 1. Raycast Script Commands (macOS — Merged in Official `raycast/script-commands`)
+## 1. Raycast Script Commands (macOS — Two Commands Accepted Into `raycast/script-commands`)
 
-PodLocal's Raycast Script Commands are available directly in the [**official `raycast/script-commands` repository (`commands/media/podlocal`)**](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal) (`send-podcast-to-podlocal.sh` & `ask-podlocal-library.sh`), and are also mirrored locally in [`integrations/raycast/`](./raycast/):
+Two script commands (`send-podcast-to-podlocal.sh` & `ask-podlocal-library.sh`) are accepted in the [**official `raycast/script-commands` repository (`commands/media/podlocal`)**](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal) (note: these are script commands requiring manual directory setup in Raycast Settings and a running PodLocal server, not a pre-installed default or Raycast Store extension) and are mirrored locally in [`integrations/raycast/`](./raycast/):
 
 | Script | What it does |
 | --- | --- |

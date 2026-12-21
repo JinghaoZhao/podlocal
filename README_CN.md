@@ -35,7 +35,7 @@
 
 - **全平台原生独立安装包（零安全拦截、不弹浏览器）**：提供苹果开发者公证的通用版 **`PodLocal-macOS-Universal.dmg`**（Apple Silicon + Intel）、**Windows `.exe`**、**Linux `.AppImage` / `.deb`**（内置 Qt6）、**iOS / macOS TestFlight 公测**（[**立即加入 →**](https://testflight.apple.com/join/AHvpt3Fr)）、一行 `install.sh`、零克隆 `uvx` 与多架构 **Docker**（`linux/amd64` + `linux/arm64` + `--profile ollama`）。
 - **全平台零 Token 说话人分离**：Apple Silicon 原生 CoreML **Senko** + Linux/Windows/Docker 端 **sherpa-onnx**（Pyannote 3.0 ONNX + 3D-Speaker ERes2Net），全程零 `HF_TOKEN`。
-- **Raycast 官方脚本库收录 & Apple Shortcuts 集成**：已正式合入 [**Raycast 官方 `raycast/script-commands` 仓库（`commands/media/podlocal`）**](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal)（仓库内亦保留 `integrations/raycast/`），配合 Siri 快捷指令可一键收录播客或跨全库检索带时间戳原话。
+- **Raycast 官方脚本仓库收录 & Apple Shortcuts 集成**：两条脚本命令已获 [**Raycast 官方 `raycast/script-commands` 仓库收录（`commands/media/podlocal`）**](https://github.com/raycast/script-commands/tree/master/commands/media/podlocal)（在 Raycast 设置中手动添加脚本目录并运行 `podlocal ui` 服务即可使用，本仓亦保留 `integrations/raycast/`），配合 Siri 快捷指令可一键入队或跨全库检索原话。
 - **内置播客搜索 + 全平台输入**：在界面内直接搜索全球与中文播客（`🔍 Discover` 或 `podlocal search "硅谷101"`）、导入 OPML 开启 `podlocal watch` 自动追更，同时支持 **小宇宙、Apple Podcasts、Spotify、Overcast、Pocket Casts、Castro、Substack、Podbean、Castbox、Transistor、Buzzsprout、Snipd、YouTube、RSS 及本地音频**。
 - **可视化 AI 平台一键配置（`⚙️ Settings` / `⌘,`）**：无需手改环境变量，点选即可切换 **Ollama（免费本地）、DeepSeek、硅基流动 SiliconFlow（国内友好免费额度）、Google Gemini（免费额度）、Groq、OpenRouter（450+ 模型）、OpenAI、xAI (Grok)、Together AI、Mistral、LM Studio、vLLM/MLX-LM、自定义接口**（Web/CLI 端含自定义接口共 13 项预设，iOS/macOS 原生端共 9 项预设），内置免费 Key 申请入口与 **实时「测试连接」**。（*注：PodLocal 从源码提交 `366e3c7` 起移除内置 Claude 预设；`v0.6.1` 正式版发布早于此变更。*）
 - **9 种语言通用双语精读（`--target-lang`）**：英文播客自动呈现 Podwise 标志性的 **紫底 `purple_bg` 中英双语对照**，同样支持翻译为 **日本語、한국어、Español、Français、Deutsch、Português、English** 或纯单语模式（`none`）。
@@ -190,6 +190,7 @@ PodLocal 原生内置零依赖 **Model Context Protocol (MCP)** 标准输入输�
   - [不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务](https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/)（[English](https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/)）
   - [三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答](https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/)（[English](https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/)）
   - [打包绿灯却启动即崩：AppImageHub `#13582` 的三次 Linux 兼容性排障与 345 MB 体积取舍](https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/)（[English](https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/)）
+  - [不切窗口把播客送进队列、回头按原话检索：两条脚本获 Raycast 官方脚本仓库收录的设计与非登录 Shell 边界（`#1053`）](https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/)（[English](https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/)）
 - **真实播客工作流反馈**：如果你用自己的播客单集跑过转写、`[MM:SS]` 原声核对或 Obsidian / Notion / MCP 导出，欢迎在 **[GitHub Discussions `#9`](https://github.com/JinghaoZhao/podlocal/discussions/9)** 记录体感或兼容性问题（无需提供私人音频或笔记原文）。
 
 ---
