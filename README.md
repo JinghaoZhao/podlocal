@@ -4,7 +4,7 @@
 
 # PodLocal
 
-**Open-source, AI-native local podcast client & knowledge base — a local-first Podwise & Snipd alternative with built-in podcast discovery, 13 open & developer-friendly AI providers, 9-language bilingual notes, Ask Your Library RAG, and 11 PKM/study exports.**
+**Open-source, AI-native local podcast client & knowledge base — a local-first Podwise & Snipd alternative with built-in podcast discovery, local Ollama & OpenAI-compatible AI providers, 9-language bilingual notes, Ask Your Library RAG, and 11 PKM/study exports.**
 
 [![CI](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml/badge.svg)](https://github.com/JinghaoZhao/podlocal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=flat-square)](./LICENSE)
@@ -36,7 +36,7 @@
 - **Zero-Token Diarization Everywhere**: CoreML **Senko** on Apple Silicon + **sherpa-onnx** (Pyannote 3.0 ONNX + 3D-Speaker ERes2Net) on Linux/Windows/Docker — zero `HF_TOKEN`, zero gated approvals.
 - **Raycast & Apple Shortcuts**: Capture any podcast URL or query your entire library straight from Raycast (`integrations/raycast/`) or Siri / Apple Shortcuts.
 - **Built-in Podcast Search & Universal Inputs**: Discover any show via Apple iTunes right inside PodLocal (`🔍 Discover` or `podlocal search`), subscribe via RSS / OPML auto-watch (`podlocal watch`), or paste links from **Apple Podcasts, Spotify, Overcast, Pocket Casts, Castro, Substack, Podbean, Castbox, Transistor, Buzzsprout, Snipd, YouTube, Xiaoyuzhou, RSS, and local audio**.
-- **13 AI Platforms Visual Setup (`⚙️ Settings` / `⌘,`)**: 1-click presets & direct API key links for **Ollama (Free Local), Google Gemini (Free Tier), Groq (Ultra-Fast Free Tier), OpenRouter (450+ models), OpenAI, xAI Grok, Together AI, Mistral AI, DeepSeek, SiliconFlow, LM Studio, vLLM/MLX-LM/llama.cpp, and Custom** — with live **`Test Connection`** and masked `0600` local storage (`~/.podlocal/config.json`). *(Anthropic / Claude model support has been intentionally removed due to Anthropic's asymmetrical research restrictions and developer lockouts.)*
+- **Visual AI Provider Setup (`⚙️ Settings` / `⌘,`)**: 1-click presets & direct API key links across **13 Web/CLI presets (including Custom; 9 in native iOS/macOS)** — **Ollama (Free Local), Google Gemini (Free Tier), Groq (Ultra-Fast Free Tier), OpenRouter (450+ models), OpenAI, xAI Grok, Together AI, Mistral AI, DeepSeek, SiliconFlow, LM Studio, vLLM/MLX-LM/llama.cpp, and Custom** — with live **`Test Connection`** and masked `0600` local storage (`~/.podlocal/config.json`). *(PodLocal removed built-in Anthropic / Claude presets from source starting at commit `366e3c7`; the pre-compiled `v0.6.1` release binaries predated this change.)*
 - **Universal 9-Language Bilingual Mode (`--target-lang`)**: Optional side-by-side translation to **English, 中文, 日本語, 한국어, Español, Français, Deutsch, Português**, or clean **Monolingual (`none`)** — ideal for international podcast research and language immersion.
 - **11 Export Targets**: **Obsidian**, **Notion (MCP + REST API)**, **Readwise (API + CSV)**, **Logseq**, **Tana Paste**, **Anki Flashcards (`.tsv`)**, **Clean Markdown (Bear / Apple Notes / Craft / Capacities)**, **SRT**, **VTT**, **Standalone HTML**, and **JSON**.
 - **Ask This Episode (`⌘J`) & Ask Your Library (`⌘⇧J` / `podlocal ask`)**: Grounded Q&A across a single episode or your entire podcast library with clickable **`[MM:SS]`** timestamp pills that jump the audio player straight to the exact quote.
@@ -136,9 +136,9 @@ npx skills add JinghaoZhao/podlocal -g
 
 ---
 
-## 13 AI Platforms — Visual Settings Setup
+## Open & Developer-Friendly AI Platforms — Visual Settings Setup
 
-> **Note on Anthropic / Claude Removal**: PodLocal has removed built-in Anthropic / Claude API & model preset support in protest against Anthropic's developer account lockouts and asymmetrical model restrictions (blocking external builders and researchers while exempting internal models). PodLocal prioritizes **100% local open-weight models (`Ollama`, `LM Studio`, `vLLM`, `MLX-LM`)** and developer-friendly open/cloud APIs.
+> **Note on Anthropic / Claude Removal (`366e3c7`+)**: PodLocal removed built-in Anthropic / Claude API & model presets from source starting at commit [`366e3c7`](https://github.com/JinghaoZhao/podlocal/commit/366e3c7) (`v0.6.1` release binaries predated this change; Web/CLI now lists 13 presets including Custom, and native iOS/macOS lists 9 presets) in opposition to Anthropic's developer account lockouts and asymmetrical model restrictions. PodLocal prioritizes **100% local open-weight models (`Ollama`, `LM Studio`, `vLLM`, `MLX-LM`)** and developer-friendly open/cloud APIs.
 
 Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 click, grab a free API key, test the connection live, and choose your default translation language (`None / English / 中文 / 日本語 / 한국어 / Español / Français / Deutsch / Português`). Keys are saved locally with `chmod 0600` in `~/.podlocal/config.json` and automatically shared with the CLI.
 
@@ -183,7 +183,7 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
 | **Platforms & Apps** | **macOS App + Linux/Win Docker + PWA + SwiftUI iOS** | Cloud only | Mobile / Cloud only | Single OS scripts |
 | **Audio Privacy** | **100% on-device / self-hosted** | Cloud servers | Cloud servers | 3rd-party API servers |
 | **ASR Keys / `HF_TOKEN`** | **Zero** ASR keys, **zero** `HF_TOKEN` | Subscription account | Subscription account | OpenAI key + gated `HF_TOKEN` |
-| **AI Provider Choice** | **13 platforms** (Free Ollama/Gemini/Groq + GPT/DeepSeek/Grok/Qwen) | Closed cloud LLM | Closed cloud LLM | Hardcoded 1 provider |
+| **AI Provider Choice** | **Local Ollama + OpenAI-compatible providers** (Gemini/Groq/GPT/DeepSeek/Grok/Qwen) | Closed cloud LLM | Closed cloud LLM | Hardcoded 1 provider |
 | **Ask Episode & Ask Library** | **Single (`⌘J`) + Cross-Episode (`⌘⇧J`) w/ `[MM:SS]` audio jumps** | Paid tier | Paid tier | None |
 | **Podcast Search & OPML** | Built-in **iTunes search**, **OPML import**, **`podlocal watch`** | Built-in | Built-in | DIY cron scripts |
 | **Multilingual Bilingual** | **9 target languages** (EN/ZH/JA/KO/ES/FR/DE/PT) or monolingual | Paid tier | Limited | Manual prompts |
