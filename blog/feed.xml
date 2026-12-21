@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>PodLocal Engineering &amp; Builder Notes (EN / 中文)</title>
+  <subtitle>Bilingual engineering essays and public postmortems on Apple Silicon CoreML/MLX speech pipelines, zero-SDK STDIO MCP servers, vectorless CJK-bigram BM25 retrieval, and cross-platform desktop packaging.</subtitle>
+  <link href="https://podlocal.madvincent.app/blog/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="https://podlocal.madvincent.app/blog/" rel="alternate" type="text/html"/>
+  <id>https://podlocal.madvincent.app/blog/</id>
+  <updated>2026-12-21T10:55:00Z</updated>
+  <author>
+    <name>Jinghao Zhao</name>
+    <uri>https://github.com/JinghaoZhao</uri>
+  </author>
+
+  <entry xml:lang="en">
+    <title>Why 20,000-Word Transcripts Break Vault Search: Dual-Note Obsidian Exports &amp; Vectorless Local BM25</title>
+    <link href="https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/</id>
+    <updated>2026-12-19T19:30:00Z</updated>
+    <category term="Obsidian"/>
+    <category term="BM25"/>
+    <category term="PKM"/>
+    <summary>How two-way linked split transcripts keep daily Obsidian vault search clean, and why pure-stdlib CJK-bigram BM25 (k1=1.5, b=0.75, two-pass multi-episode diversity backfill) beats heavy local vector databases for timestamp-cited podcast Q&amp;A.</summary>
+  </entry>
+
+  <entry xml:lang="zh-CN">
+    <title>三万字播客逐字稿为什么会拖垮笔记库检索：Obsidian 双文件拆分与无向量库本地 BM25 时间戳问答</title>
+    <link href="https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/</id>
+    <updated>2026-12-19T19:30:00Z</updated>
+    <category term="Obsidian"/>
+    <category term="BM25"/>
+    <category term="中文工程"/>
+    <summary>拆解如何用主笔记与逐字稿物理分层保留图谱上下文，以及如何用零分词库依赖的汉字双字切分 BM25 与多集优先回填机制实现跨百集播客毫秒级原声溯源。</summary>
+  </entry>
+
+  <entry xml:lang="en">
+    <title>Green CI, Broken Binary: Debugging GLIBC_2.38, Missing WebKit2 &amp; a 345 MB QtWebEngine Trade-Off in AppImageHub #13582</title>
+    <link href="https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/</id>
+    <updated>2026-12-20T06:50:00Z</updated>
+    <category term="Linux"/>
+    <category term="AppImage"/>
+    <category term="Case Study"/>
+    <summary>Why a green GitHub Actions Linux build crashed twice inside AppImageHub's offline sandbox, the real 344.9 MB cost of bundling PyQt6-WebEngine, and hardening CI with a clean ubuntu:22.04 --network none container smoke gate.</summary>
+  </entry>
+
+  <entry xml:lang="zh-CN">
+    <title>打包绿灯却启动即崩：AppImageHub #13582 的三次 Linux 兼容性排障与 345 MB 体积取舍</title>
+    <link href="https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/</id>
+    <updated>2026-12-20T06:50:00Z</updated>
+    <category term="Linux"/>
+    <category term="AppImage"/>
+    <category term="工程案例"/>
+    <summary>复盘便携包在离线沙箱连续撞上 GLIBC_2.38 与宿主机缺失 WebKit2 的排障过程、捆绑 QtWebEngine 带来的 344.9 MB 体积代价，以及干净无网 ubuntu:22.04 容器渲染门禁的落地验证。</summary>
+  </entry>
+
+  <entry xml:lang="en">
+    <title>Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK</title>
+    <link href="https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/</id>
+    <updated>2026-12-19T08:00:00Z</updated>
+    <category term="MCP"/>
+    <category term="Python"/>
+    <category term="Architecture"/>
+    <summary>Exposing 6 typed Model Context Protocol tools with safety annotations over pure Python stdlib JSON-RPC 2.0 STDIO, including pure-local cited retrieval via llm=&quot;none&quot;.</summary>
+  </entry>
+
+  <entry xml:lang="zh-CN">
+    <title>不用第三方 MCP SDK，仅靠 Python 标准库实现本地播客知识库 STDIO MCP 服务</title>
+    <link href="https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/</id>
+    <updated>2026-12-20T02:00:00Z</updated>
+    <category term="MCP"/>
+    <category term="Python"/>
+    <category term="中文工程"/>
+    <summary>详解如何在通信协议层不引入第三方 MCP SDK 依赖的前提下实现 JSON-RPC 2.0 STDIO 握手、安全注解与 stdout 零污染隔离，并区分 llm=&quot;none&quot; 纯本地段落溯源与 llm=&quot;auto&quot; 生成问答。</summary>
+  </entry>
+
+  <entry xml:lang="en">
+    <title>56-Minute Podcast Diarization &amp; Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token</title>
+    <link href="https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/</id>
+    <updated>2026-12-20T02:00:00Z</updated>
+    <category term="Apple Silicon"/>
+    <category term="MLX"/>
+    <category term="CoreML"/>
+    <summary>Pairing CoreML Senko speaker diarization (6.13s) with 8-bit MLX Qwen3-ASR-1.7B (35.91s) on Apple Silicon without gated HuggingFace tokens, separating warm-cache compute subtotals from single-command end-to-end runtime.</summary>
+  </entry>
+
+  <entry xml:lang="zh-CN">
+    <title>不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒</title>
+    <link href="https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/" rel="alternate" type="text/html"/>
+    <id>https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/</id>
+    <updated>2026-12-19T12:00:00Z</updated>
+    <category term="Apple Silicon"/>
+    <category term="MLX"/>
+    <category term="CoreML"/>
+    <summary>拆解传统 pyannote 权限门槛痛点，实测 CoreML Senko（6.13s）与 8-bit MLX Qwen3-ASR（35.91s）两阶段耗时与 86 分 59 秒单集端到端 71.26s 吞吐表现。</summary>
+  </entry>
+</feed>

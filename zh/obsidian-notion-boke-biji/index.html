@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小宇宙与播客转写导出 Obsidian / Notion 实战指南 — PodLocal</title>
+  <meta name="description" content="把小宇宙、Apple Podcasts 与本地音频在 Mac 本机离线转写为带说话人时间戳的结构化笔记：支持 Obsidian 主笔记与逐字稿双文件拆分、Notion 数据库分批同步与本地 MCP 跨集检索。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/obsidian-podcast-notes/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="小宇宙与播客转写导出 Obsidian / Notion 实战指南 — PodLocal" />
+  <meta property="og:description" content="解决三万字播客逐字稿污染笔记库搜索与 Notion 长文断页问题：双文件拆分、NOTION_TOKEN 直连与无向量库本地时间戳检索。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "把播客导入 Obsidian 时，怎样避免几万字口语逐字稿淹没日常笔记搜索？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "使用 --obsidian-split-transcript（或 MCP 参数 obsidian_split_transcript=true）即可开启双文件拆分：主笔记仅保留 YAML 属性、结构化要点、双链术语、思维导图与精选原话，完整说话人逐字稿单独写入 Podcast-Transcripts/<slug>-transcript.md 并与主笔记双向互链。随后在 Obsidian 的 Files & Links -> Excluded files 中填入 Podcast-Transcripts/ 即可把原始口水话隔离出日常全局搜索。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "命令行直连同步到 Notion 数据库需要配置哪些环境变量与表头字段？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "命令行导出器读取 NOTION_TOKEN 与 NOTION_DATABASE_ID 两个环境变量。目标数据库需包含标题列 Episode，导出器会按单集可用元数据自动填写 Podcast（文本）、Link（网址）与 Publish Time（日期），正文按块分批追加写入。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "不配置任何云端大模型 API Key，能在 Mac 本机跑通小宇宙转写与跨集问答吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "可以。Apple Silicon Mac 默认通过 CoreML Senko 与 8-bit MLX Qwen3-ASR 在本地离线完成说话人分离和语音转写（无需 HuggingFace Token，首次运行需下载约 2 GB 模型权重）；总结阶段可连接本机 Ollama（如 qwen3:8b），而在跨集检索或 MCP ask_podcast_library 中传入 llm=\"none\" 即可纯本地返回带 [MM:SS] 时间戳的原文段落。"
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+      --code-bg: #111827; --code-fg: #f3f4f6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+        --code-bg: #050b12; --code-fg: #e5e7eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.74; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 840px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(25px, 4.5vw, 36px); line-height: 1.25; letter-spacing: -0.02em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 0 26px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 17px; border-radius: 10px; font-weight: 600; font-size: 14.5px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 21px; margin: 38px 0 12px; letter-spacing: -0.01em; }
+    p, li { font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; border: 1px solid var(--border); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.92em; }
+    p code, li code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin: 22px 0; }
+    .note { font-size: 14px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; margin: 18px 0; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../../demo/">在线样稿</a>
+        <a href="../podwise-pingti/">Podwise 平替对比</a>
+        <a href="../../blog/">中英文技术专栏</a>
+        <a href="../../obsidian-podcast-notes/">English Guide</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <span class="badge">实战配置手册 · 小宇宙 / Obsidian / Notion / 本地 MCP</span>
+    <h1>把小宇宙和长播客存进 Obsidian 与 Notion，又不让三万字逐字稿淹没搜索</h1>
+    <p class="sub">一期九十分钟的中文对谈转成文字通常有两万五到三万五千字。直接整篇塞进单个笔记文件，过不了二十期，Obsidian 全局搜索就会被口语连接词刷屏，Notion 接口也会撞上单次块数量上限。下面按实际落盘结构，把本机转写、双文件拆分、Notion 数据库同步和跨集原声检索一次配齐。</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg">下载 Mac 桌面版（Apple 公证 .dmg）</a>
+      <a class="btn" href="../../demo/">免安装体验带音频样稿 →</a>
+      <a class="btn" href="https://github.com/JinghaoZhao/podlocal">查看源码（MIT）</a>
+    </div>
+
+    <h2>1. 粘贴小宇宙或 RSS 链接，在 Mac 本机跑通分离与转写</h2>
+    <p>图形界面只需安装苹果公证桌面版（或运行 <code>brew install --cask jinghaozhao/tap/podlocal</code> — 注意 Homebrew Cask 仅安装桌面图形应用）；若要用脚本批处理或启动 MCP 服务，建议在仓库目录用 <code>uv</code> 初始化命令行环境：</p>
+    <pre><code>git clone https://github.com/JinghaoZhao/podlocal.git
+cd podlocal
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python -e .</code></pre>
+    <p>直接传入小宇宙单集分享文本（解析器会自动剥离 <code>?s=</code> 等追踪尾巴并抓取原生 Shownotes 时间轴）、Apple Podcasts、YouTube 链接或本地录音文件即可。在 Apple Silicon Mac 上，默认走 CoreML <code>Senko</code> 说话人分离与 8-bit MLX <code>Qwen3-ASR-1.7B</code>，全程不需要申请 HuggingFace Token。以 M5 Pro 热缓存实测为例，55 分 57 秒播客两阶段纯计算共 42.04 秒（分离 6.13 秒 + 转写 35.91 秒），86 分 59 秒单集用单条 <code>run</code> 命令含音频解码预处理端到端耗时 71.26 秒；首次运行需拉取约 2 GB 本地模型权重，多人抢话重叠处仍建议点击时间戳回到原声核对。Windows、Linux 与 Docker 环境会自动切换到 <code>faster-whisper</code>。</p>
+
+    <h2>2. Obsidian 双文件拆分与搜索降噪（<code>--obsidian-split-transcript</code>）</h2>
+    <p>加上 <code>--obsidian-split-transcript</code> 后，导出器不再把几万字原始对话硬塞进主笔记底部，而是拆成双向互链的两份 Markdown 文件：</p>
+    <pre><code>.venv/bin/podlocal run "https://www.xiaoyuzhoufm.com/episode/6740..." \
+  --llm ollama:qwen3:8b \
+  --target-lang zh \
+  --export obsidian \
+  --obsidian-split-transcript \
+  --obsidian-transcript-dir "Podcast-Transcripts" \
+  --out-dir ~/Obsidian/MyVault/Podcasts</code></pre>
+    <div class="card">
+      <ul>
+        <li><strong>主笔记（<code>&lt;slug&gt;.md</code>）</strong>：包含完整 YAML frontmatter（<code>title</code>、<code>podcast</code>、<code>speakers</code>、<code>tags</code>）、摘要、核心要点、自动转为 <code>[[双链]]</code> 的术语表、嵌套思维导图、精选金句以及顶部指向完整逐字稿的链接。</li>
+        <li><strong>独立逐字稿（<code>Podcast-Transcripts/&lt;slug&gt;-transcript.md</code>）</strong>：顶部带回跳主笔记的 <code>[[&lt;slug&gt;]]</code> 链接，按章节保留带说话人标签与 <code>[MM:SS]</code> 分段时间戳的完整对话（英文或双语节目可附双语对照段落）。</li>
+        <li><strong>手动隔离口水话检索</strong>：打开 Obsidian 的 <code>Settings → Files &amp; Links → Excluded files</code>，手动填入 <code>Podcast-Transcripts/</code>。这样平时搜概念和双链图谱只命中高密度主笔记，需要查某句原话上下文时点一下互链就能跳回逐字稿。</li>
+      </ul>
+    </div>
+    <p class="note">Obsidian 的排除目录设置与 PodLocal 自带的跨集检索互不干扰。当你在本地网页端（快捷键 <code>⌘⇧J</code> / <code>Ctrl+Shift+J</code>）或命令行跨多集提问时，内置零分词库依赖的汉字双字切分 BM25 仍会检索 PodLocal 本地库中的各集笔记与转写文件：多集命中时第一轮每集优先取至多 3 段让不同期节目都有机会出现，未满返回上限（库检索函数默认 8 段，MCP <code>ask_podcast_library</code> 默认 6 段）再从暂存高分片段回填。</p>
+
+    <h2>3. Notion 数据库直连同步与定时追更注意事项</h2>
+    <p>除了导出兼容 Notion 折叠块与双语高亮的 Markdown 分片（每片 <code>&lt;= 9,000</code> 字符，自动转义 KaTeX <code>$</code> 与 XML <code>&lt;</code>），也可以直接用官方 Notion Integration Token 写入指定数据库：</p>
+    <pre><code>export NOTION_TOKEN="ntn_your_integration_secret"
+export NOTION_DATABASE_ID="your_32_char_database_id"
+
+.venv/bin/podlocal run "https://www.xiaoyuzhoufm.com/episode/6740..." \
+  --llm ollama:qwen3:8b \
+  --export notion-api</code></pre>
+    <ul>
+      <li><strong>环境变量与表头要求</strong>：命令行导出器读取的是 <code>NOTION_TOKEN</code>（而非 <code>NOTION_API_KEY</code>）与 <code>NOTION_DATABASE_ID</code>。目标 Notion 数据库需要有标题列 <code>Episode</code>，导出器会按单集元数据另外写入 <code>Podcast</code>（文本）、<code>Link</code>（网址）和 <code>Publish Time</code>（日期），不会改动你表里的其它自定义列。</li>
+      <li><strong>长笔记分批追加与中断排查</strong>：为绕开 Notion 单次请求块数限制，导出器会先创建页面再按批次追加正文块。如果中途因网络波动报错，重跑前先看一眼数据库里是否已经建出了半截页面，删掉残页再重跑以免产生副本。</li>
+      <li><strong>单轮检查 vs 持续追更</strong>：<code>podlocal watch --once</code> 只执行一轮轮询（每个订阅源默认最多拉取最新 1 集）便退出；若要后台持续追更，需去掉 <code>--once</code> 保持运行或交给 <code>launchd</code> / <code>cron</code> 定时触发，排查漏集时请同时查看输出日志里的 <code>processed</code> 与 <code>errors</code> 计数，不要只看 <code>podlocal status</code>。</li>
+    </ul>
+
+    <h2>4. 在 Cursor / 本地 Agent 中挂载 STDIO MCP 服务</h2>
+    <p>如果习惯在编辑器里边写文章边查过往听过的播客论据，可以直接通过 <code>uvx</code> 从源码启动零第三方 MCP SDK 通信依赖的 STDIO 服务（注：最新已发版二进制 <code>v0.6.1</code> 早于 MCP 模块合入，现阶段请用下方 <code>uvx</code> 源码方式启动并把 <code>--episodes-dir</code> 指向你的真实单集目录）：</p>
+    <pre><code>{
+  "mcpServers": {
+    "podlocal": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/JinghaoZhao/podlocal.git",
+        "podlocal-mcp",
+        "--episodes-dir",
+        "/Users/yourname/PodLocal/episodes"
+      ]
+    }
+  }
+}</code></pre>
+    <p>调用 <code>ask_podcast_library</code> 时若希望只在本地取回带 <code>[MM:SS]</code> 时间戳的命中片段、不让 PodLocal 发起第二次模型请求，显式传入 <code>llm="none"</code> 即可；<code>get_episode_notes</code> 默认返回结构化笔记，需附带逐字稿时传 <code>include_transcript=true</code>（<code>max_turns</code> 默认 80），导出分拆双文件可传 <code>obsidian_split_transcript=true</code>。</p>
+
+    <h2>5. 本地与云端模型选择说明（版本边界）</h2>
+    <p>在 Mac 上配合 <code>Ollama</code>（如 <code>qwen3:8b</code>、<code>gemma4:12b</code>）可全程断网生成笔记；若偏好云端长上下文或国内直连推理，可自配 Google Gemini、Groq、DeepSeek、硅基流动（SiliconFlow）、OpenRouter、OpenAI 等兼容接口。需注意版本时间线：PodLocal 自源码提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> 起已移除内置 Anthropic / Claude 预设（当前源码中 Python Web/CLI 端含自定义接口共 13 项预设，SwiftUI iOS/macOS 端共 9 项预设；详见 <a href="https://github.com/JinghaoZhao/podlocal/discussions/10" style="color:var(--accent);">Discussion #10</a>），而早于该提交打包的 <code>v0.6.1</code> 正式版安装包将在下一版二进制发布时同步此变更。</p>
+
+    <div class="card">
+      <strong>实测反馈征集（无需上传私人音频或文稿）</strong>
+      <p style="margin:8px 0 0;color:var(--muted);">如果你在自己的小宇宙或英文播客上试跑了上述流程，欢迎在 <a href="https://github.com/JinghaoZhao/podlocal/discussions/9" style="color:var(--accent);">GitHub Discussion #9</a> 用一行模板告诉我们点击 <code>[MM:SS]</code> 回跳原声的秒级偏差、说话人区分准确度以及隔天是否继续复用——每一个真实痛点都会直接进入下一版迭代。</p>
+    </div>
+
+    <footer>
+      <span>作者：<a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT 开源协议</span>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../podwise-pingti/">Podwise 平替对比</a>
+        <a href="../../blog/">技术专栏</a>
+        <a href="../../blog/feed.xml">Atom / RSS</a>
+        <a href="../../demo/">在线样稿</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

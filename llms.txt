@@ -25,7 +25,9 @@
 - Notion Podcast Notes & MCP Sync Guide: https://podlocal.madvincent.app/notion-podcast-notes/
 - Free Local Podcast Transcript Generator Guide: https://podlocal.madvincent.app/podcast-transcript-generator/
 - 中文 Podwise / 小宇宙 AI 播客笔记开源替代对比: https://podlocal.madvincent.app/zh/podwise-pingti/
+- 中文小宇宙与播客转写导出 Obsidian / Notion 实战指南: https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/
 - Bilingual Engineering & Builder Blog (EN / 中文): https://podlocal.madvincent.app/blog/
+- Engineering Blog Atom / RSS Feed: https://podlocal.madvincent.app/blog/feed.xml
 - Engineering Essay (中文): 不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒 — https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/
 - Engineering Essay (EN): 56-Minute Podcast Diarization & Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token — https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/
 - Engineering Essay (EN): Building a STDIO MCP Server for a Local Podcast Library Without a Third-Party MCP SDK — https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/
@@ -55,6 +57,6 @@
 
 - **Ways to Use PodLocal**: Double-click Mac App (`PodLocal.app`), native iPhone App (iOS 17+ with live bilingual subtitles, 1-tap highlight clips, and Apple Podcasts Top Charts), plus optional self-hosted Docker, CLI, and AI Agent Skill for power users.
 - **Works With Your Favorite Sources (15+)**: Apple Podcasts, Spotify, YouTube, Xiaoyuzhou (小宇宙), Overcast, Pocket Casts, Castro, Substack, Snipd, RSS/OPML feeds, and local MP3/M4A/WAV audio files.
-- **Your Choice of AI (13 Open & Developer-Friendly Platforms — No Anthropic/Claude)**: Use 100% free offline AI on your own machine, free cloud tiers (such as Google Gemini or Groq), or your own key from OpenAI, DeepSeek, xAI, Mistral, and more.
+- **Your Choice of AI (Local Ollama & OpenAI-Compatible Platforms — Built-In Claude Removed Starting at Commit `366e3c7`)**: Use 100% free offline AI on your own machine (`Ollama`, `LM Studio`, `vLLM`), free cloud tiers (Google Gemini, Groq, SiliconFlow), or your own key from OpenAI, DeepSeek, OpenRouter, xAI, Together, Mistral, or a Custom OpenAI-compatible gateway (13 presets incl. Custom in Python Web/CLI; 9 presets in SwiftUI iOS/macOS at `366e3c7`, while pre-compiled `v0.6.1` binaries predated `366e3c7`).
 
 For developers and evaluators looking for technical architecture, local transcription details, and self-hosted deployment commands, see https://podlocal.madvincent.app/llms-full.txt.

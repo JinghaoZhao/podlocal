@@ -34,19 +34,19 @@ PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowl
 
 | Feature | PodLocal | Podwise | Snipd |
 |---|---|---|---|
-| Monthly Price | $0 forever (Open Source, MIT) | $15–$20 / month | $10–$39 / month |
-| Privacy | 100% on-device / self-hosted, zero telemetry | Cloud upload & account required | Cloud upload & account required |
+| Monthly Price | $0 forever (Open Source, MIT) | $9.90–$19.90 / month | $11.99 / month (Pro) |
+| Privacy | On-device transcription; local Ollama on Mac or direct BYO API key on iPhone (zero PodLocal servers or telemetry) | Cloud upload & account required | Cloud upload & account required |
 | Bilingual Reading | 9 languages side-by-side + automatic Anki cards | Paid tier | Limited |
 | Ask Your Library | Single-episode & full-library Q&A with `[MM:SS]` audio jumps | Paid tier | Paid tier |
 | Keep Your Notes | 11 open formats (Notion, Obsidian, Readwise, Anki, Logseq, Tana, Apple Notes, Markdown, SRT/VTT, HTML, JSON) | Notion / Readwise | Readwise / Notion |
-| Platforms | Mac App, Native iPhone App, plus optional self-hosted Docker & CLI | Cloud Web & Mobile | Mobile & Cloud |
-| AI Flexibility | 14 choices (free offline local AI, free cloud tiers, or your own API key) | Closed built-in model | Closed built-in model |
+| Platforms | Mac App, Windows, Linux, Native iPhone App, plus optional self-hosted Docker, CLI & MCP | Cloud Web & Mobile | Mobile & Cloud |
+| AI Flexibility | Local Ollama + OpenAI-compatible services (13 Web/CLI presets incl. Custom, 9 SwiftUI presets at `366e3c7`; Claude removed) | Closed built-in model | Closed built-in model |
 
 ---
 
 ## 3. Ways to Get Started
 
-1. **Free Mac App**: Download `PodLocal-macOS-AppleSilicon.zip` from https://github.com/JinghaoZhao/podlocal/releases and double-click `PodLocal.app` — no terminal setup needed.
+1. **Free Mac App**: Download `PodLocal-macOS-Universal.dmg` (Apple Notarized) from https://github.com/JinghaoZhao/podlocal/releases and drag `PodLocal.app` to Applications — no terminal setup needed.
 2. **Native iPhone App**: Works standalone on iOS 17+ with real-time 8-country Apple Podcasts Top Charts, live bilingual subtitles, 1-tap highlight clips, Share Sheet import, iOS Keychain API key storage, and optional LAN/Tailscale sync with a Mac or self-hosted server. Setup guide: https://podlocal.madvincent.app/support/.
 
 ---
@@ -75,7 +75,9 @@ PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowl
 
 ---
 
-## 5. Flexible AI Choice (14 Supported Platforms)
+## 5. Flexible AI Choice (Local Ollama & OpenAI-Compatible Platforms)
+
+> Version Scope Note: PodLocal removes built-in Anthropic / Claude presets from source starting at commit `366e3c7` (13 presets including Custom in Python Web/CLI; 9 presets in SwiftUI iOS/macOS). Pre-compiled `v0.6.1` release binaries were published prior to `366e3c7`.
 
 Users configure their preferred AI provider in Settings (`⚙️ Settings` / `⌘,`):
 
@@ -84,14 +86,14 @@ Users configure their preferred AI provider in Settings (`⚙️ Settings` / `�
 3. **vLLM / MLX-LM / llama.cpp (Local)** — Local high-throughput inference servers
 4. **Google Gemini (Free Tier)** — Large context window for 2+ hour episodes (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, Gemini 4 series)
 5. **Groq (Free Tier)** — Fast LPU inference (`openai/gpt-oss-120b`, `llama-3.3-70b-versatile`) + optional `whisper-large-v3-turbo`
-6. **OpenRouter (450+ Models)** — Unified key across free and frontier models
+6. **OpenRouter (450+ Models)** — Unified key across free and open-weight/frontier models
 7. **SiliconFlow / 硅基流动 (CN Free Tier)** — Mainland China friendly DeepSeek V4 & Qwen3.8 endpoints
 8. **DeepSeek (Low Cost / CN-Friendly)** — `deepseek-flash`, `deepseek-v4-pro`, `deepseek-chat`, `deepseek-reasoner`
 9. **OpenAI** — GPT-6.2 series + optional `gpt-transcribe`
-11. **xAI Grok** — `grok-4.7`, `grok-4.6`, `grok-4.20-reasoning`
-12. **Together AI** — Hosted open-weight Qwen, GPT-OSS, DeepSeek, Llama
-13. **Mistral AI** — EU-hosted Mistral Large / Medium / Small models
-14. **Custom OpenAI-Compatible** — Any enterprise gateway, Azure endpoint, or self-hosted proxy
+10. **xAI Grok** — `grok-4.7`, `grok-4.6`, `grok-4.20-reasoning`
+11. **Together AI** — Hosted open-weight Qwen, GPT-OSS, DeepSeek, Llama
+12. **Mistral AI** — EU-hosted Mistral Large / Medium / Small models
+13. **Custom OpenAI-Compatible** — Any enterprise gateway, Azure endpoint, or self-hosted proxy
 
 ---
 
