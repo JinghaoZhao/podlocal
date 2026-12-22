@@ -162,7 +162,7 @@ npx skills add JinghaoZhao/podlocal -g
 
 PodLocal 原生内置零依赖 **Model Context Protocol (MCP)** 标准输入输出（STDIO）服务器（`podlocal mcp` / `podlocal-mcp`），提供 6 个带完整安全注解的本地工具：`search_podcasts`（搜索 Apple Podcasts / 预览 RSS 单集）、`list_episodes`（读取本地播客库）、`get_episode_notes`（读取 7 段式结构化笔记与逐字稿）、`ask_podcast_library`（跨全库带 `[HH:MM:SS]` 时间戳引用问答）、`transcribe_podcast`（小宇宙 / Apple Podcasts / Spotify / YouTube / RSS 等 15+ 平台本地 75× 实时 MLX + CoreML 说话人分离转写与 9 语种双语笔记合成，无需 `HF_TOKEN`）、`export_episode_notes`（导出 Obsidian 含 `--obsidian-split-transcript` 原文分仓、Notion、Readwise、Anki、SRT 等 11 种格式）。
 
-在 `.cursor/mcp.json` 或 `.mcp.json` 中添加：
+在 `.cursor/mcp.json` 或 `.mcp.json` 中添加（请将 `--episodes-dir` 设为存放各集子文件夹的资料库根目录，例如单集文件在 `episodes/ep-01/notes.json` 时请选择 `episodes/`；完整参数与本机排查见 **[中文 MCP 配置手册](https://podlocal.madvincent.app/zh/mcp/)**）：
 
 ```json
 {

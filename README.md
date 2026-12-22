@@ -211,7 +211,7 @@ Open **`⚙️ Settings` (`⌘,`)** in the Web Reader to pick any provider in 1 
 
 PodLocal ships a zero-dependency **Model Context Protocol (MCP)** STDIO server (`podlocal mcp` / `podlocal-mcp`) exposing 6 local-first tools (`search_podcasts`, `list_episodes`, `get_episode_notes`, `ask_podcast_library`, `transcribe_podcast`, and `export_episode_notes`).
 
-Add to `.cursor/mcp.json`, `.mcp.json`, or your MCP host config:
+Add to `.cursor/mcp.json`, `.mcp.json`, or your MCP host config (point `--episodes-dir` to your parent library folder containing per-episode subdirectories; full 6-tool schema & troubleshooting in the **[STDIO MCP Setup Guide](https://podlocal.madvincent.app/mcp/)**):
 
 ```json
 {
