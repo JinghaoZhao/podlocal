@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PodLocal STDIO MCP 服务配置与 6 大工具参数手册（io.github.JinghaoZhao/podlocal）</title>
+  <meta name="description" content="在 Cursor、Windsurf、Codex、OpenClaw 等 MCP 客户端挂载本地播客知识库：Python 标准库 JSON-RPC 2.0 STDIO 协议实现、6 个带安全注解工具参数表与最小隐私排查方法。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/zh/mcp/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/mcp/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/mcp/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PodLocal STDIO MCP 服务配置与 6 大工具参数手册" />
+  <meta property="og:description" content="官方 MCP Registry 已登记（io.github.JinghaoZhao/podlocal）：本地播客检索、零 HF_TOKEN 分离转写、带时间戳跨集问答与多格式导出。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/zh/mcp/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "如何在 Cursor 或本地 AI 代理中启动 PodLocal STDIO MCP 服务？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "安装 uv 后，通过 uvx --from git+https://github.com/JinghaoZhao/podlocal.git podlocal-mcp --episodes-dir /你的单集目录 启动源码 main 分支预览版。注意已发布的 v0.6.1 桌面二进制安装包与 Homebrew Cask 均早于 MCP 入口合入，且 Cask 仅安装桌面图形客户端。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "跨集提问工具 ask_podcast_library 能否只做本地检索、不让 PodLocal 发起第二次模型请求？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "可以。调用 ask_podcast_library（默认 top_k=6）时显式传入 llm=\"none\"，PodLocal 仅在本机执行汉字双字切分 BM25 检索并直接返回带 [MM:SS] 时间戳的原文摘录，由宿主客户端自行组织回答。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "排查 --episodes-dir 目录问题并反馈时，应该提供哪些最小信息以保护个人路径隐私？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "在源码 main 分支预览版下，于本机运行 podlocal doctor，仅反馈 Library 行中的 exists、readable_episodes、skipped_unreadable 三个值以及是否误选了单个节目文件夹即可，请勿公开本地路径、完整 JSON 或终端截图。"
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+      --code-bg: #0f172a; --code-fg: #f1f5f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+        --code-bg: #050b12; --code-fg: #e5e7eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.74; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(25px, 4.5vw, 36px); line-height: 1.24; letter-spacing: -0.02em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+    h2 { font-size: 21px; margin: 36px 0 12px; letter-spacing: -0.01em; }
+    p, li { font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; border: 1px solid var(--border); }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code, td code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); margin: 18px 0 26px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 15px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    th { font-weight: 600; color: var(--muted); font-size: 13px; }
+    .note { font-size: 14px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; margin: 18px 0; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../../demo/">在线样稿</a>
+        <a href="../../blog/local-podcast-stdio-mcp-server-zh/">原理解析</a>
+        <a href="../obsidian-notion-boke-biji/">Obsidian/Notion 指南</a>
+        <a href="../../mcp/">English</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <span class="badge">官方 MCP Registry 已登记 · io.github.JinghaoZhao/podlocal</span>
+    <h1>PodLocal 本地播客知识库 STDIO MCP 服务配置手册</h1>
+    <p class="sub">把本机整理好的小宇宙与英文播客资料库直接挂载到 Cursor、Windsurf、Codex、OpenClaw 等支持 Model Context Protocol 的客户端——通信协议层仅用 Python 标准库实现 JSON-RPC 2.0 STDIO 帧解析，并为全部 6 个工具附带读写安全注解。</p>
+
+    <h2>1. 客户端配置（<code>uvx</code> 源码预览启动）</h2>
+    <p>PodLocal 已在 <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal" style="color:var(--accent);">官方 MCP Registry</a> 登记为 <code>io.github.JinghaoZhao/podlocal</code>（同时在 <a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" style="color:var(--accent);">Glama</a> 获工具定义质量 A 级评分）。由于已发版的 <code>v0.6.1</code> 安装包早于 MCP 入口合入，且 Homebrew Cask（<code>jinghaozhao/tap/podlocal</code>）仅安装 macOS 图形客户端，现阶段请先安装 <code>uv</code>，通过 <code>uvx</code> 从 Git 仓库启动并把 <code>--episodes-dir</code> 换成你的真实单集目录：</p>
+    <pre><code>{
+  "mcpServers": {
+    "podlocal": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/JinghaoZhao/podlocal.git",
+        "podlocal-mcp",
+        "--episodes-dir",
+        "/Users/yourname/PodLocal/episodes"
+      ]
+    }
+  }
+}</code></pre>
+    <p class="note">依赖范围说明：<code>src/podcast_pipeline/mcp_server.py</code> 在 JSON-RPC 2.0 STDIO 通信协议层不依赖任何第三方 MCP SDK（并将后台任务的 <code>stdout</code> 统一重定向至 <code>stderr</code> 防止污染数据流）；调用 <code>transcribe_podcast</code> 执行本地语音识别时，仍使用项目既有的 Python 与语音模型依赖（Apple Silicon 走 CoreML <code>Senko</code> + 8-bit MLX，Linux/Windows 走 <code>faster-whisper</code>）。</p>
+
+    <h2>2. 六个工具的参数与安全注解总表</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>工具名称</th><th>安全注解</th><th>核心参数与行为边界</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>search_podcasts</code></td>
+            <td><code>readOnlyHint: true</code><br /><code>openWorldHint: true</code></td>
+            <td>按关键词搜索 Apple Podcasts 各地区目录（<code>query</code>、<code>country</code> 如 <code>cn</code>/<code>us</code>/<code>jp</code>、<code>limit</code>），或传入 <code>feed_url</code> 预览 RSS 最新单集。</td>
+          </tr>
+          <tr>
+            <td><code>list_episodes</code></td>
+            <td><code>readOnlyHint: true</code><br /><code>openWorldHint: false</code></td>
+            <td>扫描 <code>--episodes-dir</code> 下的直接子文件夹，列出包含可读 <code>notes.json</code> 或 <code>transcript_raw.json</code> 的单集摘要、时长与标题。</td>
+          </tr>
+          <tr>
+            <td><code>get_episode_notes</code></td>
+            <td><code>readOnlyHint: true</code><br /><code>openWorldHint: false</code></td>
+            <td>读取指定 <code>episode_id</code> 的摘要、要点、问答、术语表、思维导图与高亮金句。传 <code>include_transcript: true</code> 时附带说话人分段记录（<code>max_turns</code> 默认 <code>80</code>）。</td>
+          </tr>
+          <tr>
+            <td><code>ask_podcast_library</code></td>
+            <td><code>readOnlyHint: true</code></td>
+            <td>跨单集汉字双字切分 BM25 检索（<code>top_k</code> 默认 <code>6</code>）。默认 <code>llm="auto"</code> 会按已存配置或可用模型生成回答；传 <code>llm="none"</code> 则仅在本机返回带 <code>[MM:SS]</code> 时间戳的命中片段，不触发 PodLocal 侧第二次模型调用。</td>
+          </tr>
+          <tr>
+            <td><code>transcribe_podcast</code></td>
+            <td><code>readOnlyHint: false</code><br /><code>openWorldHint: true</code></td>
+            <td>解析小宇宙等 15+ 平台单集链接或本地音频，在本地执行说话人分离与转写（零 <code>HF_TOKEN</code>），可选按 8 种翻译目标语言或 <code>none</code>（关闭翻译）生成笔记。</td>
+          </tr>
+          <tr>
+            <td><code>export_episode_notes</code></td>
+            <td><code>readOnlyHint: false</code><br /><code>idempotentHint: true</code></td>
+            <td>支持写入 <strong>10 项本地文件目标</strong>（<code>obsidian</code>、<code>notion-md</code>、<code>readwise-csv</code>、<code>logseq</code>、<code>tana</code>、<code>anki</code>、<code>markdown</code>、<code>srt</code>、<code>vtt</code>、<code>html</code>；传 <code>obsidian_split_transcript: true</code> 可拆分双文件）或触发 <strong>2 项需另配凭证并联网的 API 同步目标</strong>（<code>notion-api</code>、<code>readwise-api</code>）。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. 只读握手与目录排查（隐私最小化原则）</h2>
+    <p>把占位路径替换成你的真实资料库目录后，可在不处理音频的情况下先调一次只读工具 <code>list_episodes</code>，参数传 <code>{"include_demo": true}</code>。在源码 <code>main</code> 分支预览版下（未在 <code>v0.6.1</code> 验证），请按以下规则在本机自行核对：</p>
+    <ul>
+      <li>若 <code>episodes_dir_exists</code> 为 <code>false</code>，请检查 <code>--episodes-dir</code> 是否指向本机真实存在的文件夹。</li>
+      <li>若 <code>episodes_dir_exists</code> 与 <code>using_demo_fallback</code> 同时为 <code>true</code>，请检查资料库目录的<strong>直接子文件夹</strong>内是否有可读的 <code>notes.json</code> 或 <code>transcript_raw.json</code>，随后改传 <code>{"include_demo": false}</code> 重试（关闭样稿回退用于确认实际返回了哪些单集，本身不会修复填错的路径）。</li>
+      <li><strong>命令行本机自检与最小反馈范围</strong>：在终端运行 <code>podlocal doctor</code> 后，先确认目标是存在的资料库目录且没有误选成单个节目子目录；此时若 <code>readable_episodes</code> 与 <code>skipped_unreadable</code> 均为 <code>0</code>，仅说明未识别到符合条件的直接子目录；若 <code>readable_episodes</code> 为 <code>0</code> 而 <code>skipped_unreadable</code> 大于 <code>0</code>，说明有候选单集加载失败，不应据此判断资料库为空。如需在 <a href="https://github.com/JinghaoZhao/podlocal/discussions/9" style="color:var(--accent);">Discussion #9</a> 求助，<strong>仅反馈 <code>Library</code> 行中的 <code>exists</code>、<code>readable_episodes</code>、<code>skipped_unreadable</code> 三个值以及是否误选了单集目录即可</strong>——文本模式与 <code>--json</code> 输出字段名不同且 JSON 含真实目录，请将本地路径、完整输出和截图留在私下。</li>
+    </ul>
+
+    <footer>
+      <span>作者：<a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT 开源协议</span>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../../demo/">在线样稿</a>
+        <a href="../../blog/">中英文专栏</a>
+        <a href="../../blog/feed.xml">Atom / RSS</a>
+        <a href="https://github.com/JinghaoZhao/podlocal/discussions/9">实测反馈 (#9)</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

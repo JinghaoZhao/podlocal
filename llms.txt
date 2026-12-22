@@ -25,6 +25,7 @@
 - Notion Podcast Notes & MCP Sync Guide: https://podlocal.madvincent.app/notion-podcast-notes/
 - Free Local Podcast Transcript Generator Guide: https://podlocal.madvincent.app/podcast-transcript-generator/
 - PodLocal STDIO MCP Server Setup & 6-Tool Schema Reference: https://podlocal.madvincent.app/mcp/
+- 中文 PodLocal STDIO MCP 服务配置与 6 大工具参数手册: https://podlocal.madvincent.app/zh/mcp/
 - 中文 Podwise / 小宇宙 AI 播客笔记开源替代对比: https://podlocal.madvincent.app/zh/podwise-pingti/
 - 中文小宇宙与播客转写导出 Obsidian / Notion 实战指南: https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/
 - 中文 Mac 与 iPhone 本地免费播客录音转文字指南: https://podlocal.madvincent.app/zh/boke-zhuan-wenzi-mac/
