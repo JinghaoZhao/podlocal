@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Docker + Ollama + Tailscale 自部署本地播客知识库与 iPhone 同步指南 — PodLocal</title>
+  <meta name="description" content="在 Linux 服务器、NAS 或常驻主机上用 Docker Compose 部署 PodLocal：多架构 GHCR 镜像、faster-whisper 本地转写、Ollama 离线合成、PODLOCAL_API_TOKEN 鉴权与 Tailscale 远程连接 iPhone 和 Raycast。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/zh/docker-zibushu-boke/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/docker-zibushu-boke/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/self-hosted-podcast-server/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Docker + Ollama + Tailscale 自部署本地播客知识库指南 — PodLocal" />
+  <meta property="og:description" content="多架构 GHCR 镜像（linux/amd64 + linux/arm64）、Ollama 离线双语笔记、PODLOCAL_API_TOKEN 鉴权与 iPhone / Raycast 私有连接。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/zh/docker-zibushu-boke/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "在 Mac 上跑 Docker 版 PodLocal 还能调用 Apple Silicon MLX 75 倍速转写吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "不能。Docker 容器即使运行在 Mac 上也处于 Linux 虚拟机环境，无法直接调用宿主机的 Apple Neural Engine（CoreML）与 Metal MLX，因此在容器内会自动回退到 faster-whisper（默认 CPU int8）。如果你手头是 M 系列 Mac，直接运行原生 PodLocal.app 或宿主机 Python CLI（podlocal ui）才能跑满约 75 倍实时的 CoreML Senko + MLX Qwen3-ASR。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "局域网或 Tailscale 暴露 8765 端口时如何开启访问口令保护？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "在最新 ghcr.io/jinghaozhao/podlocal:latest 镜像与源码 main 分支（提交 eaa1731 起）中，设置环境变量 PODLOCAL_API_TOKEN（或命令行传入 --api-token）即可启用常量时间比对鉴权。iPhone 客户端（钥匙串 Bearer Token）与官方仓库收录的 Raycast 脚本通过 Authorization: Bearer 连接，浏览器打开网页则会弹出标准密码框。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "NAS 或 Linux 服务器没有外部大模型 API Key 时能离线生成结构化播客笔记吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "可以。执行 docker compose --profile ollama up -d 一并拉起同网段的 Ollama 容器并下载 qwen3:8b 等开源权重，或把 OLLAMA_HOST 指向宿主机已有的 Ollama 服务即可。"
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+      --code-bg: #0f172a; --code-fg: #f1f5f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+        --code-bg: #050b12; --code-fg: #e5e7eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.74; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(25px, 4.5vw, 36px); line-height: 1.24; letter-spacing: -0.02em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+    h2 { font-size: 21px; margin: 36px 0 12px; letter-spacing: -0.01em; }
+    p, li { font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; border: 1px solid var(--border); }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code, td code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .note { font-size: 14px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; margin: 18px 0; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../../demo/">在线样稿</a>
+        <a href="../mcp/">MCP 服务配置</a>
+        <a href="../obsidian-notion-boke-biji/">Obsidian / Notion</a>
+        <a href="../../self-hosted-podcast-server/">English</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <span class="badge">多架构 GHCR 镜像 · linux/amd64 与 linux/arm64</span>
+    <h1>Docker + Ollama + Tailscale 自部署播客知识库与 iPhone 同步指南</h1>
+    <p class="sub">把小宇宙与英文播客的下载、转写、双语笔记和带时间戳的全库问答跑在自家的 Linux 小主机、NAS（群晖 / 飞牛 fnOS / Unraid）或常驻机器上，数据直接存成普通目录里的 JSON 与音频文件，手机出门在外也能通过 Tailscale 随时回听核对原话。</p>
+
+    <h2>1. 先选对运行方式：Mac 原生 MLX 与 Linux 容器 <code>faster-whisper</code> 的区别</h2>
+    <p>动手拉镜像前，有一条很容易踩坑的硬件边界值得先看一眼：</p>
+    <ul>
+      <li><strong>常驻机器是 Apple Silicon Mac（M1–M5）</strong>：macOS 上的 Docker Desktop 本质跑在 Linux 虚拟机里，容器内部调不到宿主机的 Apple Neural Engine（CoreML）和 Metal MLX。如果你冲着 <strong>约 75 倍实时的 CoreML <code>Senko</code> 说话人分离 + 8-bit MLX <code>Qwen3-ASR-1.7B</code></strong> 来的，请直接在宿主机跑原生 <code>PodLocal.app</code> 或执行 <code>.venv/bin/podlocal ui --host 100.x.y.z --port 8765 --api-token ...</code>，不要套一层 Docker。</li>
+      <li><strong>常驻机器是 Linux x86_64 / ARM64 服务器或 NAS</strong>：官方构建的 <code>ghcr.io/jinghaozhao/podlocal:latest</code> 镜像已内置 <code>ffmpeg</code>、<code>libsndfile1</code> 与 <strong><code>faster-whisper</code></strong>（开箱默认走 CPU <code>int8</code> 推理），默认以非 root 用户 <code>podlocal</code>（UID 1000）运行，单集成果全部落在挂载出来的 <code>/data/episodes</code> 目录里，备份和迁移直接拷文件夹就行。</li>
+    </ul>
+
+    <h2>2. 单容器启动：绑定私有网卡并开启 <code>PODLOCAL_API_TOKEN</code> 鉴权</h2>
+    <p>在 Linux 上直接写 <code>-p 8765:8765</code> 会默认监听所有网卡（<code>0.0.0.0</code>），甚至绕过宿主机的 <code>ufw</code> 规则。更稳妥的做法是只绑本机回环地址 <code>127.0.0.1</code>（配合反向代理）或本机的 Tailscale 虚拟网段 IP（<code>100.x.y.z</code>），同时配好访问口令：</p>
+    <pre><code># 仅监听本机回环或 Tailscale 私有地址（例如 100.64.0.10），并开启访问口令：
+docker run -d \
+  --name podlocal \
+  -p 127.0.0.1:8765:8765 \
+  -e PODLOCAL_API_TOKEN="替换成一串随机长口令" \
+  -v "$(pwd)/episodes:/data/episodes" \
+  --restart unless-stopped \
+  ghcr.io/jinghaozhao/podlocal:latest</code></pre>
+    <p class="note"><strong>版本边界说明</strong>：服务端对 <code>PODLOCAL_API_TOKEN</code>（及命令行 <code>--api-token</code>）的常量时间比对校验于源码 <code>main</code> 分支提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/eaa1731" style="color:var(--accent);"><code>eaa1731</code></a> 合入，并已同步进最新 <code>ghcr.io/jinghaozhao/podlocal:latest</code> 多架构镜像；早于该提交打包的 <code>v0.6.1</code> 桌面独立安装包未包含服务端鉴权拦截，建议仅在 <code>127.0.0.1</code> 本机回环使用。</p>
+
+    <h2>3. Docker Compose + Ollama 纯本地离线合成栈</h2>
+    <p>不想接任何云端大模型 API 时，可以用仓库自带的 <code>docker-compose.yml</code> 把本地 Ollama 容器一并拉起来：</p>
+    <pre><code>git clone https://github.com/JinghaoZhao/podlocal.git
+cd podlocal
+
+# 生成随机访问口令（写入当前环境变量或同目录 .env 文件）：
+export PODLOCAL_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+
+# 一并启动 PodLocal 与同网段 Ollama 容器，并拉取中文表现扎实的 qwen3:8b：
+docker compose --profile ollama up -d
+docker compose exec ollama ollama pull qwen3:8b</code></pre>
+    <p>如果宿主机本身已经跑着 Ollama，无需重复开 <code>--profile ollama</code>，把环境变量 <code>OLLAMA_HOST</code> 改成 <code>http://host.docker.internal:11434</code> 即可（Linux 原生 Docker Engine 记得在 <code>docker-compose.yml</code> 加一行 <code>extra_hosts: ["host.docker.internal:host-gateway"]</code>）。</p>
+
+    <h2>4. 在 iPhone、浏览器与 Raycast 中连接自部署服务端</h2>
+    <ul>
+      <li><strong>iPhone / iPad 客户端（<a href="https://testflight.apple.com/join/AHvpt3Fr" style="color:var(--accent);">免费 TestFlight</a>）</strong>：打开 <em>Settings → Self-Hosted PodLocal Server</em>，填入 Tailscale 地址（如 <code>http://100.x.y.z:8765</code>），在 <em>Optional Bearer Token (stored in Keychain)</em> 粘贴刚才设好的 <code>PODLOCAL_API_TOKEN</code>，点一下 <strong>Test Server Connection</strong> 即可校验连通性（口令不匹配会直接返回 HTTP 401）。</li>
+      <li><strong>电脑或手机浏览器</strong>：开启 <code>PODLOCAL_API_TOKEN</code> 后用浏览器访问 <code>http://100.x.y.z:8765/</code> 会弹出原生登录框——用户名随便填（比如 <code>podlocal</code>），密码填那串口令，之后网页静态资源、接口请求和音频拖拽分段流（HTTP <code>206 Range</code>）都会自动带上凭证。</li>
+      <li><strong>macOS Raycast 快捷提问与入队</strong>：从 <a href="https://github.com/raycast/script-commands/tree/master/commands/media/podlocal" style="color:var(--accent);">Raycast 官方脚本仓库（<code>commands/media/podlocal</code>）</a>下载两条脚本并在 Raycast 设置中手动添加脚本目录。由于 Raycast 使用非登录 Shell 运行脚本、不会读取 <code>~/.zshrc</code>，请直接在本地脚本文件顶部填写 <code>PODLOCAL_URL</code> 与 <code>PODLOCAL_API_TOKEN</code>。</li>
+    </ul>
+
+    <h2>5. 云端模型兼容与版本时间线</h2>
+    <p>如果机器内存有限、只想让容器跑转写而把长文总结交给云端推理，可以在网页右上角 <code>Settings</code> 或 <code>docker-compose.yml</code> 环境变量里填入 DeepSeek、硅基流动（SiliconFlow）、Google Gemini、Groq、OpenRouter、OpenAI 等兼容接口。需注意版本范围：PodLocal 自源码提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> 起已移除内置 Anthropic / Claude 预设及 <code>docker-compose.yml</code> 中的对应变量（详见 <a href="https://github.com/JinghaoZhao/podlocal/discussions/10" style="color:var(--accent);">Discussion #10</a>）。</p>
+
+    <footer>
+      <span>作者：<a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT 开源协议</span>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../mcp/">MCP 服务配置</a>
+        <a href="../obsidian-notion-boke-biji/">Obsidian / Notion 指南</a>
+        <a href="../../blog/">技术专栏</a>
+        <a href="../../self-hosted-podcast-server/">English Guide →</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

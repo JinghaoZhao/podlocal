@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Self-Hosted AI Podcast Server with Docker, Ollama &amp; Tailscale — PodLocal</title>
+  <meta name="description" content="Deploy a private, self-hosted podcast transcription and Q&amp;A server with Docker Compose, faster-whisper, local Ollama, PODLOCAL_API_TOKEN Bearer/Basic auth, and Tailscale sync to iPhone and Raycast." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/self-hosted-podcast-server/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/self-hosted-podcast-server/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/docker-zibushu-boke/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Self-Hosted AI Podcast Server with Docker, Ollama &amp; Tailscale — PodLocal" />
+  <meta property="og:description" content="Multi-arch GHCR Docker image (linux/amd64 + linux/arm64), offline Ollama sidecar, PODLOCAL_API_TOKEN auth, and Tailscale sync to iPhone and Raycast." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/self-hosted-podcast-server/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does the Docker image use Apple Silicon MLX or faster-whisper?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Docker containers run a Linux userland (linux/amd64 or linux/arm64) even on macOS, so inside Docker PodLocal uses faster-whisper (int8 on CPU out of the box). To run ~75x real-time Apple Silicon MLX (Qwen3-ASR-1.7B-8bit) and CoreML Senko diarization on the Apple Neural Engine, run PodLocal.app or the Python CLI natively on macOS arm64."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I protect a LAN or Tailscale PodLocal server with a Bearer token?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "On the latest ghcr.io/jinghaozhao/podlocal:latest image and main branch (commit eaa1731+), set PODLOCAL_API_TOKEN (or pass podlocal ui --api-token). API clients such as the iPhone app (Keychain Bearer Token) and official raycast/script-commands authenticate via Authorization: Bearer, while web browsers receive a standard Basic password prompt."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can PodLocal synthesize podcast notes in Docker without external cloud API keys?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Start the optional Ollama sidecar via docker compose --profile ollama up -d and pull a local model such as qwen3:8b, or point OLLAMA_HOST to an existing Ollama daemon on your host machine."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+      --code-bg: #0f172a; --code-fg: #f1f5f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+        --code-bg: #050b12; --code-fg: #e5e7eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.72; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(25px, 4.5vw, 36px); line-height: 1.22; letter-spacing: -0.022em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+    h2 { font-size: 21px; margin: 36px 0 12px; letter-spacing: -0.012em; }
+    p, li { font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; border: 1px solid var(--border); }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code, td code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .note { font-size: 14px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; margin: 18px 0; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../demo/">Live Demo</a>
+        <a href="../mcp/">MCP Server</a>
+        <a href="../blog/">Engineering Blog</a>
+        <a href="../zh/docker-zibushu-boke/">中文指南</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <span class="badge">Multi-Arch GHCR Image · linux/amd64 &amp; linux/arm64</span>
+    <h1>Self-Hosted AI Podcast Server with Docker, Ollama &amp; Tailscale</h1>
+    <p class="sub">Run PodLocal's zero-dependency Python Web Reader and REST API on a Linux server, NAS, or always-on Mac, and query or stream your processed episode library privately from your iPhone, web browser, or Raycast.</p>
+
+    <h2>1. Choose the Right Runtime: Native macOS MLX vs. Linux Container <code>faster-whisper</code></h2>
+    <p>Before deploying, pick the architecture that matches your hardware:</p>
+    <ul>
+      <li><strong>On an Apple Silicon Mac (M1–M5)</strong>: Docker Desktop runs containers inside a Linux virtual machine, which cannot access Apple's Metal/MLX or CoreML Neural Engine. To get <strong>~75× real-time MLX <code>Qwen3-ASR-1.7B-8bit</code> + CoreML <code>Senko</code> speaker diarization</strong>, run native <code>PodLocal.app</code> or run <code>podlocal ui --host 127.0.0.1 --port 8765 --api-token ...</code> directly on macOS rather than inside Docker.</li>
+      <li><strong>On Linux x86_64 / ARM64 servers &amp; NAS</strong>: Our multi-arch <code>ghcr.io/jinghaozhao/podlocal:latest</code> image bundles <code>ffmpeg</code>, <code>libsndfile1</code>, and <strong><code>faster-whisper</code></strong> (CPU <code>int8</code> out of the box) in a non-root <code>podlocal</code> container storing all episode folders on a plain bind-mounted directory (<code>/data/episodes</code>).</li>
+    </ul>
+
+    <h2>2. Quick Start With Loopback / Tailscale Binding &amp; <code>PODLOCAL_API_TOKEN</code></h2>
+    <p>On Linux hosts, publishing <code>-p 8765:8765</code> binds <code>0.0.0.0</code> and can bypass host firewall rules. Bind strictly to <code>127.0.0.1</code> (for reverse proxies / SSH tunnels) or your private Tailscale interface IP (<code>100.x.y.z</code>), and set <code>PODLOCAL_API_TOKEN</code> to require authentication:</p>
+    <pre><code># Generate a random token and bind only to localhost or your Tailscale IP (e.g. 100.64.0.10):
+docker run -d \
+  --name podlocal \
+  -p 127.0.0.1:8765:8765 \
+  -e PODLOCAL_API_TOKEN="replace-with-a-random-token" \
+  -v "$(pwd)/episodes:/data/episodes" \
+  --restart unless-stopped \
+  ghcr.io/jinghaozhao/podlocal:latest</code></pre>
+    <p class="note"><strong>Version scope for <code>PODLOCAL_API_TOKEN</code></strong>: Server-side constant-time <code>Bearer</code> + browser <code>Basic</code> token enforcement was added in <code>main</code> commit <a href="https://github.com/JinghaoZhao/podlocal/commit/eaa1731" style="color:var(--accent);"><code>eaa1731</code></a> and is included in <code>ghcr.io/jinghaozhao/podlocal:latest</code>. Earlier pre-compiled <code>v0.6.1</code> standalone desktop binaries predate server-side token enforcement and should stay bound to <code>127.0.0.1</code>.</p>
+
+    <h2>3. Full Offline Stack With Docker Compose + Local Ollama Sidecar</h2>
+    <p>To keep AI note synthesis and cross-episode Q&amp;A local alongside transcription, enable the optional <code>ollama</code> Compose profile:</p>
+    <pre><code>git clone https://github.com/JinghaoZhao/podlocal.git
+cd podlocal
+
+# Set an API token in your shell or .env file:
+export PODLOCAL_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+
+# Start PodLocal + local Ollama container:
+docker compose --profile ollama up -d
+docker compose exec ollama ollama pull qwen3:8b</code></pre>
+    <p>If you already run Ollama directly on the host machine, skip <code>--profile ollama</code> and pass <code>OLLAMA_HOST=http://host.docker.internal:11434</code> (on Linux Docker Engine, add <code>extra_hosts: ["host.docker.internal:host-gateway"]</code> to <code>docker-compose.yml</code>).</p>
+
+    <h2>4. Connecting iPhone, Web Browsers &amp; Raycast Over Tailscale</h2>
+    <ul>
+      <li><strong>iPhone / iPad App (<a href="https://testflight.apple.com/join/AHvpt3Fr" style="color:var(--accent);">Public TestFlight</a>)</strong>: Open <em>Settings → Self-Hosted PodLocal Server</em>, enter your Tailscale URL (<code>http://100.x.y.z:8765</code>), paste your <code>PODLOCAL_API_TOKEN</code> into <em>Optional Bearer Token (stored in Keychain)</em>, and tap <strong>Test Server Connection</strong> (verifies <code>GET /api/health</code> with <code>Authorization: Bearer</code>).</li>
+      <li><strong>Desktop &amp; Mobile Web Browsers</strong>: Opening <code>http://100.x.y.z:8765/</code> when <code>PODLOCAL_API_TOKEN</code> is set triggers a native browser password prompt—leave the username as anything (e.g. <code>podlocal</code>) and enter your token as the password. The browser then authenticates static assets, API requests, and HTTP <code>206 Range</code> audio streaming automatically.</li>
+      <li><strong>Raycast on macOS</strong>: Add the two commands accepted into the <a href="https://github.com/raycast/script-commands/tree/master/commands/media/podlocal" style="color:var(--accent);">official <code>raycast/script-commands</code> repository (<code>commands/media/podlocal</code>)</a> manually in Raycast Settings. Because Raycast executes script commands in a non-login shell, edit <code>PODLOCAL_URL</code> and <code>PODLOCAL_API_TOKEN</code> directly at the top of your local script copies.</li>
+    </ul>
+
+    <h2>5. AI Provider Scope (<code>#DeClaude</code> Timeline)</h2>
+    <p>Prefer cloud long-context synthesis instead of local Ollama? Configure Google Gemini, Groq, DeepSeek, OpenRouter, OpenAI, xAI, Together, Mistral, SiliconFlow, or any OpenAI-compatible endpoint in Web Reader Settings (saved to <code>0600</code> permissions) or via environment variables in <code>docker-compose.yml</code>. Built-in Anthropic / Claude presets and compose placeholders were removed starting at commit <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> (<a href="https://github.com/JinghaoZhao/podlocal/discussions/10" style="color:var(--accent);">Discussion #10</a>).</p>
+
+    <footer>
+      <span>PodLocal Self-Hosting Guide · <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a></span>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../mcp/">MCP Server</a>
+        <a href="../obsidian-podcast-notes/">Obsidian Guide</a>
+        <a href="../blog/">Engineering Blog</a>
+        <a href="../zh/docker-zibushu-boke/">阅读中文版 →</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
