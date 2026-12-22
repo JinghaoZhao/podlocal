@@ -247,8 +247,9 @@ def get_mcp_tools() -> List[Dict[str, Any]]:
         {
             "name": "export_episode_notes",
             "description": (
-                "Export a processed podcast episode into PKM or subtitle formats: obsidian (with YAML frontmatter, callouts, [[wiki-links]], "
-                "and optional split-transcript subfolder), markdown, notion-md, notion-api, readwise-csv, logseq, tana, anki, srt, vtt, or html."
+                "Export a processed podcast episode into 10 local file targets (obsidian with YAML frontmatter, callouts, [[wiki-links]], "
+                "and optional split-transcript subfolder; markdown, notion-md, readwise-csv, logseq, tana, anki, srt, vtt, html) "
+                "or 2 networked API sync targets (notion-api, readwise-api — require configured API tokens and network connectivity)."
             ),
             "inputSchema": {
                 "type": "object",
@@ -354,9 +355,12 @@ class PodLocalMCPServer:
                     if len(items) >= limit:
                         break
 
+            used_demo_fallback = False
+            dir_exists = self.episodes_dir.is_dir()
             if not items and include_demo:
                 from podcast_pipeline.web.demo_data import get_demo_episodes
 
+                used_demo_fallback = True
                 for ep_id, (meta, notes) in get_demo_episodes().items():
                     ep_info = meta.get("episode") if isinstance(meta.get("episode"), dict) else {}
                     pod_info = meta.get("podcast") if isinstance(meta.get("podcast"), dict) else {}
@@ -372,7 +376,13 @@ class PodLocalMCPServer:
                             "summary_preview": str(notes.get("summary") or "")[:280],
                         }
                     )
-            return {"episodes_dir": str(self.episodes_dir), "count": len(items), "episodes": items}
+            return {
+                "episodes_dir": str(self.episodes_dir),
+                "episodes_dir_exists": dir_exists,
+                "using_demo_fallback": used_demo_fallback,
+                "count": len(items),
+                "episodes": items,
+            }
 
         if name == "get_episode_notes":
             ep_dir = _resolve_episode_dir(self.episodes_dir, str(arguments.get("episode_id") or ""))

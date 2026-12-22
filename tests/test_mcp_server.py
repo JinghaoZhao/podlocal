@@ -210,6 +210,25 @@ class TestPodLocalMCPServer(unittest.TestCase):
             self.assertEqual(out_lines[0]["result"]["serverInfo"]["name"], "podlocal")
             self.assertEqual(len(out_lines[1]["result"]["tools"]), 6)
 
+    def test_list_episodes_demo_fallback_reports_directory_existence(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            missing_dir = Path(td) / "nonexistent-episodes-folder"
+            srv_missing = PodLocalMCPServer(episodes_dir=missing_dir)
+            r_demo = srv_missing.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 20,
+                    "method": "tools/call",
+                    "params": {"name": "list_episodes", "arguments": {"include_demo": True}},
+                }
+            )
+            assert r_demo is not None
+            payload = json.loads(r_demo["result"]["content"][0]["text"])
+            self.assertFalse(payload["episodes_dir_exists"])
+            self.assertTrue(payload["using_demo_fallback"])
+            self.assertGreaterEqual(payload["count"], 1)
+            self.assertTrue(all(ep.get("is_demo") for ep in payload["episodes"]))
+
 
 if __name__ == "__main__":
     unittest.main()
