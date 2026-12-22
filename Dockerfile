@@ -22,7 +22,7 @@ RUN useradd --create-home --uid 1000 --shell /bin/sh podlocal \
 
 WORKDIR /app
 
-COPY pyproject.toml LICENSE SKILL.md ./
+COPY pyproject.toml README.md LICENSE SKILL.md server.json ./
 COPY src ./src
 COPY prompts ./prompts
 COPY config ./config

@@ -567,6 +567,11 @@ class TestCLI(unittest.TestCase):
             self.assertTrue(parsed["episodes_library"]["exists"])
             self.assertEqual(parsed["episodes_library"]["readable_episodes_count"], 1)
 
+    def test_dockerfile_copies_readme_required_by_hatchling(self) -> None:
+        repo_root = Path(__file__).resolve().parents[1]
+        dockerfile_text = (repo_root / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("README.md", dockerfile_text)
+
 
 if __name__ == "__main__":
     unittest.main()
