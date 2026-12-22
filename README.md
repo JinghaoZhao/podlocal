@@ -262,8 +262,8 @@ podlocal watch --once --limit 1 --llm auto --target-lang none --export obsidian,
 # Export an existing episode to any of the 11 formats (or `all-pkm`)
 podlocal export episodes/<episode_id> --format obsidian,logseq,anki,readwise-csv,tana,markdown
 
-# Launch local Web Reader
-podlocal ui [--host 127.0.0.1] [--port 8765] [--episodes-dir episodes] [--demo] [--no-open]
+# Launch local Web Reader (pass --api-token or $PODLOCAL_API_TOKEN for LAN/Tailscale Bearer & Basic auth; guide: https://podlocal.madvincent.app/self-hosted-podcast-server/)
+podlocal ui [--host 127.0.0.1] [--port 8765] [--episodes-dir episodes] [--api-token TOKEN] [--demo] [--no-open]
 ```
 
 ---

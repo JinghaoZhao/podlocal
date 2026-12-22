@@ -101,10 +101,10 @@ uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podloca
 git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal && bash install.sh
 ```
 
-### 3. Docker 自托管（Linux / Windows / NAS / NVIDIA GPU）
-无需克隆仓库，直接拉取 GHCR 预构建多架构（`linux/amd64` + `linux/arm64`）镜像一行启动：
+### 3. Docker 自托管（Linux / Windows / NAS — [完整自部署与 Tailscale 指南](https://podlocal.madvincent.app/zh/docker-zibushu-boke/)）
+无需克隆仓库，直接拉取 GHCR 预构建多架构（`linux/amd64` + `linux/arm64`）镜像启动（局域网或 Tailscale 访问建议通过 `-e PODLOCAL_API_TOKEN=...` 开启 Bearer / Basic 鉴权）：
 ```bash
-docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
+docker run -p 127.0.0.1:8765:8765 -e PODLOCAL_API_TOKEN="替换为随机口令" -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest
 ```
 或使用 Docker Compose 附带 100% 离线本地 Ollama 容器：
 ```bash
