@@ -90,8 +90,8 @@
     <h2>1. 把「随手入队」与「带出处查原话」拆成两种输出形态</h2>
     <p>收集链接和翻查资料对界面停留时间的要求完全相反：丢链接进去只求一秒内确认收到、立刻回到手头正在读的网页；而跨几十期播客查观点则需要一块能完整摊开答案与多条原话出处的面板。</p>
     <ul>
-      <li><strong>发送单集入队（<code>send-podcast-to-podlocal.sh</code>，<code>@raycast.mode compact</code>）</strong>：优先读取输入框参数，留空时自动抓取系统剪贴板（<code>pbpaste</code>），校验 <code>http(s)://</code> 后向 <code>POST /api/jobs</code> 提交 <code>{"url": url, "llm": "auto"}</code>（超时 15 秒），在底部单行提示栏返回排队任务编号即刻收起。</li>
-      <li><strong>跨集查原话（<code>ask-podlocal-library.sh</code>，<code>@raycast.mode fullOutput</code>）</strong>：向已有本地资料库发起 <code>POST /api/ask</code>（<code>{"question": question, "llm": "auto", "top_k": 6}</code>，超时 45 秒），上方打印综合回答，下方在 <code>--- Sources ---</code> 列出最多 6 条命中来源，逐条展示节目名称、最长 160 字符的原话摘录，并在存在时间戳时一并标出 <code>[时间戳]</code>。</li>
+      <li><strong>发送单集入队（<code>send-podcast-to-podlocal.sh</code>，<code>@raycast.mode compact</code>）</strong>：优先读取输入框参数，留空时自动抓取系统剪贴板（<code>pbpaste</code>），校验 <code>http(s)://</code> 后向 <code>POST /api/jobs</code> 提交 <code>{"url": url, "llm": "auto"}</code>（超时 15 秒），在底部提示栏返回排队任务编号。注意 <code>Queued</code> 仅表示单集已进入后台处理队列，需等转写与笔记生成跑完后再对该集提问。</li>
+      <li><strong>跨集查原话（<code>ask-podlocal-library.sh</code>，<code>@raycast.mode fullOutput</code>）</strong>：向已有资料库发起 <code>POST /api/ask</code>（<code>{"question": question, "llm": "auto", "top_k": 6}</code>，超时 45 秒），上方打印综合回答，下方在 <code>--- Sources ---</code> 列出最多 6 条命中来源，展示节目名称、最长 160 字符的原话摘录，有时间戳时以纯文本形式一并显示 <code>[时间戳]</code>（Raycast 输出面板内不支持直接点击跳听）。两条脚本均传 <code>"llm": "auto"</code>，实际是否完全离线运行取决于服务端当前所配模型（如本机 Ollama 或云端接口）。</li>
     </ul>
 
     <h2>2. 用环境变量配合 Python 标准库避开 Shell 引号注入</h2>

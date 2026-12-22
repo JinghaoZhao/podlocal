@@ -126,18 +126,19 @@
 
     <h2>2. 图形客户端双击即用 vs 终端命令行批处理</h2>
     <p>如果只是日常听播客和导出笔记，直接下载上方苹果公证 <code>.dmg</code>（或运行 <code>brew install --cask jinghaozhao/tap/podlocal</code> —— 注意 Homebrew Cask 仅安装桌面图形应用 <code>PodLocal.app</code>，不会往终端注册命令行入口）。在桌面端或本地网页端阅读时，按 <code>⌘J</code>（<code>Ctrl+J</code>）可针对当前单集提问，按 <code>⌘⇧J</code>（<code>Ctrl+Shift+J</code>）可跨整个本地播客库检索原话并点击时间戳跳听。</p>
-    <p>若需要用命令行批量生成纯逐字稿、双语 SRT/VTT 字幕或 Markdown 笔记，克隆仓库并用 <code>uv</code> 初始化环境后把下方链接换成真实单集地址即可：</p>
+    <p>若需要用命令行批处理，请先区分<strong>远程取源</strong>（传入在线单集链接时会联网拉取元数据与音频，且默认优先复用源内已有的 RSS 逐字稿）与<strong>纯本机离线声学识别</strong>（传入已下载且获准使用的本地音频文件、提前缓存好约 2 GB 本地语音模型，并显式加上 <code>--no-rss-transcript</code>）：</p>
     <pre><code>git clone https://github.com/JinghaoZhao/podlocal.git
 cd podlocal
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -e .
 
-# 1) 纯离线只跑分离 + 转写，不调任何大模型（--llm none），直接导出带说话人的 SRT/VTT 字幕
-.venv/bin/podlocal run "https://www.xiaoyuzhoufm.com/episode/6740e8..." \
+# 1) 本机离线声学分离 + 转写：传入本地音频（模型已缓存），跳过 RSS 现成文稿与大模型合成（--llm none）
+.venv/bin/podlocal run "./my-local-interview.m4a" \
+  --no-rss-transcript \
   --llm none \
   --export srt,vtt,markdown
 
-# 2) 配合本机 Ollama 生成结构化章节、中英双语对照笔记与离线单文件 HTML 阅读器
+# 2) 在线播客取源 + 本机 Ollama 结构化总结：联网拉取单集后在本机生成章节、双语笔记与单文件 HTML
 .venv/bin/podlocal run "https://podcasts.apple.com/us/podcast/id1050462261?i=100068..." \
   --llm ollama:qwen3:8b \
   --target-lang zh \
