@@ -10,11 +10,14 @@ search, background ingest/transcribe/synthesize jobs, and 1-click exports.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import base64
+import hmac
 import html as html_lib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import os
 from pathlib import Path
 import re
 import threading
@@ -1589,10 +1592,13 @@ class PodwiseHTTPServer(ThreadingHTTPServer):
         jobs: JobManager,
         *,
         quiet: bool = False,
+        api_token: Optional[str] = None,
     ) -> None:
         self.library = library
         self.jobs = jobs
         self.quiet = quiet
+        raw_tok = api_token if api_token is not None else os.environ.get("PODLOCAL_API_TOKEN", "")
+        self.api_token: str = str(raw_tok or "").strip()
         super().__init__(server_address, PodwiseRequestHandler)
 
 
@@ -1610,6 +1616,46 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Referrer-Policy", "no-referrer")
+
+    def _check_auth(self, *, head_only: bool = False) -> bool:
+        expected = getattr(self.server, "api_token", "")
+        if not expected:
+            return True
+        expected_bytes = expected.encode("utf-8")
+        auth_hdr = (self.headers.get("Authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
+            cand = auth_hdr[7:].strip().encode("utf-8")
+            if hmac.compare_digest(cand, expected_bytes):
+                return True
+        elif auth_hdr.lower().startswith("basic "):
+            try:
+                decoded = base64.b64decode(auth_hdr[6:].strip()).decode("utf-8", errors="strict")
+                if ":" in decoded:
+                    _, pw = decoded.split(":", 1)
+                    if hmac.compare_digest(pw.encode("utf-8"), expected_bytes):
+                        return True
+            except Exception:
+                pass
+
+        path_only = urlsplit(self.path).path
+        accept = (self.headers.get("Accept") or "").lower()
+        is_browser_nav = (not path_only.startswith("/api/")) or (
+            "text/html" in accept and "application/json" not in accept
+        )
+        challenge = 'Basic realm="PodLocal"' if is_browser_nav else 'Bearer realm="PodLocal"'
+        payload = json.dumps(
+            {"error": "Unauthorized: valid Bearer token required"}, ensure_ascii=False
+        ).encode("utf-8")
+        self.send_response(HTTPStatus.UNAUTHORIZED)
+        self._send_security_headers()
+        self.send_header("WWW-Authenticate", challenge)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(payload)
+        return False
 
     def _send_json(self, status: int, payload: Any) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -1765,6 +1811,8 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
             pass
 
     def _handle_get_or_head(self, *, head_only: bool = False) -> None:
+        if not self._check_auth(head_only=head_only):
+            return
         parsed = urlsplit(self.path)
         raw_path = parsed.path
         decoded_path = unquote(raw_path)
@@ -1983,6 +2031,8 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
         return body
 
     def do_POST(self) -> None:
+        if not self._check_auth():
+            return
         parsed = urlsplit(self.path)
         raw_path = parsed.path
         decoded_path = unquote(raw_path)
@@ -2161,6 +2211,8 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.ACCEPTED, job)
 
     def do_DELETE(self) -> None:
+        if not self._check_auth():
+            return
         parsed = urlsplit(self.path)
         raw_path = parsed.path
         decoded_path = unquote(raw_path)
@@ -2192,12 +2244,13 @@ def create_server(
     demo: bool = False,
     *,
     quiet: bool = False,
+    api_token: Optional[str] = None,
 ) -> PodwiseHTTPServer:
     """Create a configured `PodwiseHTTPServer` without blocking (ideal for tests & CLI)."""
     ep_dir = Path(episodes_dir).expanduser().resolve()
     library = EpisodeLibrary(ep_dir, demo=demo)
     jobs = JobManager(ep_dir)
-    return PodwiseHTTPServer((host, int(port)), library, jobs, quiet=quiet)
+    return PodwiseHTTPServer((host, int(port)), library, jobs, quiet=quiet, api_token=api_token)
 
 
 def serve(
@@ -2206,14 +2259,18 @@ def serve(
     port: int = 8765,
     demo: bool = False,
     open_browser: bool = True,
+    *,
+    api_token: Optional[str] = None,
 ) -> None:
     """Run the Local Podwise web server until interrupted (Ctrl+C)."""
-    server = create_server(episodes_dir=episodes_dir, host=host, port=port, demo=demo)
+    server = create_server(episodes_dir=episodes_dir, host=host, port=port, demo=demo, api_token=api_token)
     actual_host, actual_port = server.server_address[:2]
     url = f"http://{actual_host}:{actual_port}/"
     mode_tag = " [DEMO MODE]" if demo else ""
     print(f"PodLocal Web UI{mode_tag} listening at {url}")
     print(f"Episodes directory: {server.library.episodes_dir}")
+    if server.api_token:
+        print("Bearer authentication: enabled")
     print("Press Ctrl+C to stop.")
 
     if open_browser:

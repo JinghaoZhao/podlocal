@@ -573,5 +573,12 @@ class TestCLI(unittest.TestCase):
         self.assertIn("README.md", dockerfile_text)
 
 
+    def test_docker_compose_excludes_removed_anthropic_env(self) -> None:
+        repo_root = Path(__file__).resolve().parents[1]
+        compose_text = (repo_root / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertNotIn("ANTHROPIC_API_KEY", compose_text)
+        self.assertIn("PODLOCAL_API_TOKEN", compose_text)
+
+
 if __name__ == "__main__":
     unittest.main()

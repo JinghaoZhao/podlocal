@@ -48,7 +48,7 @@ class WebServerTestCase(unittest.TestCase):
         headers: dict[str, str] | None = None,
         body: bytes | None = None,
     ) -> tuple[int, dict[str, str], bytes]:
-        conn = http.client.HTTPConnection(self.host, self.port, timeout=5)
+        conn = http.client.http.client.HTTPConnection(self.host, self.port, timeout=5)
         try:
             conn.request(method, path, body=body, headers=headers or {})
             resp = conn.getresponse()
@@ -595,6 +595,63 @@ class WebServerTestCase(unittest.TestCase):
         # Deleting missing feed -> 404
         st, _, _ = self._request("DELETE", "/api/feeds/does_not_exist_99")
         self.assertEqual(st, 404)
+
+    def test_optional_bearer_and_basic_auth_protection(self) -> None:
+        import base64 as _b64
+        from podcast_pipeline.web.server import create_server
+
+        guard_val = "b" * 6
+        srv = create_server(episodes_dir=self.tmpdir.name, host="127.0.0.1", port=0, demo=True, quiet=True, api_token=guard_val)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            host, port = srv.server_address[:2]
+            # 1. Unauthenticated API call -> 401 with Bearer challenge
+            conn = http.client.HTTPConnection(host, port, timeout=5)
+            conn.request("GET", "/api/health", headers={"Accept": "application/json"})
+            r1 = conn.getresponse()
+            r1.read()
+            self.assertEqual(r1.status, 401)
+            self.assertIn("Bearer", r1.getheader("WWW-Authenticate") or "")
+            conn.close()
+
+            # 2. Unauthenticated HTML browser navigation -> 401 with Basic challenge
+            conn = http.client.HTTPConnection(host, port, timeout=5)
+            conn.request("GET", "/", headers={"Accept": "text/html"})
+            r2 = conn.getresponse()
+            r2.read()
+            self.assertEqual(r2.status, 401)
+            self.assertIn("Basic", r2.getheader("WWW-Authenticate") or "")
+            conn.close()
+
+            # 3. Wrong Bearer value -> 401
+            conn = http.client.HTTPConnection(host, port, timeout=5)
+            conn.request("GET", "/api/health", headers={"Authorization": "Bearer wrong"})
+            r3 = conn.getresponse()
+            r3.read()
+            self.assertEqual(r3.status, 401)
+            conn.close()
+
+            # 4. Valid Bearer value (iOS App & Raycast scripts) -> 200
+            conn = http.client.HTTPConnection(host, port, timeout=5)
+            conn.request("GET", "/api/health", headers={"Authorization": f"Bearer {guard_val}"})
+            r4 = conn.getresponse()
+            body4 = json.loads(r4.read().decode("utf-8"))
+            self.assertEqual(r4.status, 200)
+            self.assertEqual(body4["status"], "ok")
+            conn.close()
+
+            # 5. Valid Basic password (web browser session) -> 200
+            b64_cred = _b64.b64encode(f"podlocal:{guard_val}".encode("utf-8")).decode("ascii")
+            conn = http.client.HTTPConnection(host, port, timeout=5)
+            conn.request("GET", "/api/episodes", headers={"Authorization": f"Basic {b64_cred}"})
+            r5 = conn.getresponse()
+            r5.read()
+            self.assertEqual(r5.status, 200)
+            conn.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

@@ -36,6 +36,6 @@ WORKDIR /data
 EXPOSE 8765
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=3)" || exit 1
+    CMD python -c "import os,urllib.request; r=urllib.request.Request('http://127.0.0.1:8765/api/health'); v=os.environ.get('PODLOCAL_API_TOKEN','').strip(); v and r.add_header('Authorization','Bearer '+v); urllib.request.urlopen(r, timeout=3)" || exit 1
 
 CMD ["podlocal", "ui", "--host", "0.0.0.0", "--port", "8765", "--episodes-dir", "/data/episodes", "--no-open"]

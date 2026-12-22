@@ -671,13 +671,16 @@ def _cmd_ui(args: argparse.Namespace) -> int:
         print(f"ERROR: Local Web UI module is unavailable: {exc}", file=sys.stderr)
         return 1
 
-    serve(
-        episodes_dir=Path(args.episodes_dir),
-        host=args.host,
-        port=args.port,
-        demo=args.demo,
-        open_browser=not args.no_open,
-    )
+    kwargs: Dict[str, Any] = {
+        "episodes_dir": Path(args.episodes_dir),
+        "host": args.host,
+        "port": args.port,
+        "demo": args.demo,
+        "open_browser": not args.no_open,
+    }
+    if getattr(args, "api_token", None):
+        kwargs["api_token"] = args.api_token
+    serve(**kwargs)
     return 0
 
 
@@ -752,6 +755,7 @@ def collect_doctor_report(episodes_dir: Path | str = DEFAULT_EPISODES_DIR) -> Di
             "notion_token_set": bool(os.environ.get("NOTION_TOKEN", "").strip()),
             "notion_database_id_set": bool(os.environ.get("NOTION_DATABASE_ID", "").strip()),
             "readwise_token_set": bool(os.environ.get("READWISE_TOKEN", "").strip()),
+            "podlocal_api_token_set": bool(os.environ.get("PODLOCAL_API_TOKEN", "").strip()),
         },
     }
 
@@ -1003,6 +1007,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--episodes-dir", default=DEFAULT_EPISODES_DIR, help="Episodes library directory (default: episodes).")
     p_ui.add_argument("--demo", action="store_true", help="Include built-in bilingual demo episode & synthesized audio.")
     p_ui.add_argument("--no-open", action="store_true", help="Do not automatically open the default web browser.")
+    p_ui.add_argument(
+        "--api-token",
+        default=None,
+        help="Optional Bearer token protecting Web UI & /api/* (defaults to $PODLOCAL_API_TOKEN if set).",
+    )
     p_ui.set_defaults(func=_cmd_ui)
 
     # mcp

@@ -225,9 +225,37 @@ class TestPodLocalMCPServer(unittest.TestCase):
             assert r_demo is not None
             payload = json.loads(r_demo["result"]["content"][0]["text"])
             self.assertFalse(payload["episodes_dir_exists"])
+            self.assertFalse(payload["points_to_single_episode"])
+            self.assertEqual(payload["skipped_unreadable_count"], 0)
             self.assertTrue(payload["using_demo_fallback"])
             self.assertGreaterEqual(payload["count"], 1)
             self.assertTrue(all(ep.get("is_demo") for ep in payload["episodes"]))
+
+            # Single-episode folder misconfiguration + unreadable sibling detection
+            root = Path(td) / "library"
+            ep_dir = self._create_sample_episode(root, "ep-one")
+            srv_single = PodLocalMCPServer(episodes_dir=ep_dir)
+            r_single = srv_single.handle_message(
+                {"jsonrpc": "2.0", "id": 21, "method": "tools/call", "params": {"name": "list_episodes", "arguments": {}}}
+            )
+            assert r_single is not None
+            p_single = json.loads(r_single["result"]["content"][0]["text"])
+            self.assertTrue(p_single["episodes_dir_exists"])
+            self.assertTrue(p_single["points_to_single_episode"])
+            self.assertEqual(p_single["count"], 0)
+
+            broken_dir = root / "ep-broken"
+            broken_dir.mkdir(parents=True)
+            (broken_dir / "notes.json").write_text("{corrupt-json", encoding="utf-8")
+            srv_lib = PodLocalMCPServer(episodes_dir=root)
+            r_lib = srv_lib.handle_message(
+                {"jsonrpc": "2.0", "id": 22, "method": "tools/call", "params": {"name": "list_episodes", "arguments": {}}}
+            )
+            assert r_lib is not None
+            p_lib = json.loads(r_lib["result"]["content"][0]["text"])
+            self.assertFalse(p_lib["points_to_single_episode"])
+            self.assertEqual(p_lib["skipped_unreadable_count"], 1)
+            self.assertEqual(p_lib["count"], 1)
 
 
 if __name__ == "__main__":

@@ -324,7 +324,13 @@ class PodLocalMCPServer:
             limit = max(1, min(200, int(arguments.get("limit") or 25)))
             include_demo = bool(arguments.get("include_demo", False))
             items: List[Dict[str, Any]] = []
-            if self.episodes_dir.is_dir():
+            dir_exists = self.episodes_dir.is_dir()
+            points_to_single = dir_exists and (
+                (self.episodes_dir / "notes.json").is_file()
+                or (self.episodes_dir / "transcript_raw.json").is_file()
+            )
+            skipped_unreadable = 0
+            if dir_exists:
                 for child in sorted(self.episodes_dir.iterdir()):
                     if not child.is_dir():
                         continue
@@ -333,6 +339,7 @@ class PodLocalMCPServer:
                     try:
                         meta, notes, _ = _load_episode_data(child)
                     except Exception:
+                        skipped_unreadable += 1
                         continue
                     ep_info = meta.get("episode") if isinstance(meta.get("episode"), dict) else {}
                     pod_info = meta.get("podcast") if isinstance(meta.get("podcast"), dict) else {}
@@ -356,7 +363,6 @@ class PodLocalMCPServer:
                         break
 
             used_demo_fallback = False
-            dir_exists = self.episodes_dir.is_dir()
             if not items and include_demo:
                 from podcast_pipeline.web.demo_data import get_demo_episodes
 
@@ -379,6 +385,8 @@ class PodLocalMCPServer:
             return {
                 "episodes_dir": str(self.episodes_dir),
                 "episodes_dir_exists": dir_exists,
+                "points_to_single_episode": points_to_single,
+                "skipped_unreadable_count": skipped_unreadable,
                 "using_demo_fallback": used_demo_fallback,
                 "count": len(items),
                 "episodes": items,

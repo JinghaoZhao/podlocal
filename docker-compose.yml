@@ -5,6 +5,8 @@ services:
     # build: .
     container_name: podlocal
     ports:
+      # Tip: bind to 127.0.0.1:8765:8765 or your Tailscale IP (100.x.y.z:8765:8765) on public hosts,
+      # and set PODLOCAL_API_TOKEN below to require Bearer / Basic auth for iPhone, Raycast, and browser access.
       - "8765:8765"
     volumes:
       - ./episodes:/data/episodes
@@ -12,10 +14,13 @@ services:
       # Points to optional Ollama sidecar (`docker compose --profile ollama up -d`)
       # Override to http://host.docker.internal:11434 to use host Ollama instead.
       - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434}
+      # Optional Bearer token for LAN / Tailscale iPhone App & Raycast Script Commands:
+      - PODLOCAL_API_TOKEN=${PODLOCAL_API_TOKEN:-}
       # Optional cloud / OpenAI-compatible LLM & Notion REST API credentials:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - NOTION_TOKEN=${NOTION_TOKEN:-}
       - NOTION_DATABASE_ID=${NOTION_DATABASE_ID:-}
     restart: unless-stopped
