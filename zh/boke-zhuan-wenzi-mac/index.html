@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mac 与 iPhone 本地免费播客录音转文字指南：零 Token 说话人分离与双语字幕 — PodLocal</title>
+  <meta name="description" content="在 Apple Silicon Mac、Windows、Linux 与 iPhone 本机离线把小宇宙、Apple Podcasts 或本地录音转成带说话人分段时间戳的文稿：无需 HuggingFace Token，支持 SRT/VTT 双语字幕、Obsidian 与 Notion 导出。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/zh/boke-zhuan-wenzi-mac/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/boke-zhuan-wenzi-mac/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/podcast-transcript-generator/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Mac 与 iPhone 本地免费播客录音转文字指南 — PodLocal" />
+  <meta property="og:description" content="不用上传云端、不设每月时长配额：CoreML Senko + 8-bit MLX 本机分离转写，一键导出双语 SRT/VTT、Obsidian 与 Notion。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/zh/boke-zhuan-wenzi-mac/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "在 Apple Silicon Mac 上离线转写一期一小时播客大约要多久？需要申请 HuggingFace Token 吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "不需要 HuggingFace Token。Apple Silicon Mac 默认采用 CoreML Senko 说话人分离与 8-bit MLX Qwen3-ASR-1.7B，输出带说话人标签的分段时间戳。以 M5 Pro 热缓存实测为例，55 分 57 秒音频两阶段纯计算共 42.04 秒（分离 6.13 秒 + 转写 35.91 秒），86 分 59 秒单集单命令含重采样预处理端到端耗时 71.26 秒；首次运行需下载约 2 GB 本地模型权重。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "iPhone 端的本地离线语音转写有什么系统版本门槛？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PodLocal iOS 客户端支持在 iOS 17+ 安装收听播客、体验内置双语示例及读取现成 RSS 逐字稿；若对无现成逐字稿的音频在手机本机执行端侧离线转录，底层调用 Apple SpeechAnalyzer，要求 iOS 26+ 且设备与语种受系统支持（首次使用可能触发系统下载语音模型）。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "通过 Homebrew Cask 安装后可以直接在终端运行 podlocal 命令行吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "brew install --cask jinghaozhao/tap/podlocal 仅安装苹果公证的图形桌面应用 PodLocal.app。如需在终端批量执行 podlocal run 或挂载 STDIO MCP 服务，请克隆源码仓库并用 uv 初始化 Python 3.12 虚拟环境。"
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+      --code-bg: #111827; --code-fg: #f3f4f6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+        --code-bg: #050b12; --code-fg: #e5e7eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.74; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 840px; margin: 0 auto; padding: 36px 20px 80px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(25px, 4.5vw, 36px); line-height: 1.25; letter-spacing: -0.02em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 0 26px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 17px; border-radius: 10px; font-weight: 600; font-size: 14.5px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    h2 { font-size: 21px; margin: 38px 0 12px; letter-spacing: -0.01em; }
+    p, li { font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; border: 1px solid var(--border); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.92em; }
+    p code, li code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin: 22px 0; }
+    .note { font-size: 14px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; margin: 18px 0; }
+    footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../../demo/">在线样稿</a>
+        <a href="../obsidian-notion-boke-biji/">Obsidian/Notion 导出</a>
+        <a href="../podwise-pingti/">Podwise 平替对比</a>
+        <a href="../../blog/">技术专栏</a>
+        <a href="../../podcast-transcript-generator/">English</a>
+      </div>
+    </nav>
+
+    <span class="badge">本地离线语音转写 · 零云端时长配额 · 双语 SRT/VTT 字幕</span>
+    <h1>Mac 与 iPhone 本地免费播客录音转文字：不上传音频、不卡 HuggingFace 权限</h1>
+    <p class="sub">用在线转写工具处理两小时访谈，经常一边等上传排队、一边算每月剩余分钟数；换成本地开源 Whisper 脚本，又往往在合并说话人时卡在 pyannote 的 HuggingFace 协议审批和 Token 报错上。PodLocal 把音频解析、本机说话人分离、带分段时间戳的转写以及 11 种文稿/字幕导出收进同一套 MIT 开源工具链里。</p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg">下载 Mac 桌面版（Apple 公证 .dmg）</a>
+      <a class="btn" href="https://testflight.apple.com/join/AHvpt3Fr">加入 iPhone TestFlight 公测</a>
+      <a class="btn" href="../../demo/">免安装试听带时间戳样稿 →</a>
+    </div>
+
+    <h2>1. 各平台本地转写路径与真实耗时条件</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Apple Silicon Mac（<code>--asr-backend mlx</code>，M 系列芯片默认）</strong>：先由 CoreML <code>Senko</code> 在神经网络引擎上做 VAD 切分与 CAM++ 声纹聚类（零 <code>HF_TOKEN</code>，遇异常自动回退纯 MLX Sortformer），再交给 8-bit MLX <code>Qwen3-ASR-1.7B</code> 识别中英日韩及中英混杂口语，输出<strong>带说话人标签的分段时间戳</strong>（相邻同人发言自动合并）。在 M5 Pro 热缓存实测下，55 分 57 秒播客两阶段纯计算合计 42.04 秒（分离 6.13 秒 + 转写 35.91 秒，约 79.6 倍实时；算上 <code>afconvert</code> 16 kHz 重采样约 45 秒），另一期 86 分 59 秒单集跑单条 <code>run</code> 命令端到端总耗时 71.26 秒（约 73.2 倍实时）。首次运行需下载约 2 GB 模型权重；多人同时抢话处仍建议点击 <code>[MM:SS]</code> 回到原声核对。</li>
+        <li><strong>Windows / Linux / Intel Mac / Docker（<code>--asr-backend faster-whisper</code>）</strong>：在非 Apple Silicon 环境自动按需加载 <code>faster-whisper</code>（CPU <code>int8</code> 或 NVIDIA GPU <code>float16</code>），同样无需任何外网语音识别 API Key。</li>
+        <li><strong>iPhone 端侧转录与整包安装门槛区分</strong>：iOS 客户端整体支持在 <strong>iOS 17+</strong> 安装运行（内置完整双语示例及支持读取播客源自带的现成 RSS 逐字稿）；若在手机本机对没有现成 RSS 逐字稿的音频做端侧离线转录，底层调用 Apple <code>SpeechAnalyzer</code>，需要 <strong>iOS 26+</strong> 且设备与语种在系统支持列表内，首次启用时系统可能先下载对应离线语音包。</li>
+      </ul>
+    </div>
+
+    <h2>2. 图形客户端双击即用 vs 终端命令行批处理</h2>
+    <p>如果只是日常听播客和导出笔记，直接下载上方苹果公证 <code>.dmg</code>（或运行 <code>brew install --cask jinghaozhao/tap/podlocal</code> —— 注意 Homebrew Cask 仅安装桌面图形应用 <code>PodLocal.app</code>，不会往终端注册命令行入口）。在桌面端或本地网页端阅读时，按 <code>⌘J</code>（<code>Ctrl+J</code>）可针对当前单集提问，按 <code>⌘⇧J</code>（<code>Ctrl+Shift+J</code>）可跨整个本地播客库检索原话并点击时间戳跳听。</p>
+    <p>若需要用命令行批量生成纯逐字稿、双语 SRT/VTT 字幕或 Markdown 笔记，克隆仓库并用 <code>uv</code> 初始化环境后把下方链接换成真实单集地址即可：</p>
+    <pre><code>git clone https://github.com/JinghaoZhao/podlocal.git
+cd podlocal
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python -e .
+
+# 1) 纯离线只跑分离 + 转写，不调任何大模型（--llm none），直接导出带说话人的 SRT/VTT 字幕
+.venv/bin/podlocal run "https://www.xiaoyuzhoufm.com/episode/6740e8..." \
+  --llm none \
+  --export srt,vtt,markdown
+
+# 2) 配合本机 Ollama 生成结构化章节、中英双语对照笔记与离线单文件 HTML 阅读器
+.venv/bin/podlocal run "https://podcasts.apple.com/us/podcast/id1050462261?i=100068..." \
+  --llm ollama:qwen3:8b \
+  --target-lang zh \
+  --export obsidian,srt,vtt,html</code></pre>
+
+    <h2>3. 从原始转写到双语精读的模型选择（版本边界）</h2>
+    <p>当你只需要原始说话人逐字稿和单语时间轴字幕时，传 <code>--llm none</code> 全程不经过任何大语言模型；需要提炼章节摘要、修正同音专有名词错字、把 Speaker 1/2 映射成真实主播嘉宾姓名或生成双语对照时，Mac 端可直接连本机 <code>Ollama</code> 离线完成，桌面与 iPhone 端也可自配 Google Gemini、Groq、DeepSeek、硅基流动、OpenRouter、OpenAI 等兼容接口。注意源码与安装包时间线：PodLocal 自源码提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> 起已移除内置 Claude 预设（Web/CLI 端含自定义接口共 13 项，SwiftUI iOS/macOS 端共 9 项），目前已发布的 <code>v0.6.1</code> 预编译安装包早于该提交，将于下一正式版更新。</p>
+
+    <p class="note">想进一步把导出文稿接入双链笔记库或编码编辑器？可继续查看 <a href="../obsidian-notion-boke-biji/" style="color:var(--accent);">Obsidian 双文件拆分与 Notion 同步指南</a>，或阅读 <a href="../../blog/apple-silicon-75x-podcast-mlx-zh/" style="color:var(--accent);">Apple Silicon 45 秒分离转写技术复盘</a>；实测中遇到时间戳偏移或说话人识别边界问题，欢迎在 <a href="https://github.com/JinghaoZhao/podlocal/discussions/9" style="color:var(--accent);">GitHub Discussion #9</a> 留下一行反馈。</p>
+
+    <footer>
+      <span>作者：<a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT 开源协议</span>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../obsidian-notion-boke-biji/">Obsidian/Notion 指南</a>
+        <a href="../podwise-pingti/">Podwise 平替</a>
+        <a href="../../blog/">中英文专栏</a>
+        <a href="../../blog/feed.xml">Atom / RSS</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

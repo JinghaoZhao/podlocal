@@ -24,8 +24,10 @@
 - Obsidian Podcast Notes & Split-Transcript Guide: https://podlocal.madvincent.app/obsidian-podcast-notes/
 - Notion Podcast Notes & MCP Sync Guide: https://podlocal.madvincent.app/notion-podcast-notes/
 - Free Local Podcast Transcript Generator Guide: https://podlocal.madvincent.app/podcast-transcript-generator/
+- PodLocal STDIO MCP Server Setup & 6-Tool Schema Reference: https://podlocal.madvincent.app/mcp/
 - 中文 Podwise / 小宇宙 AI 播客笔记开源替代对比: https://podlocal.madvincent.app/zh/podwise-pingti/
 - 中文小宇宙与播客转写导出 Obsidian / Notion 实战指南: https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/
+- 中文 Mac 与 iPhone 本地免费播客录音转文字指南: https://podlocal.madvincent.app/zh/boke-zhuan-wenzi-mac/
 - Bilingual Engineering & Builder Blog (EN / 中文): https://podlocal.madvincent.app/blog/
 - Engineering Blog Atom / RSS Feed: https://podlocal.madvincent.app/blog/feed.xml
 - Engineering Essay (中文): 不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒 — https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/
