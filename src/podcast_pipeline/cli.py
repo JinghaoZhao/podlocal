@@ -716,7 +716,7 @@ def collect_doctor_report(episodes_dir: Path | str = DEFAULT_EPISODES_DIR) -> Di
     if not exists:
         hint = "Episodes directory does not exist yet; check --episodes-dir or run `podlocal run` first."
     elif points_to_single and readable_count == 0:
-        hint = f"--episodes-dir points to a single episode folder; pass its parent directory ({ep_root.parent}) instead."
+        hint = "--episodes-dir points to a single episode folder; pass its parent library directory instead."
     elif readable_count == 0 and skipped_unreadable > 0:
         hint = "Direct child folders exist but notes.json/transcript_raw.json could not be parsed."
 

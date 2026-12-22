@@ -555,7 +555,8 @@ class TestCLI(unittest.TestCase):
             rep_single = cli.collect_doctor_report(ep_dir)
             self.assertTrue(rep_single["episodes_library"]["exists"])
             self.assertTrue(rep_single["episodes_library"]["points_to_single_episode"])
-            self.assertIn("parent directory", str(rep_single["episodes_library"]["hint"]))
+            self.assertIn("parent library directory", str(rep_single["episodes_library"]["hint"]))
+            self.assertNotIn(str(root), str(rep_single["episodes_library"]["hint"]))
 
             # Pointing at the parent library folder
             buf = io.StringIO()
