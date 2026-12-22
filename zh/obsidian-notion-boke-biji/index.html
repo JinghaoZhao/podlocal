@@ -164,7 +164,7 @@ export NOTION_DATABASE_ID="your_32_char_database_id"
     </ul>
 
     <h2>4. 在 Cursor / 本地 Agent 中挂载 STDIO MCP 服务</h2>
-    <p>如果习惯在编辑器里边写文章边查过往听过的播客论据，可以直接通过 <code>uvx</code> 从源码启动零第三方 MCP SDK 通信依赖的 STDIO 服务（注：最新已发版二进制 <code>v0.6.1</code> 早于 MCP 模块合入，现阶段请用下方 <code>uvx</code> 源码方式启动并把 <code>--episodes-dir</code> 指向你的真实单集目录）：</p>
+    <p>如果习惯在编辑器里边写文章边查过往听过的播客论据，可以直接通过 <code>uvx</code> 从源码启动零第三方 MCP SDK 通信依赖的 STDIO 服务（注：最新已发版二进制 <code>v0.6.1</code> 早于 MCP 模块合入，现阶段请用下方 <code>uvx</code> 源码方式启动，并将 <code>--episodes-dir</code> 设为本机存放各集子文件夹的资料库根目录——例如单集文件在 <code>episodes/ep-01/notes.json</code> 时请选择 <code>episodes/</code>；完整 6 工具参数表见 <a href="../mcp/" style="color:var(--accent);">中文 MCP 配置手册</a>）：</p>
     <pre><code>{
   "mcpServers": {
     "podlocal": {

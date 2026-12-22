@@ -111,7 +111,7 @@
     <p class="sub">把本机整理好的小宇宙与英文播客资料库直接挂载到 Cursor、Windsurf、Codex、OpenClaw 等支持 Model Context Protocol 的客户端——通信协议层仅用 Python 标准库实现 JSON-RPC 2.0 STDIO 帧解析，并为全部 6 个工具附带读写安全注解。</p>
 
     <h2>1. 客户端配置（<code>uvx</code> 源码预览启动）</h2>
-    <p>PodLocal 已在 <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal" style="color:var(--accent);">官方 MCP Registry</a> 登记为 <code>io.github.JinghaoZhao/podlocal</code>（同时在 <a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" style="color:var(--accent);">Glama</a> 获工具定义质量 A 级评分）。由于已发版的 <code>v0.6.1</code> 安装包早于 MCP 入口合入，且 Homebrew Cask（<code>jinghaozhao/tap/podlocal</code>）仅安装 macOS 图形客户端，现阶段请先安装 <code>uv</code>，通过 <code>uvx</code> 从 Git 仓库启动并把 <code>--episodes-dir</code> 换成你的真实单集目录：</p>
+    <p>PodLocal 已在 <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal" style="color:var(--accent);">官方 MCP Registry</a> 登记为 <code>io.github.JinghaoZhao/podlocal</code>（同时在 <a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" style="color:var(--accent);">Glama</a> 获工具定义质量 A 级评分）。由于已发版的 <code>v0.6.1</code> 安装包早于 MCP 入口合入，且 Homebrew Cask（<code>jinghaozhao/tap/podlocal</code>）仅安装 macOS 图形客户端，现阶段请先安装 <code>uv</code>，通过 <code>uvx</code> 从 Git 仓库启动。请将 <code>--episodes-dir</code> 设为本机存放各集子文件夹的资料库根目录（例如单集文件在 <code>episodes/ep-01/notes.json</code> 时，请选择 <code>episodes/</code>）：</p>
     <pre><code>{
   "mcpServers": {
     "podlocal": {
