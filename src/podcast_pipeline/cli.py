@@ -687,6 +687,103 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
     return serve_stdio(episodes_dir=Path(args.episodes_dir))
 
 
+def collect_doctor_report(episodes_dir: Path | str = DEFAULT_EPISODES_DIR) -> Dict[str, Any]:
+    """Run a fast, zero-network local environment and library path diagnostic."""
+    import importlib.util
+    import platform
+    import shutil
+
+    from podcast_pipeline.config_store import resolve_saved_llm_config
+
+    ep_root = Path(episodes_dir).expanduser().resolve()
+    exists = ep_root.is_dir()
+    points_to_single = exists and ((ep_root / "notes.json").is_file() or (ep_root / "transcript_raw.json").is_file())
+    readable_count = 0
+    skipped_unreadable = 0
+    if exists:
+        for child in sorted(ep_root.iterdir()):
+            if not child.is_dir():
+                continue
+            if not ((child / "notes.json").is_file() or (child / "transcript_raw.json").is_file()):
+                continue
+            try:
+                _load_episode_data(child)
+                readable_count += 1
+            except Exception:
+                skipped_unreadable += 1
+
+    hint: Optional[str] = None
+    if not exists:
+        hint = "Episodes directory does not exist yet; check --episodes-dir or run `podlocal run` first."
+    elif points_to_single and readable_count == 0:
+        hint = f"--episodes-dir points to a single episode folder; pass its parent directory ({ep_root.parent}) instead."
+    elif readable_count == 0 and skipped_unreadable > 0:
+        hint = "Direct child folders exist but notes.json/transcript_raw.json could not be parsed."
+
+    saved_llm = resolve_saved_llm_config()
+    return {
+        "version": __version__,
+        "python": platform.python_version(),
+        "platform": platform.system(),
+        "machine": platform.machine(),
+        "audio_tools": {
+            "afconvert": bool(Path("/usr/bin/afconvert").is_file() or shutil.which("afconvert")),
+            "ffmpeg": bool(shutil.which("ffmpeg")),
+        },
+        "asr_packages": {
+            "mlx_audio": importlib.util.find_spec("mlx_audio") is not None,
+            "senko": importlib.util.find_spec("senko") is not None,
+            "faster_whisper": importlib.util.find_spec("faster_whisper") is not None,
+        },
+        "episodes_library": {
+            "episodes_dir": str(ep_root),
+            "exists": exists,
+            "points_to_single_episode": points_to_single,
+            "readable_episodes_count": readable_count,
+            "skipped_unreadable_count": skipped_unreadable,
+            "hint": hint,
+        },
+        "saved_llm_config": {
+            "configured": saved_llm is not None,
+            "provider": saved_llm.get("provider") if saved_llm else None,
+            "model": saved_llm.get("model") if saved_llm else None,
+        },
+        "sync_env_configured": {
+            "notion_token_set": bool(os.environ.get("NOTION_TOKEN", "").strip()),
+            "notion_database_id_set": bool(os.environ.get("NOTION_DATABASE_ID", "").strip()),
+            "readwise_token_set": bool(os.environ.get("READWISE_TOKEN", "").strip()),
+        },
+    }
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    report = collect_doctor_report(args.episodes_dir)
+    if args.as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    lib = report["episodes_library"]
+    asr = report["asr_packages"]
+    aud = report["audio_tools"]
+    llm = report["saved_llm_config"]
+    print(f"PodLocal {report['version']} (Python {report['python']} on {report['platform']} {report['machine']})")
+    print(f"  Audio tools : afconvert={'yes' if aud['afconvert'] else 'no'}, ffmpeg={'yes' if aud['ffmpeg'] else 'no'}")
+    print(
+        f"  Local ASR   : mlx_audio={'yes' if asr['mlx_audio'] else 'no'}, "
+        f"senko={'yes' if asr['senko'] else 'no'}, faster_whisper={'yes' if asr['faster_whisper'] else 'no'}"
+    )
+    print(
+        f"  Library     : exists={'yes' if lib['exists'] else 'no'}, "
+        f"readable_episodes={lib['readable_episodes_count']}, skipped_unreadable={lib['skipped_unreadable_count']}"
+    )
+    if lib.get("hint"):
+        print(f"  Library hint: {lib['hint']}")
+    if llm["configured"]:
+        print(f"  Saved LLM   : {llm['provider']} ({llm['model']})")
+    else:
+        print("  Saved LLM   : none saved (will probe local Ollama or environment variables on --llm auto)")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Parser builder & entrypoint
 # ---------------------------------------------------------------------------
@@ -919,6 +1016,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Episodes library directory (default: $PODLOCAL_EPISODES_DIR or episodes).",
     )
     p_mcp.set_defaults(func=_cmd_mcp)
+
+    # doctor
+    p_doc = sub.add_parser(
+        "doctor",
+        help="Run a fast, zero-network local check of audio tools, ASR packages, and --episodes-dir.",
+    )
+    p_doc.add_argument(
+        "--episodes-dir",
+        default=os.environ.get("PODLOCAL_EPISODES_DIR", DEFAULT_EPISODES_DIR),
+        help="Episodes library directory to inspect (default: $PODLOCAL_EPISODES_DIR or episodes).",
+    )
+    p_doc.add_argument("--json", action="store_true", dest="as_json", help="Print diagnostic report as JSON.")
+    p_doc.set_defaults(func=_cmd_doctor)
 
     return parser
 
