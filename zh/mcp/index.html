@@ -174,6 +174,7 @@
     <ul>
       <li>若 <code>episodes_dir_exists</code> 为 <code>false</code>，请检查 <code>--episodes-dir</code> 是否指向本机真实存在的文件夹。</li>
       <li>若 <code>episodes_dir_exists</code> 与 <code>using_demo_fallback</code> 同时为 <code>true</code>，请检查资料库目录的<strong>直接子文件夹</strong>内是否有可读的 <code>notes.json</code> 或 <code>transcript_raw.json</code>，随后改传 <code>{"include_demo": false}</code> 重试（关闭样稿回退用于确认实际返回了哪些单集，本身不会修复填错的路径）。</li>
+      <li><strong>编辑器内直返层级与解析计数（源码 <code>main</code> 提交 <code>eaa1731+</code>）：</strong><code>list_episodes</code> 返回结果同步包含 <code>points_to_single_episode</code>（为 <code>true</code> 代表把 <code>--episodes-dir</code> 误指到了某一集子目录，改成上一级资料库根目录即可）与 <code>skipped_unreadable_count</code>（大于 <code>0</code> 代表存在候选直接子目录但 JSON 解析未通过；公开排查时同样不要贴出 <code>episodes_dir</code> 个人路径）。</li>
       <li><strong>命令行本机自检与最小反馈范围</strong>：在终端运行 <code>podlocal doctor</code> 后，先确认目标是存在的资料库目录且没有误选成单个节目子目录；此时若 <code>readable_episodes</code> 与 <code>skipped_unreadable</code> 均为 <code>0</code>，仅说明未识别到符合条件的直接子目录；若 <code>readable_episodes</code> 为 <code>0</code> 而 <code>skipped_unreadable</code> 大于 <code>0</code>，说明有候选单集加载失败，不应据此判断资料库为空。如需在 <a href="https://github.com/JinghaoZhao/podlocal/discussions/9" style="color:var(--accent);">Discussion #9</a> 求助，<strong>仅反馈 <code>Library</code> 行中的 <code>exists</code>、<code>readable_episodes</code>、<code>skipped_unreadable</code> 三个值以及是否误选了单集目录即可</strong>——文本模式与 <code>--json</code> 输出字段名不同且 JSON 含真实目录，请将本地路径、完整输出和截图留在私下。</li>
     </ul>
 
