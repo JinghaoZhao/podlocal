@@ -71,7 +71,7 @@
 
 | Feature | **PodLocal (MIT)** | **Podwise** | **Snipd** | **MacWhisper** |
 | --- | --- | --- | --- | --- |
-| **Pricing** | **Free & Open Source (MIT, local processing)** | \$9.90–\$19.90/mo | \$11.99/mo | Free / Pro one-time |
+| **Pricing** | **Free & Open Source (MIT, local processing)** | Standard \$9.90 / Pro \$19.90/mo (monthly) | Free tier · Premium \$11.99/mo (monthly; regional prices may vary) | Free / Pro one-time |
 | **Local Transcription** | **75× RT Apple Silicon MLX + CoreML** · `faster-whisper` on Linux/Win · On-device Apple Speech on iOS | Cloud only | Cloud only | Local Whisper (macOS) |
 | **Zero-`HF_TOKEN` Speaker Diarization** | **Yes** (CoreML Senko + `sherpa-onnx`) | Cloud | Cloud | Pro tier |
 | **AI Notes & Q&A Privacy** | **100% local via Ollama/LM Studio** on Mac/Linux/Docker (or BYO key across OpenAI-compatible providers on iPhone/desktop) | Cloud | Cloud | Basic summary |

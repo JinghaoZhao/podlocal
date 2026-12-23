@@ -1842,6 +1842,22 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if decoded_path == "/api/doctor":
+            from podcast_pipeline.cli import collect_doctor_report
+
+            raw_report = collect_doctor_report(self.server.library.episodes_dir)
+            safe_lib = {
+                k: v
+                for k, v in (raw_report.get("episodes_library") or {}).items()
+                if k != "episodes_dir"
+            }
+            payload = dict(raw_report)
+            payload["episodes_library"] = safe_lib
+            payload["demo_mode"] = self.server.library.demo
+            payload["auth_enabled"] = bool(self.server.api_token)
+            self._send_json(HTTPStatus.OK, payload)
+            return
+
         if decoded_path == "/api/episodes":
             episodes, demo_active = self.server.library.list_episodes()
             self._send_json(

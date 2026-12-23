@@ -71,7 +71,7 @@
 
 | 核心能力 | **PodLocal (MIT 开源)** | **Podwise** | **Snipd** | **MacWhisper** |
 | --- | --- | --- | --- | --- |
-| **价格** | **免费开源（MIT，本地处理零费用）** | \$9.90–\$19.90 / 月 | \$11.99 / 月 | 免费版 / Pro 买断 |
+| **价格** | **免费开源（MIT，本地处理零费用）** | 官网月付 Standard \$9.90 / Pro \$19.90 | 有免费版 · Premium 官网月付 \$11.99（各地区价格可能不同） | 免费版 / Pro 买断 |
 | **本地转写速度** | **75× 实时 Apple Silicon MLX + CoreML** · Linux/Win `faster-whisper` · iPhone 端侧 Apple Speech | 仅云端 | 仅云端 | 本地 Whisper（仅 macOS） |
 | **零 `HF_TOKEN` 说话人分离** | **开箱即用**（CoreML Senko + `sherpa-onnx`） | 云端 | 云端 | 仅 Pro 版 |
 | **AI 笔记与问答隐私** | **Mac/Linux/Docker 支持 100% 本地 Ollama**；iPhone 端支持连自托管或自配免费/付费 OpenAI 兼容 API Key | 云端 | 云端 | 仅基础摘要 |

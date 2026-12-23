@@ -683,6 +683,45 @@ class WebServerTestCase(unittest.TestCase):
                 srv_desktop.shutdown()
                 srv_desktop.server_close()
 
+    def test_doctor_endpoint_redacts_local_paths_and_respects_auth(self) -> None:
+        from podcast_pipeline.web.server import create_server
+
+        st, _, raw = self._request("GET", "/api/doctor")
+        self.assertEqual(st, 200)
+        doc = json.loads(raw)
+        self.assertIn("version", doc)
+        self.assertIn("audio_tools", doc)
+        self.assertIn("asr_packages", doc)
+        self.assertIn("episodes_library", doc)
+        self.assertNotIn("episodes_dir", doc["episodes_library"])
+        self.assertNotIn(str(self.episodes_dir), raw.decode("utf-8"))
+        self.assertFalse(doc["auth_enabled"])
+
+        guard_val = "d" * 6
+        srv = create_server(episodes_dir=self.episodes_dir, host="127.0.0.1", port=0, demo=True, quiet=True, api_token=guard_val)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            host, port = srv.server_address[:2]
+            conn = http.client.HTTPConnection(host, port, timeout=5)
+            conn.request("GET", "/api/doctor", headers={"Accept": "application/json"})
+            r_unauth = conn.getresponse()
+            r_unauth.read()
+            self.assertEqual(r_unauth.status, 401)
+            conn.close()
+
+            conn = http.client.HTTPConnection(host, port, timeout=5)
+            conn.request("GET", "/api/doctor", headers={"Authorization": f"Bearer {guard_val}"})
+            r_ok = conn.getresponse()
+            body_ok = json.loads(r_ok.read().decode("utf-8"))
+            self.assertEqual(r_ok.status, 200)
+            self.assertTrue(body_ok["auth_enabled"])
+            self.assertNotIn("episodes_dir", body_ok["episodes_library"])
+            conn.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
