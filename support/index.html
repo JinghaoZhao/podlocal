@@ -258,7 +258,7 @@
       <h2>100% Local on Mac / Optional Companion Server</h2>
       <ul>
         <li><strong>Standalone Mac App:</strong> Download the Apple-notarized <a href="https://github.com/JinghaoZhao/podlocal/releases/latest/download/PodLocal-macOS-Universal.dmg" target="_blank" rel="noopener noreferrer">PodLocal-macOS-Universal.dmg</a> and double-click it. Transcription runs locally on Apple Silicon and you can point summaries at local Ollama so nothing ever leaves your Mac.</li>
-        <li><strong>Sync Mac / NAS to iPhone:</strong> Run <code>podlocal ui --host 0.0.0.0 --port 8765</code> on your Mac or Docker host, then enter your LAN or Tailscale URL under <strong>Settings → Self-Hosted PodLocal Server</strong> on iPhone.</li>
+        <li><strong>Sync Mac / NAS to iPhone (<a href="../self-hosted-podcast-server/">Full Docker &amp; Tailscale Guide</a>):</strong> Run <code>podlocal ui --host 100.x.y.z --port 8765 --api-token YOUR_TOKEN</code> on your Mac or Docker host, open <strong>Settings → Mac / NAS Companion Server</strong> on iPhone, enter your URL and optional Bearer Token, and tap <strong>Test Server Connection</strong> (auto-syncs the episode list on success). Return to <strong>Library → All</strong> and open a known server episode (pull down to refresh if needed; notes load on demand and offline audio caching is a separate action).</li>
       </ul>
     </div>
 
