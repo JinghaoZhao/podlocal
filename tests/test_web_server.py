@@ -653,6 +653,36 @@ class WebServerTestCase(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_desktop_loopback_explicit_empty_api_token_overrides_env(self) -> None:
+        from podcast_pipeline.web.server import create_server
+
+        env_val = "e" * 6
+        with mock.patch.dict(os.environ, {"PODLOCAL_API_TOKEN": env_val}):
+            # Default api_token=None inherits PODLOCAL_API_TOKEN from environment
+            srv_env = create_server(episodes_dir=self.tmpdir.name, host="127.0.0.1", port=0, demo=True, quiet=True)
+            try:
+                self.assertEqual(srv_env.api_token, env_val)
+            finally:
+                srv_env.server_close()
+
+            # Standalone desktop wrapper passes api_token="" so embedded loopback WebView is never locked out
+            srv_desktop = create_server(
+                episodes_dir=self.tmpdir.name, host="127.0.0.1", port=0, demo=True, quiet=True, api_token=""
+            )
+            th = threading.Thread(target=srv_desktop.serve_forever, daemon=True)
+            th.start()
+            try:
+                host, port = srv_desktop.server_address[:2]
+                conn = http.client.HTTPConnection(host, port, timeout=5)
+                conn.request("GET", "/api/health")
+                resp = conn.getresponse()
+                resp.read()
+                self.assertEqual(resp.status, 200)
+                conn.close()
+            finally:
+                srv_desktop.shutdown()
+                srv_desktop.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

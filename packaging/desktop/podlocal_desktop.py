@@ -126,11 +126,14 @@ def main() -> int:
     port = _pick_free_port(8765)
     url = f"http://127.0.0.1:{port}"
 
+    # Standalone desktop WebView binds strictly to 127.0.0.1; pass api_token=""
+    # so an ambient PODLOCAL_API_TOKEN env var never blocks the embedded window.
     server = create_server(
         episodes_dir=episodes_dir,
         host="127.0.0.1",
         port=port,
         demo=False,
+        api_token="",
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
