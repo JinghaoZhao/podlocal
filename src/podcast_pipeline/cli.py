@@ -107,6 +107,8 @@ def _load_episode_data(episode_dir: Path) -> tuple[Dict[str, Any], Dict[str, Any
         if meta_path.exists()
         else {"episode_id": episode_dir.name}
     )
+    if not isinstance(metadata, dict):
+        raise ValueError("metadata.json root must be a JSON object.")
 
     fallback_transcript: Optional[List[Dict[str, Any]]] = None
     if transcript_path.exists():
@@ -118,6 +120,8 @@ def _load_episode_data(episode_dir: Path) -> tuple[Dict[str, Any], Dict[str, Any
 
     if notes_path.exists():
         notes: Dict[str, Any] = json.loads(notes_path.read_text(encoding="utf-8"))
+        if not isinstance(notes, dict):
+            raise ValueError("notes.json root must be a JSON object.")
     elif fallback_transcript is not None:
         notes = {"episode_id": str(metadata.get("episode_id") or episode_dir.name), "turns": fallback_transcript}
     else:
@@ -721,7 +725,7 @@ def collect_doctor_report(episodes_dir: Path | str = DEFAULT_EPISODES_DIR) -> Di
     elif points_to_single and readable_count == 0:
         hint = "--episodes-dir points to a single episode folder; pass its parent library directory instead."
     elif readable_count == 0 and skipped_unreadable > 0:
-        hint = "Direct child folders exist but notes.json/transcript_raw.json could not be parsed."
+        hint = "Direct child folders exist but failed to load during scan."
 
     saved_llm = resolve_saved_llm_config()
     return {

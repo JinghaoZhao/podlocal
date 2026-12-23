@@ -92,8 +92,10 @@ def get_mcp_tools() -> List[Dict[str, Any]]:
         {
             "name": "list_episodes",
             "description": (
-                "List locally transcribed and synthesized podcast episodes in the PodLocal library, "
-                "returning episode IDs, titles, podcast names, durations, speakers, and summary previews."
+                "List locally transcribed and synthesized podcast episodes in the PodLocal library "
+                "(scanning direct child folders up to `limit`), returning episode IDs, titles, podcast names, "
+                "durations, summary previews, and read-only path diagnostics (`episodes_dir_exists`, "
+                "`points_to_single_episode`, `skipped_unreadable_count`, `using_demo_fallback`)."
             ),
             "inputSchema": {
                 "type": "object",
