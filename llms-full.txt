@@ -61,7 +61,7 @@ PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowl
 - One-click browser bookmarklet (`/?add=<url>`)
 
 ### 11 Open Export Targets
-1. **Obsidian (`obsidian`)** — YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `target_language`), `[!summary]`/`[!tip]`/`[!quote]` callouts, `[[wiki-links]]` glossary, nested mindmap, and timestamped turns.
+1. **Obsidian (`obsidian`)** — YAML frontmatter (`title`, `podcast`, `speakers`, `tags`, `target_language`), `[!summary]`/`[!tip]`/`[!quote]` callouts, `[[wiki-links]]` glossary, nested mindmap, and timestamped turns; optional `--obsidian-split-transcript` (`--obsidian-transcript-dir`) separates the summary note from the full raw transcript note so vault search stays clean (users can optionally add the transcript folder regex manually under Obsidian `Settings → Files and links → Excluded files`).
 2. **Notion (`notion-md`)** — Podwise-compatible Notion-flavored Markdown (`purple_bg`, `<audio>`, `<toggle>`, `<callout>`, KaTeX `$` & XML `<` escaping, `≤9,000`-char chunks) plus optional direct Notion MCP / REST API sync.
 3. **Readwise (`readwise-csv` / `readwise-api`)** — Official Readwise Highlights CSV with `time_offset` seconds or direct `POST /api/v2/highlights/` sync.
 4. **Logseq (`logseq`)** — Native `property:: value` page properties, `- ` nested outliner blocks, and `collapsed:: true` transcript.
@@ -111,33 +111,64 @@ Users configure their preferred AI provider in Settings (`⚙️ Settings` / `�
 *This appendix is intended for developers, self-hosters, and technical evaluators.*
 
 ### Local Transcription & Speaker Diarization Architecture
-- **Apple Silicon Native (`--asr-backend mlx`, default on macOS arm64)**:
-  - **Measured Benchmark Audio**: 55 minutes 57 seconds real podcast episode (234 speaker turns, 20,940 characters).
-  - **Stage 1 — Speaker Diarization (`Senko` CoreML)**: Pyannote VAD + CAM++ speaker embeddings on Apple Neural Engine (ANE) in **6.13 seconds (~548× real-time)**, with **zero `HF_TOKEN` required** and automatic pure-MLX Sortformer v2.1 fallback.
-  - **Stage 2 — Speech Recognition (`mlx-audio`)**: `mlx-community/Qwen3-ASR-1.7B-8bit` in **35.91 seconds (~93× real-time)**, supporting English, Mandarin Chinese, Japanese, Korean, and rapid mid-sentence code-switching.
-  - **Combined End-to-End Local Processing**: **42.04 seconds (~75× real-time)** with zero cloud uploads and zero ASR API fees.
-- **Cross-Platform Fallback (`--asr-backend faster-whisper`)**:
-  - Automatically selected on Linux, Windows, Intel Mac, NAS, and Docker via lazy imports (zero Apple-specific dependency errors).
+- **Apple Silicon Native (`--asr-backend mlx`, default on native macOS `arm64`)**:
+  - **Two-Stage Warm-Cache Benchmark (`55m 57s` episode, 234 speaker turns, 20,940 chars)**:
+    - **Stage 1 — Speaker Diarization (`Senko` CoreML)**: Pyannote VAD + CAM++ speaker embeddings on Apple Neural Engine (ANE) in **6.13 seconds (~548× real-time)**, with **zero `HF_TOKEN` required** and automatic pure-MLX Sortformer v2.1 fallback.
+    - **Stage 2 — Speech Recognition (`mlx-audio`)**: `mlx-community/Qwen3-ASR-1.7B-8bit` in **35.91 seconds (~93× real-time)** (segment-level timestamps), supporting English, Mandarin Chinese, Japanese, Korean, and code-switching.
+    - **Two-Stage ASR + Diarization Subtotal**: **42.04 seconds (~79.8× real-time)**.
+  - **Single-Pass End-to-End Pipeline Benchmark (`86m 59s` episode)**: **71.26 seconds (~73.2× real-time)** with zero cloud ASR uploads and zero ASR API fees.
+- **Cross-Platform & Container Fallback (`--asr-backend faster-whisper`)**:
+  - Automatically selected on Linux, Windows, Intel Mac, NAS, and Docker containers (note: Docker on macOS runs inside a Linux VM without CoreML/Metal MLX access, so containers use `faster-whisper`, whereas MLX + CoreML require native macOS `arm64`).
   - Uses `faster-whisper` with `int8` quantization on CPU and `float16` acceleration on NVIDIA CUDA GPUs.
 
-### Credential Storage & Security
+### STDIO Model Context Protocol (MCP) Server (`podlocal-mcp`)
+- **Official MCP Registry ID**: `io.github.JinghaoZhao/podlocal` (https://registry.modelcontextprotocol.io/v0.1/servers?search=podlocal · Glama Grade A: https://glama.ai/mcp/servers/JinghaoZhao/podlocal).
+- **Pure-Stdlib JSON-RPC 2.0 Transport (`src/podcast_pipeline/mcp_server.py`)**:
+  - Supports both newline-delimited JSON-RPC 2.0 and `Content-Length` STDIO framing without third-party MCP protocol SDK dependencies, isolating library stdout noise via `contextlib.redirect_stdout(sys.stderr)`.
+  - Negotiates both MCP `2024-11-05` and `2025-03-26` protocol versions during `initialize`, followed by a separate `tools/list` step.
+  - Exposes 6 typed tools: `search_podcasts`, `list_episodes`, `get_episode_notes`, `ask_podcast_library`, `transcribe_podcast` (15+ podcast platforms or local audio), and `export_episode_notes` (10 local file targets + 2 networked API targets `notion-api` and `readwise-api`).
+  - Tool `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) were introduced in MCP `2025-03-26` as advisory metadata; each host client determines when confirmation prompts appear.
+  - **Host-LLM Citation Mode (`llm="none"`)**: Calling `ask_podcast_library` with `llm="none"` (`top_k=6` default, two-pass `max_per_episode=3` diversity cap) runs pure-local CJK-bigram + English BM25 retrieval and returns speaker-labeled `[MM:SS]` passages directly to the host IDE's active model without a second LLM call inside PodLocal.
+  - **Version & Diagnostic Scope**: Pre-compiled `v0.6.1` desktop installers predate `podlocal-mcp` and `podlocal doctor`, and macOS Homebrew Cask `jinghaozhao/tap/podlocal` installs only the GUI `.app`. Run from `main` via:
+    `uvx --from git+https://github.com/JinghaoZhao/podlocal.git podlocal-mcp --episodes-dir /path/to/episodes`
+    Point `--episodes-dir` to the parent library folder containing per-episode subdirectories. On `main`, `list_episodes` returns `episodes_dir_exists`, `points_to_single_episode`, `skipped_unreadable_count` (counting candidate episodes skipped because they failed to load during that `limit`-bounded scan; cannot identify JSON syntax errors or confirm every episode in the library is readable), and `using_demo_fallback`. Zero-network CLI diagnostics: `podlocal doctor [--episodes-dir <dir>] [--json]`.
+
+### Credential Storage, Self-Hosted Auth & Companion Sync
 - Desktop/server API keys are stored locally in `~/.podlocal/config.json` with `chmod 0600` file permissions.
 - iOS API keys, private RSS credentials, and self-hosted bearer tokens are stored exclusively in the system **iOS Keychain**.
+- **Optional Server Authentication (`main@eaa1731+`, post-`v0.6.1`)**: `podlocal ui --host 0.0.0.0 --port 8765 --api-token <secret>` (or `PODLOCAL_API_TOKEN`) enforces constant-time (`hmac.compare_digest`) `Bearer` (iOS & Raycast) and browser `Basic` authentication; standalone desktop loopback (`127.0.0.1`) explicitly isolates `api_token=""` (`main@f60dab3+`).
+- **iPhone Companion Server Flow**: `Settings → Mac / NAS Companion Server` → enter LAN or Tailscale `100.x.y.z` URL and optional Bearer token → tap `Test Server Connection` (auto-syncs episode list on health check) → open `Library` (`All` filter, pull to refresh if needed). Full notes/transcripts load on demand when opening an episode; offline audio download is a separate action.
 
 ### Developer, Self-Hosted & AI Agent Deployment
 - **Zero-Clone CLI (`uvx`)**:
   `uvx --python 3.12 --from git+https://github.com/JinghaoZhao/podlocal.git podlocal ui --demo`
 - **Permanent Install (macOS / Linux)**:
   `git clone https://github.com/JinghaoZhao/podlocal.git && cd podlocal && bash install.sh`
+- **Homebrew Cask (macOS GUI `.app` only)**:
+  `brew install --cask jinghaozhao/tap/podlocal`
 - **Docker (Linux / Windows / NAS / NVIDIA GPU)**:
-  `docker run -p 8765:8765 -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest`
+  `docker run -p 127.0.0.1:8765:8765 -e PODLOCAL_API_TOKEN=change-me -v ./episodes:/data/episodes ghcr.io/jinghaozhao/podlocal:latest`
 - **Air-Gapped Docker + Ollama Compose Stack**:
   `docker compose --profile ollama up -d && docker compose exec ollama ollama pull qwen3:8b`
+- **Raycast Script Commands**:
+  Two commands (`send-podcast-to-podlocal.sh` & `ask-podlocal-library.sh`) accepted into the official `raycast/script-commands` repository (`commands/media/podlocal`, manual directory setup in Raycast Settings with a running PodLocal server): https://github.com/raycast/script-commands/tree/master/commands/media/podlocal
 - **Native SwiftUI iOS App (`apps/ios/`, v1.4)**:
-  iOS 17.0+, zero external Swift Package Manager dependencies.
+  iOS 17.0+, zero external Swift Package Manager dependencies (on-device iOS 26+ `SpeechAnalyzer` transcription where supported).
 - **AI Coding Agent Skill (Antigravity, Codex, Cursor, Windsurf)**:
   `npx skills add JinghaoZhao/podlocal -g` (or standalone lightweight skill at https://github.com/JinghaoZhao/podcast-agent-skill)
 - **Key Shortcuts & CLI Workflows**:
-  Ask Episode (`⌘J`), Ask Library (`⌘⇧J`), Apple iTunes search (`podlocal search`), scheduled feed auto-watch (`podlocal watch`), and `--export` for all 11 formats.
+  Ask Episode (`⌘J`), Ask Library (`⌘⇧J`), Apple iTunes search (`podlocal search`), scheduled feed auto-watch (`podlocal watch`), library check (`podlocal doctor`), and `--export` for all 11 formats.
+- **Public iOS / iPadOS Beta (TestFlight, Free)**: https://testflight.apple.com/join/AHvpt3Fr
 
-- Public iOS / iPadOS Beta (TestFlight, Free): https://testflight.apple.com/join/AHvpt3Fr
+### Bilingual Documentation & Engineering Blog Index (`EN` & `中文`)
+- Interactive Web Demo: https://podlocal.madvincent.app/demo/
+- STDIO MCP Setup & 6-Tool Schema Reference (`EN` / `中文`): https://podlocal.madvincent.app/mcp/ · https://podlocal.madvincent.app/zh/mcp/
+- Docker + Ollama + Tailscale Self-Hosting Guide (`EN` / `中文`): https://podlocal.madvincent.app/self-hosted-podcast-server/ · https://podlocal.madvincent.app/zh/docker-zibushu-boke/
+- Obsidian & Notion Workflow Guides (`EN` / `中文`): https://podlocal.madvincent.app/obsidian-podcast-notes/ · https://podlocal.madvincent.app/notion-podcast-notes/ · https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/
+- Local Podcast Transcription & Comparison Guides (`EN` / `中文`): https://podlocal.madvincent.app/podcast-transcript-generator/ · https://podlocal.madvincent.app/podwise-alternative/ · https://podlocal.madvincent.app/snipd-alternative/ · https://podlocal.madvincent.app/macwhisper-alternative/ · https://podlocal.madvincent.app/zh/podwise-pingti/ · https://podlocal.madvincent.app/zh/boke-zhuan-wenzi-mac/
+- Bilingual Engineering Blog (`5x2` EN & 中文 essays + Atom feed): https://podlocal.madvincent.app/blog/ · https://podlocal.madvincent.app/blog/feed.xml
+  1. Apple Silicon CoreML `Senko` + 8-bit MLX Diarization & ASR: https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/ · https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/
+  2. Pure-Stdlib STDIO MCP Server Architecture: https://podlocal.madvincent.app/blog/local-podcast-mcp-server-claude-cursor/ · https://podlocal.madvincent.app/blog/local-podcast-stdio-mcp-server-zh/
+  3. Dual-Note Obsidian Split & Vectorless Local BM25 Retrieval: https://podlocal.madvincent.app/blog/obsidian-split-transcript-local-bm25-rag/ · https://podlocal.madvincent.app/blog/obsidian-split-transcript-bm25-rag-zh/
+  4. AppImageHub `#13582` Linux `GLIBC_2.38` & `QtWebEngine` Case Study: https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-case-study/ · https://podlocal.madvincent.app/blog/linux-appimage-qt-compatibility-zh/
+  5. Raycast `script-commands#1053` Non-Login Shell Case Study: https://podlocal.madvincent.app/blog/raycast-script-commands-non-login-shell-case-study/ · https://podlocal.madvincent.app/blog/raycast-script-commands-macos-podcast-zh/
