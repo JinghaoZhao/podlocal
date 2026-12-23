@@ -1,6 +1,6 @@
 # PodLocal — Listen Once. Remember Forever.
 
-> PodLocal is a free, private, open-source AI podcast app for Mac, Windows, Linux, iPhone, and Web — a local-first alternative to Podwise ($9.90–$19.90/month) and Snipd ($11.99/month). In under a minute on Apple Silicon, PodLocal turns podcast episodes into structured takeaways, smart chapters, a visual mindmap, bilingual reading notes (8 translation languages or original language), and timestamped Ask AI answers, with one-click export to Notion, Obsidian, Readwise, Anki, Logseq, Tana, and Apple Notes.
+> PodLocal is a free, private, open-source AI podcast app for Mac, Windows, Linux, iPhone, and Web — a local-first alternative to Podwise (Standard $9.90/month, Pro $19.90/month when billed monthly) and Snipd (free tier available; Snipd Premium is $11.99/month when billed monthly, regional prices may vary). In under a minute on Apple Silicon, PodLocal turns podcast episodes into structured takeaways, smart chapters, a visual mindmap, bilingual reading notes (8 translation languages or original language), and timestamped Ask AI answers, with one-click export to Notion, Obsidian, Readwise, Anki, Logseq, Tana, and Apple Notes.
 
 ## Official Pages
 

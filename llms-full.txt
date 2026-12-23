@@ -19,7 +19,7 @@
 
 ## 1. Product Overview & Everyday Listener Benefits
 
-PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowledge library for Mac and iPhone. It gives everyday listeners a $0, local-first alternative to cloud podcast AI subscriptions such as Podwise ($15–$20/month) and Snipd ($10–$39/month).
+PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowledge library for Mac and iPhone. It gives everyday listeners a $0, local-first alternative to cloud AI podcast subscriptions — turning long podcast episodes into structured takeaways, bilingual reading notes, and a searchable personal audio archive on your own hardware.
 
 ### What PodLocal Helps Listeners Do
 1. **Listen Once. Remember Forever.**: Turns a 1–2 hour podcast into clear takeaways, smart chapters, speaker-labeled quotes, and a visual mindmap in under a minute on your own device.
@@ -34,7 +34,7 @@ PodLocal is a free, private, open-source (MIT) AI podcast app and personal knowl
 
 | Feature | PodLocal | Podwise | Snipd |
 |---|---|---|---|
-| Monthly Price | $0 forever (Open Source, MIT) | $9.90–$19.90 / month | $11.99 / month (Pro) |
+| Monthly Price | $0 forever (Open Source, MIT) | Standard $9.90/month, Pro $19.90/month when billed monthly | Free tier available. Snipd Premium is $11.99/month when billed monthly. Regional prices may vary. |
 | Privacy | On-device transcription; local Ollama on Mac or direct BYO API key on iPhone (zero PodLocal servers or telemetry) | Cloud upload & account required | Cloud upload & account required |
 | Bilingual Reading | 9 languages side-by-side + automatic Anki cards | Paid tier | Limited |
 | Ask Your Library | Single-episode & full-library Q&A with `[MM:SS]` audio jumps | Paid tier | Paid tier |
@@ -136,7 +136,7 @@ Users configure their preferred AI provider in Settings (`⚙️ Settings` / `�
 ### Credential Storage, Self-Hosted Auth & Companion Sync
 - Desktop/server API keys are stored locally in `~/.podlocal/config.json` with `chmod 0600` file permissions.
 - iOS API keys, private RSS credentials, and self-hosted bearer tokens are stored exclusively in the system **iOS Keychain**.
-- **Optional Server Authentication (`main@eaa1731+`, post-`v0.6.1`)**: `podlocal ui --host 0.0.0.0 --port 8765 --api-token <secret>` (or `PODLOCAL_API_TOKEN`) enforces constant-time (`hmac.compare_digest`) `Bearer` (iOS & Raycast) and browser `Basic` authentication; standalone desktop loopback (`127.0.0.1`) explicitly isolates `api_token=""` (`main@f60dab3+`).
+- **Optional Server Authentication (`main@eaa1731+`, post-`v0.6.1`)**: `podlocal ui --host 0.0.0.0 --port 8765 --api-token <secret>` (or `PODLOCAL_API_TOKEN`) enforces constant-time (`hmac.compare_digest`) `Bearer` (iOS & Raycast) and browser `Basic` authentication; standalone desktop loopback (`127.0.0.1`) explicitly isolates `api_token=""` (`main@f60dab3+`). Zero-network HTTP readiness probe `GET /api/doctor` (`main` preview) reports `audio_tools`, `asr_packages`, `episodes_library` counts, and `saved_llm_config` while redacting local filesystem paths.
 - **iPhone Companion Server Flow**: `Settings → Mac / NAS Companion Server` → enter LAN or Tailscale `100.x.y.z` URL and optional Bearer token → tap `Test Server Connection` (auto-syncs episode list on health check) → open `Library` (`All` filter, pull to refresh if needed). Full notes/transcripts load on demand when opening an episode; offline audio download is a separate action.
 
 ### Developer, Self-Hosted & AI Agent Deployment
