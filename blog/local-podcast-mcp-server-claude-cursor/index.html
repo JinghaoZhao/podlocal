@@ -92,13 +92,13 @@
 
     <h2>Why Pure-Stdlib JSON-RPC 2.0 Over STDIO Matters</h2>
 
-    <p>Most Python MCP servers pull in heavy async frameworks and Pydantic version pins that clash with users' existing ML environments (especially when <code>mlx-audio</code> or <code>faster-whisper</code> is installed in the same tree). The STDIO transport of MCP `2024-11-05` is just newline-delimited JSON-RPC 2.0 messages on <code>stdin</code> / <code>stdout</code>, with diagnostic logs strictly isolated to <code>stderr</code>.</p>
+    <p>Most Python MCP servers pull in heavy async frameworks and Pydantic version pins that clash with users' existing ML environments (especially when <code>mlx-audio</code> or <code>faster-whisper</code> is installed in the same tree). At the wire transport layer (negotiating <code>2024-11-05</code> and <code>2025-03-26</code> during <code>initialize</code> before a separate <code>tools/list</code> request), STDIO MCP exchanges newline-delimited JSON-RPC 2.0 messages on <code>stdin</code> / <code>stdout</code>, with diagnostic logs strictly isolated to <code>stderr</code>.</p>
 
     <p>Keeping <code>mcp_server.py</code> 100% standard-library means two things in practice: automated directory sandboxes like <a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" style="color:var(--accent);">Glama's MCP Inspector</a> can boot and introspect all 6 tools in milliseconds even on minimal Linux containers without MLX hardware, and local coding agents never break due to transitive dependency drift.</p>
 
     <h2>Six Typed Tools With Explicit Safety Annotations</h2>
 
-    <p>Modern MCP clients inspect tool annotations before deciding whether to prompt the human operator for confirmation. Every tool in <code>podlocal-mcp</code> declares explicit <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>idempotentHint</code>, and <code>openWorldHint</code> metadata:</p>
+    <p>MCP introduced tool annotations in <code>2025-03-26</code>. Clients can use these hints when deciding whether to ask for approval. The client determines when a confirmation prompt appears. Every tool returned by <code>podlocal-mcp</code> in <code>tools/list</code> declares explicit <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>idempotentHint</code>, and <code>openWorldHint</code> metadata:</p>
 
     <pre><code>1. search_podcasts       (readOnlyHint=True,  openWorldHint=True)  — Search Apple Podcasts / RSS directories
 2. list_episodes         (readOnlyHint=True,  openWorldHint=False) — List locally processed podcast episodes

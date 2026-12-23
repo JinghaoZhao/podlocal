@@ -105,7 +105,7 @@
 
     <h2>2. 六个工具的安全注解与 <code>llm="none"</code> 本地检索边界</h2>
 
-    <p>为了让主流 MCP 客户端和安全审计目录（如 <a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" style="color:var(--accent);">Glama MCP 目录</a>，该实现目前拿到 <strong>A 级</strong>工具定义评分）准确判断哪些操作可以免确认自动放行、哪些操作会写盘或发起外网请求，<code>podlocal-mcp</code> 对暴露的 6 个工具逐一声明了 MCP 规范中的 <code>annotations</code> 行为提示：</p>
+    <p>需要把底层传输格式与工具注解分开看：<code>podlocal-mcp</code> 在 <code>initialize</code> 握手阶段同时支持 <code>2024-11-05</code> 与 <code>2025-03-26</code> 协议版本，随后由客户端在独立的 <code>tools/list</code> 步骤读取工具清单。MCP 规范于 <code>2025-03-26</code> 版本引入了工具注解（<code>annotations</code>）；客户端可参考这些提示来决定是否向用户请求批准，最终何时弹出确认提示由客户端自行决定（注解本身不保证每个客户端都自动放行或弹窗；<a href="https://glama.ai/mcp/servers/JinghaoZhao/podlocal" style="color:var(--accent);">Glama MCP 目录</a>目前对该工具定义给出 <strong>A 级</strong>评分）：</p>
 
     <ul>
       <li><strong>只读检索类（<code>readOnlyHint: true</code>, <code>destructiveHint: false</code>）</strong>：<code>list_episodes</code>（列出本地已处理的播客单集）、<code>get_episode_notes</code>（读取指定单集的章节纪要、双语要点或逐字稿）、<code>search_podcasts</code>（向公开播客目录检索节目，额外标记 <code>openWorldHint: true</code>）。</li>

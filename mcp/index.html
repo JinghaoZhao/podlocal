@@ -125,7 +125,8 @@
 }</code></pre>
     <p class="note">While <code>src/podcast_pipeline/mcp_server.py</code> implements JSON-RPC 2.0 STDIO framing using only Python's standard library (<code>sys.stdin</code>/<code>sys.stdout</code> with worker stdout redirected to <code>stderr</code>), running local transcription via <code>transcribe_podcast</code> still uses PodLocal's Python and speech-recognition dependencies (CoreML <code>Senko</code> + 8-bit MLX on Apple Silicon, or <code>faster-whisper</code> on Linux/Windows).</p>
 
-    <h2>2. Typed Tools &amp; Safety Annotations (6 Tools)</h2>
+    <h2>2. Typed Tools &amp; Annotations (6 Tools)</h2>
+    <p><code>podlocal-mcp</code> negotiates protocol versions <code>2024-11-05</code> and <code>2025-03-26</code> during <code>initialize</code> before serving <code>tools/list</code>. MCP introduced tool annotations in <code>2025-03-26</code>; clients can use these hints when deciding whether to ask for approval, and the client determines when a confirmation prompt appears.</p>
     <div class="table-wrap">
       <table>
         <thead>

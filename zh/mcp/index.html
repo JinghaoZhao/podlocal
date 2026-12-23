@@ -128,7 +128,8 @@
 }</code></pre>
     <p class="note">依赖范围说明：<code>src/podcast_pipeline/mcp_server.py</code> 在 JSON-RPC 2.0 STDIO 通信协议层不依赖任何第三方 MCP SDK（并将后台任务的 <code>stdout</code> 统一重定向至 <code>stderr</code> 防止污染数据流）；调用 <code>transcribe_podcast</code> 执行本地语音识别时，仍使用项目既有的 Python 与语音模型依赖（Apple Silicon 走 CoreML <code>Senko</code> + 8-bit MLX，Linux/Windows 走 <code>faster-whisper</code>）。</p>
 
-    <h2>2. 六个工具的参数与安全注解总表</h2>
+    <h2>2. 六个工具的参数与注解总表</h2>
+    <p><code>podlocal-mcp</code> 在 <code>initialize</code> 握手阶段兼容 <code>2024-11-05</code> 与 <code>2025-03-26</code>，再由独立的 <code>tools/list</code> 步骤返回工具列表。MCP 于 <code>2025-03-26</code> 引入工具注解；客户端可参考这些提示决定是否请求用户批准，何时出现确认弹窗由客户端决定。</p>
     <div class="table-wrap">
       <table>
         <thead>
