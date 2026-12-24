@@ -172,6 +172,7 @@
     cancelSettingsBtn: $("cancel-settings-btn"),
     settingsForm: $("settings-form"),
     settingsStaticBanner: $("settings-static-banner"),
+    settingsRuntimeDoctor: $("settings-runtime-doctor"),
     settingsPresetGrid: $("settings-preset-grid"),
     settingsProviderName: $("settings-provider-name"),
     settingsProviderBadge: $("settings-provider-badge"),
@@ -2818,10 +2819,63 @@
       .join("");
   }
 
+  async function refreshSettingsRuntimeDoctor() {
+    if (!els.settingsRuntimeDoctor) return;
+    if (IS_STATIC) {
+      els.settingsRuntimeDoctor.classList.add("hidden");
+      return;
+    }
+    try {
+      const resp = await fetch("/api/doctor");
+      if (!resp.ok) return;
+      const doc = await resp.json();
+      const aud = doc.audio_tools || {};
+      const asr = doc.asr_packages || {};
+      const lib = doc.episodes_library || {};
+
+      const audioStr = aud.afconvert && aud.ffmpeg
+        ? "afconvert + ffmpeg ✓"
+        : aud.afconvert
+        ? "afconvert ✓"
+        : aud.ffmpeg
+        ? "ffmpeg ✓"
+        : "install ffmpeg for MP3/M4A decode";
+
+      const asrStr = asr.mlx_audio && asr.senko
+        ? "Apple Silicon MLX + Senko ✓"
+        : asr.mlx_audio
+        ? "Apple Silicon MLX ✓"
+        : asr.faster_whisper
+        ? "faster-whisper ✓"
+        : "install faster-whisper or mlx-audio";
+
+      const count = typeof lib.readable_episodes_count === "number" ? lib.readable_episodes_count : 0;
+      const parts = [
+        `Audio: ${audioStr}`,
+        `Local ASR: ${asrStr}`,
+        `Library: ${count} readable episode${count === 1 ? "" : "s"}`,
+      ];
+      if (doc.auth_enabled) parts.push("Token Auth: active ✓");
+
+      let html = `<strong>Local Runtime</strong> · ${escapeHtml(parts.join(" · "))}`;
+      if (lib.hint) {
+        html += `<br /><span>${escapeHtml(String(lib.hint))}</span>`;
+      }
+      els.settingsRuntimeDoctor.innerHTML = html;
+      els.settingsRuntimeDoctor.classList.remove("hidden");
+    } catch (_) {
+      els.settingsRuntimeDoctor.classList.add("hidden");
+    }
+  }
+
   async function openSettingsModal() {
     els.settingsModalBackdrop.classList.remove("hidden");
     els.settingsStaticBanner.classList.toggle("hidden", !IS_STATIC);
+    if (els.settingsRuntimeDoctor && IS_STATIC) {
+      els.settingsRuntimeDoctor.classList.add("hidden");
+    }
     els.saveSettingsBtn.textContent = IS_STATIC ? "Close Demo Preview" : "Save Settings";
+    refreshSettingsRuntimeDoctor();
     try {
       const data = await loadSettingsData();
       state.selectedProviderId = (data.llm && data.llm.provider) || "ollama";

@@ -697,6 +697,10 @@ class WebServerTestCase(unittest.TestCase):
         self.assertNotIn(str(self.episodes_dir), raw.decode("utf-8"))
         self.assertFalse(doc["auth_enabled"])
 
+        st_html, _, raw_html = self._request("GET", "/")
+        self.assertEqual(st_html, 200)
+        self.assertIn('id="settings-runtime-doctor"', raw_html.decode("utf-8"))
+
         guard_val = "d" * 6
         srv = create_server(episodes_dir=self.episodes_dir, host="127.0.0.1", port=0, demo=True, quiet=True, api_token=guard_val)
         th = threading.Thread(target=srv.serve_forever, daemon=True)
