@@ -26,4 +26,4 @@ cp integrations/obsidian-podlocal/{manifest.json,main.js,styles.css} \
 
 打开 **Obsidian 设置 → 第三方插件**，刷新列表并启用 **PodLocal**，同时确保本机或自部署主机已运行 `podlocal ui`（`main` 分支或最新 `ghcr.io/jinghaozhao/podlocal:latest` 镜像）。
 
-> **版本范围说明**：双文件拆分接口 `GET /api/episodes/<id>/export/obsidian?split=1` 合入于当前 `main` 分支（晚于 `v0.6.1` 编译安装包）。若连接旧版 `v0.6.1` 服务端，可在插件设置中关闭双文件拆分开关改走单文件导出。
+> **分发方式与版本范围说明**：PodLocal Bridge `0.1.0` 目前在 `main` 分支提供手动复制三件套（`manifest.json`、`main.js`、`styles.css`）的安装说明，尚未发布独立仓库的 BRAT 安装包或进入 Obsidian 官方插件目录（`community.obsidian.md`）。双笔记逐字稿拆分需要支持 `?split=1` 接口的更新版服务端（当前 `main` 分支或最新 `ghcr.io/jinghaozhao/podlocal:latest` 镜像）；连接 `v0.6.1` 服务端时，请先关闭分离逐字稿开关以使用单文件导出（若旧服务端直接返回单文件 Markdown，插件也会自动回退保存单文件而不会写出空文件）。

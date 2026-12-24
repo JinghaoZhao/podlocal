@@ -4,10 +4,10 @@ Capture any podcast episode from anywhere on macOS, Windows, Linux, or iOS — A
 
 ---
 
-## 0. Obsidian Bridge Plugin (Desktop & Mobile — [`integrations/obsidian-podlocal/`](./obsidian-podlocal/))
+## 0. Obsidian Bridge Plugin (Manual Install on `main` — [`integrations/obsidian-podlocal/`](./obsidian-podlocal/))
 
-Zero-dependency Obsidian plugin connecting your vault to a local (`http://127.0.0.1:8765`) or LAN / Tailscale (`http://100.x.y.z:8765`, with optional `PODLOCAL_API_TOKEN`) PodLocal server:
-- **Sync processed episodes to vault** (supports `--obsidian-split-transcript` dual-note layout writing `Podcasts/<slug>.md` + `Podcasts/Transcripts/<slug>-transcript.md`).
+Zero-dependency Obsidian plugin (`0.1.0`, manual 3-file install from `main`; not yet packaged as a standalone BRAT release or listed in `community.obsidian.md`) connecting your vault to a local (`http://127.0.0.1:8765`) or LAN / Tailscale (`http://100.x.y.z:8765`, with optional `PODLOCAL_API_TOKEN`) PodLocal server:
+- **Sync processed episodes to vault** (dual-note split layout `Podcasts/<slug>.md` + `Podcasts/Transcripts/<slug>-transcript.md` requires a `main`/latest-Docker server; when connecting to a `v0.6.1` server, disable *Split full transcript into companion note* to use single-file export — the plugin also falls back automatically if a `v0.6.1` server returns single-file Markdown).
 - **Send podcast URL to queue** (`POST /api/jobs` directly from an Obsidian modal).
 - **Ask podcast library & insert cited `[MM:SS]` answer** at your active editor cursor (`llm="auto"` or `llm="none"` pure-local BM25).
 - Setup guides: [English README](./obsidian-podlocal/README.md) · [中文安装说明](./obsidian-podlocal/README_CN.md)

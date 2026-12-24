@@ -26,6 +26,25 @@ function buildAuthHeaders(token, extra) {
   return headers;
 }
 
+function safeParseJson(resp) {
+  if (!resp || typeof resp.text !== "string") return null;
+  const trimmed = resp.text.trim();
+  if (!trimmed || (trimmed[0] !== "{" && trimmed[0] !== "[")) return null;
+  try {
+    return JSON.parse(trimmed);
+  } catch (_) {
+    return null;
+  }
+}
+
+function makeSafeSlug(rawTitle, fallbackId) {
+  const cleaned = String(rawTitle || fallbackId || "episode")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "")
+    .slice(0, 72);
+  return cleaned || String(fallbackId || "episode");
+}
+
 async function ensureFolderExists(vault, folderPath) {
   const normalized = obsidian.normalizePath(String(folderPath || "").trim());
   if (!normalized || normalized === ".") return;
@@ -339,7 +358,8 @@ class PodLocalPlugin extends obsidian.Plugin {
       throw new Error("HTTP 401 Unauthorized — check your API bearer token in PodLocal plugin settings.");
     }
     if (resp.status < 200 || resp.status >= 300) {
-      const msg = (resp.json && resp.json.error) || ("HTTP " + resp.status);
+      const errObj = safeParseJson(resp);
+      const msg = (errObj && errObj.error) || ("HTTP " + resp.status);
       throw new Error(msg);
     }
     return resp;
@@ -348,7 +368,7 @@ class PodLocalPlugin extends obsidian.Plugin {
   async checkServerHealth() {
     await this.apiRequest("/api/health");
     const epResp = await this.apiRequest("/api/episodes");
-    return epResp.json || { total: 0 };
+    return safeParseJson(epResp) || { total: 0 };
   }
 
   async queueEpisodeUrl(episodeUrl, llmMode) {
@@ -357,7 +377,7 @@ class PodLocalPlugin extends obsidian.Plugin {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: episodeUrl, llm: llmMode || "auto" }),
     });
-    const data = resp.json || {};
+    const data = safeParseJson(resp) || {};
     new obsidian.Notice("Queued in PodLocal (job " + (data.job_id || "started") + ").");
     return data;
   }
@@ -368,7 +388,7 @@ class PodLocalPlugin extends obsidian.Plugin {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: question, llm: llmMode || "auto" }),
     });
-    const data = resp.json || {};
+    const data = safeParseJson(resp) || {};
     const lines = [];
     lines.push("> [!quote] PodLocal Library Q&A — " + question);
     const answerText = String(data.answer || "").trim();
@@ -397,7 +417,7 @@ class PodLocalPlugin extends obsidian.Plugin {
     let listData;
     try {
       const resp = await this.apiRequest("/api/episodes");
-      listData = resp.json || {};
+      listData = safeParseJson(resp) || {};
     } catch (err) {
       new obsidian.Notice("Cannot reach PodLocal server: " + (err && err.message ? err.message : String(err)));
       return;
@@ -419,42 +439,55 @@ class PodLocalPlugin extends obsidian.Plugin {
 
     let importedCount = 0;
     let skippedCount = 0;
+    let usedLegacySingleFallback = false;
 
     for (const ep of candidates) {
       const encId = encodeURIComponent(ep.episode_id);
       if (this.settings.splitTranscript) {
         const sub = String(this.settings.transcriptSubdir || "Transcripts").trim().replace(/[\\/]+/g, "") || "Transcripts";
         const expResp = await this.apiRequest(
-          "/api/episodes/" + encId + "/export/obsidian?split=1&transcript_dir=" + encodeURIComponent(sub)
+          "/api/episodes/" + encId + "/export/obsidian?split=1&inline=1&transcript_dir=" + encodeURIComponent(sub),
+          { headers: { Accept: "application/json, text/markdown" } }
         );
-        const bundle = expResp.json || {};
-        const noteName = bundle.note_filename || (ep.episode_id + ".md");
-        const noteRes = await upsertVaultMarkdownFile(
-          this.app.vault,
-          baseFolder + "/" + noteName,
-          String(bundle.note_markdown || ""),
-          this.settings.overwriteExisting
-        );
-        if (bundle.transcript_markdown && bundle.transcript_filename) {
-          const trSub = bundle.transcript_subdir || sub;
-          await ensureFolderExists(this.app.vault, baseFolder + "/" + trSub);
-          await upsertVaultMarkdownFile(
+        const bundle = safeParseJson(expResp);
+        if (bundle && typeof bundle.note_markdown === "string") {
+          const noteName = bundle.note_filename || (makeSafeSlug(ep.title, ep.episode_id) + ".md");
+          const noteRes = await upsertVaultMarkdownFile(
             this.app.vault,
-            baseFolder + "/" + trSub + "/" + bundle.transcript_filename,
-            String(bundle.transcript_markdown),
+            baseFolder + "/" + noteName,
+            bundle.note_markdown,
             this.settings.overwriteExisting
           );
+          if (bundle.transcript_markdown && bundle.transcript_filename) {
+            const trSub = bundle.transcript_subdir || sub;
+            await ensureFolderExists(this.app.vault, baseFolder + "/" + trSub);
+            await upsertVaultMarkdownFile(
+              this.app.vault,
+              baseFolder + "/" + trSub + "/" + bundle.transcript_filename,
+              String(bundle.transcript_markdown),
+              this.settings.overwriteExisting
+            );
+          }
+          if (noteRes.written) importedCount += 1;
+          else skippedCount += 1;
+        } else if (typeof expResp.text === "string" && expResp.text.trim()) {
+          // Graceful fallback when connected to a v0.6.1 server that ignores ?split=1 and returns single-file Markdown
+          usedLegacySingleFallback = true;
+          const slug = makeSafeSlug(ep.title, ep.episode_id);
+          const noteRes = await upsertVaultMarkdownFile(
+            this.app.vault,
+            baseFolder + "/" + slug + ".md",
+            expResp.text,
+            this.settings.overwriteExisting
+          );
+          if (noteRes.written) importedCount += 1;
+          else skippedCount += 1;
         }
-        if (noteRes.written) importedCount += 1;
-        else skippedCount += 1;
       } else {
         const rawResp = await this.apiRequest("/api/episodes/" + encId + "/export/obsidian?inline=1", {
           headers: { Accept: "text/markdown" },
         });
-        const slug = String(ep.title || ep.episode_id)
-          .replace(/[^A-Za-z0-9._-]+/g, "-")
-          .replace(/^[-.]+|[-.]+$/g, "")
-          .slice(0, 72) || ep.episode_id;
+        const slug = makeSafeSlug(ep.title, ep.episode_id);
         const noteRes = await upsertVaultMarkdownFile(
           this.app.vault,
           baseFolder + "/" + slug + ".md",
@@ -466,8 +499,15 @@ class PodLocalPlugin extends obsidian.Plugin {
       }
     }
 
+    const fallbackSuffix = usedLegacySingleFallback
+      ? " (Server returned single-file export; dual-note split requires a newer PodLocal server)."
+      : ".";
     new obsidian.Notice(
-      "PodLocal sync finished: " + importedCount + " note(s) written" + (skippedCount ? ", " + skippedCount + " existing skipped." : ".")
+      "PodLocal sync finished: " +
+        importedCount +
+        " note(s) written" +
+        (skippedCount ? ", " + skippedCount + " existing skipped" : "") +
+        fallbackSuffix
     );
   }
 }

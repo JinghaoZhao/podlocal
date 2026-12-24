@@ -93,6 +93,108 @@ class ObsidianPluginBridgeTests(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_plugin_runtime_dual_note_and_v061_single_file_fallback(self) -> None:
+        node = shutil.which("node") or "/opt/homebrew/bin/node"
+        if not Path(node).is_file():
+            self.skipTest("node binary not available for CommonJS plugin runtime mock")
+
+        harness = f"""
+const assert = require("assert");
+const Module = require("module");
+const notices = [];
+class TFile {{ constructor(path) {{ this.path = path; }} }}
+class Plugin {{
+  constructor(app) {{ this.app = app; this._data = {{}}; }}
+  async loadData() {{ return this._data; }}
+  async saveData(d) {{ this._data = d; }}
+  addRibbonIcon() {{}}
+  addCommand() {{}}
+  addSettingTab() {{}}
+}}
+class Modal {{ constructor(app) {{ this.app = app; this.contentEl = {{ empty() {{}} }}; }} }}
+class PluginSettingTab {{ constructor(app, plugin) {{ this.app = app; this.plugin = plugin; }} }}
+class Setting {{ setName() {{ return this; }} setDesc() {{ return this; }} addText() {{ return this; }} addToggle() {{ return this; }} addButton() {{ return this; }} }}
+
+let mockHandler = null;
+const mockObsidian = {{
+  Plugin, Modal, PluginSettingTab, Setting, TFile,
+  Notice: function(msg) {{ notices.push(msg); }},
+  normalizePath: (p) => String(p).replace(/\\\\+/g, "/").replace(/\\/+/g, "/").replace(/^\\/|\\/$/g, ""),
+  requestUrl: async (opts) => mockHandler(opts),
+}};
+
+const origLoad = Module._load;
+Module._load = function(req, parent, isMain) {{
+  if (req === "obsidian") return mockObsidian;
+  return origLoad.apply(this, arguments);
+}};
+
+const PodLocalPlugin = require({json.dumps(str(PLUGIN_DIR / "main.js"))});
+
+function makeVault() {{
+  const files = new Map();
+  const folders = new Set();
+  return {{
+    files,
+    getAbstractFileByPath(p) {{
+      if (files.has(p)) return new TFile(p);
+      if (folders.has(p)) return {{ path: p }};
+      return null;
+    }},
+    async createFolder(p) {{ folders.add(p); }},
+    async create(p, content) {{ files.set(p, content); }},
+    async modify(f, content) {{ files.set(f.path, content); }},
+  }};
+}}
+
+(async () => {{
+  // Case A: Legacy v0.6.1 server returning raw Markdown (where resp.json getter throws SyntaxError!)
+  const vaultLegacy = makeVault();
+  const pluginLegacy = new PodLocalPlugin({{ vault: vaultLegacy }});
+  await pluginLegacy.loadSettings();
+  mockHandler = async (opts) => {{
+    if (opts.url.endsWith("/api/episodes")) {{
+      const txt = JSON.stringify({{ episodes: [{{ episode_id: "ep1", title: "Legacy Ep", is_demo: false }}] }});
+      return {{ status: 200, text: txt, get json() {{ return JSON.parse(txt); }} }};
+    }}
+    const md = "---\\ntitle: Legacy Ep\\n---\\n# Legacy Single File\\n";
+    return {{
+      status: 200,
+      text: md,
+      get json() {{ return JSON.parse(md); }}, // Throws SyntaxError if touched!
+    }};
+  }};
+  await pluginLegacy.syncEpisodesToVault();
+  assert.strictEqual(vaultLegacy.files.get("Podcasts/Legacy-Ep.md").includes("# Legacy Single File"), true);
+  assert.strictEqual(notices[notices.length - 1].includes("single-file export"), true);
+
+  // Case B: Updated main server returning dual-note split JSON bundle
+  const vaultDual = makeVault();
+  const pluginDual = new PodLocalPlugin({{ vault: vaultDual }});
+  await pluginDual.loadSettings();
+  mockHandler = async (opts) => {{
+    if (opts.url.endsWith("/api/episodes")) {{
+      const txt = JSON.stringify({{ episodes: [{{ episode_id: "ep2", title: "Split Ep", is_demo: false }}] }});
+      return {{ status: 200, text: txt, get json() {{ return JSON.parse(txt); }} }};
+    }}
+    const txt = JSON.stringify({{
+      slug: "Split-Ep",
+      note_filename: "Split-Ep.md",
+      note_markdown: "# Summary Note\\n[[Transcripts/Split-Ep-transcript]]\\n",
+      transcript_subdir: "Transcripts",
+      transcript_filename: "Split-Ep-transcript.md",
+      transcript_markdown: "# Full Transcript\\n",
+    }});
+    return {{ status: 200, text: txt, get json() {{ return JSON.parse(txt); }} }};
+  }};
+  await pluginDual.syncEpisodesToVault();
+  assert.strictEqual(vaultDual.files.has("Podcasts/Split-Ep.md"), true);
+  assert.strictEqual(vaultDual.files.has("Podcasts/Transcripts/Split-Ep-transcript.md"), true);
+}})().catch((e) => {{ console.error(e); process.exit(1); }});
+"""
+        proc = subprocess.run([str(node), "-e", harness], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
