@@ -46,6 +46,10 @@ DEFAULT_OLLAMA_MODEL = "qwen3:8b"
 DEFAULT_MAX_TRANSCRIPT_CHARS = 48_000
 DEFAULT_TURN_BATCH_CHARS = 12_000
 DEFAULT_TURN_BATCH_SIZE = 28
+DEFAULT_OLLAMA_NUM_CTX = 24_576
+LONG_EPISODE_CHAPTER_REPAIR_MIN_SECONDS = 900.0
+LONG_EPISODE_MIN_CHAPTERS = 4
+OLLAMA_MAP_WINDOW_MAX_CHARS = 18_000
 
 _PREFERRED_OLLAMA_PREFIXES = (
     "qwen3",
@@ -302,6 +306,58 @@ def resolve_llm_config(
 # ---------------------------------------------------------------------------
 
 
+def _resolve_ollama_num_ctx(override: Optional[int] = None) -> int:
+    """Resolve context window size for native Ollama `/api/chat` requests."""
+    if override is not None:
+        return max(4096, int(override))
+    for env_name in ("OLLAMA_NUM_CTX", "OLLAMA_CONTEXT_LENGTH"):
+        raw = os.environ.get(env_name, "").strip()
+        if raw.isdigit():
+            return max(4096, int(raw))
+    return DEFAULT_OLLAMA_NUM_CTX
+
+
+def _ollama_native_chat_url(base_url: str) -> str:
+    """Map an Ollama `/v1/chat/completions` URL to Ollama's native `/api/chat` endpoint."""
+    cleaned = base_url.strip().rstrip("/")
+    if cleaned.endswith("/v1/chat/completions"):
+        return cleaned[: -len("/v1/chat/completions")] + "/api/chat"
+    if cleaned.endswith("/api/chat"):
+        return cleaned
+    if cleaned.endswith("/v1"):
+        return cleaned[:-3] + "/api/chat"
+    return cleaned + "/api/chat"
+
+
+def _invoke_llm(
+    caller: Callable[..., str],
+    config: LLMConfig,
+    system_prompt: str,
+    user_prompt: str,
+    *,
+    temperature: float = 0.2,
+    max_tokens: int = 8192,
+    json_mode: bool = False,
+) -> str:
+    """Invoke `caller`, forwarding `json_mode` only to the built-in `call_llm`."""
+    if caller is call_llm:
+        return call_llm(
+            config,
+            system_prompt,
+            user_prompt,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            json_mode=json_mode,
+        )
+    return caller(
+        config,
+        system_prompt,
+        user_prompt,
+        temperature=temperature,
+        max_tokens=max_tokens,
+    )
+
+
 def call_llm(
     config: LLMConfig,
     system_prompt: str,
@@ -309,6 +365,8 @@ def call_llm(
     *,
     temperature: float = 0.2,
     max_tokens: int = 8192,
+    json_mode: bool = False,
+    ollama_num_ctx: Optional[int] = None,
 ) -> str:
     """Invoke the configured LLM over HTTP using stdlib `urllib.request`."""
     headers: Dict[str, str] = {
@@ -323,43 +381,114 @@ def call_llm(
     if config.provider == "openrouter" or "openrouter.ai" in config.base_url.lower():
         headers["HTTP-Referer"] = "https://podlocal.madvincent.app"
         headers["X-Title"] = "PodLocal"
-    body: Dict[str, Any] = {
-        "model": config.model,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-    }
 
-    encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
-    req = Request(config.base_url, data=encoded, headers=headers, method="POST")
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    use_ollama_native = config.provider == "ollama"
+    if use_ollama_native:
+        target_url = _ollama_native_chat_url(config.base_url)
+        body: Dict[str, Any] = {
+            "model": config.model,
+            "messages": messages,
+            "stream": True,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens,
+                "num_ctx": _resolve_ollama_num_ctx(ollama_num_ctx),
+            },
+        }
+        if json_mode:
+            # Avoid GBNF `format: "json"` grammar stalls on large multi-section schemas;
+            # disable runaway `<think>` loops instead and parse via `extract_json_object`.
+            body["think"] = False
+    else:
+        target_url = config.base_url
+        body = {
+            "model": config.model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+
+    def _post_json(payload: Dict[str, Any]) -> str:
+        encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        req = Request(target_url, data=encoded, headers=headers, method="POST")
+        with urlopen(req, timeout=config.timeout) as resp:
+            if use_ollama_native and payload.get("stream"):
+                # Read Ollama NDJSON stream incrementally so long generations keep the socket active;
+                # also handles single-JSON non-streaming responses cleanly (e.g. proxies or tests).
+                chunks: List[str] = []
+                raw_lines: List[str] = []
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line:
+                        continue
+                    raw_lines.append(line)
+                    try:
+                        obj = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(obj, dict) and isinstance(obj.get("message"), dict):
+                        part = obj["message"].get("content")
+                        if isinstance(part, str) and part:
+                            chunks.append(part)
+                if chunks:
+                    return json.dumps({"message": {"role": "assistant", "content": "".join(chunks)}}, ensure_ascii=False)
+                return "\n".join(raw_lines)
+            return resp.read().decode("utf-8", errors="replace")
 
     try:
-        with urlopen(req, timeout=config.timeout) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
+        raw = _post_json(body)
     except HTTPError as exc:
         err_body = ""
         try:
             err_body = exc.read().decode("utf-8", errors="replace")[:600]
         except OSError:
             pass
-        raise SynthesisError(
-            f"{config.provider} API returned HTTP {exc.code} for model {config.model!r}: {err_body or exc.reason}"
-        ) from exc
+        # Older Ollama versions or non-thinking models may reject `think: false` with HTTP 400; retry once without it.
+        if use_ollama_native and "think" in body and exc.code == 400 and "think" in err_body.lower():
+            retry_body = dict(body)
+            retry_body.pop("think", None)
+            try:
+                raw = _post_json(retry_body)
+            except HTTPError as exc2:
+                err_body2 = ""
+                try:
+                    err_body2 = exc2.read().decode("utf-8", errors="replace")[:600]
+                except OSError:
+                    pass
+                raise SynthesisError(
+                    f"{config.provider} API returned HTTP {exc2.code} for model {config.model!r}: {err_body2 or exc2.reason}"
+                ) from exc2
+            except (URLError, OSError) as exc2:
+                raise SynthesisError(
+                    f"Failed to connect to {config.provider} at {target_url}: {exc2}. Is Ollama running? Start it with `ollama serve`."
+                ) from exc2
+        else:
+            raise SynthesisError(
+                f"{config.provider} API returned HTTP {exc.code} for model {config.model!r}: {err_body or exc.reason}"
+            ) from exc
     except (URLError, OSError) as exc:
         hint = ""
         if config.provider == "ollama":
             hint = " Is Ollama running? Start it with `ollama serve`."
         raise SynthesisError(
-            f"Failed to connect to {config.provider} at {config.base_url}: {exc}.{hint}"
+            f"Failed to connect to {config.provider} at {target_url}: {exc}.{hint}"
         ) from exc
 
     try:
         data = json.loads(raw)
     except ValueError as exc:
         raise SynthesisError(f"{config.provider} returned non-JSON response: {raw[:300]}") from exc
+
+    # Native Ollama `/api/chat` response shape: {"message": {"role": "assistant", "content": "..."}}
+    if isinstance(data, dict) and isinstance(data.get("message"), dict):
+        content = data["message"].get("content")
+        if isinstance(content, str) and content.strip():
+            return content.strip()
 
     choices = data.get("choices") or []
     if not choices or not isinstance(choices[0], dict):
@@ -1089,7 +1218,15 @@ def _process_turn_batches(
             'Return strictly JSON: {"turns": [{"speaker": "...", "time": "HH:MM:SS", "start": 0.0, "end": 0.0, "text": "...", "translation": ...}]}'
         )
         try:
-            raw_resp = llm_caller(config, sys_prompt, user_prompt, temperature=0.1, max_tokens=8192)
+            raw_resp = _invoke_llm(
+                llm_caller,
+                config,
+                sys_prompt,
+                user_prompt,
+                temperature=0.1,
+                max_tokens=8192,
+                json_mode=True,
+            )
             parsed = extract_json_object(raw_resp)
             out_turns = parsed.get("turns")
             if isinstance(out_turns, list) and len(out_turns) >= max(1, len(batch_input) // 2):
@@ -1108,6 +1245,280 @@ def _process_turn_batches(
             processed.append(_normalize_turn(fallback_t))
 
     return processed
+
+
+def _estimate_duration_seconds(metadata: Dict[str, Any], raw_turns: Sequence[Dict[str, Any]]) -> float:
+    ep = metadata.get("episode") if isinstance(metadata.get("episode"), dict) else {}
+    dur = parse_seconds(ep.get("duration_seconds")) or parse_seconds(metadata.get("duration_seconds")) or 0.0
+    for t in reversed(raw_turns):
+        ts = parse_seconds(t.get("end")) or parse_seconds(t.get("start")) or parse_seconds(t.get("time")) or 0.0
+        if ts > dur:
+            dur = ts
+            break
+    return float(dur)
+
+
+def _target_chapter_range(duration_seconds: float) -> Tuple[int, int]:
+    if duration_seconds >= 3600:
+        return (7, 11)
+    if duration_seconds >= 1800:
+        return (6, 9)
+    if duration_seconds >= 900:
+        return (4, 7)
+    return (2, 5)
+
+
+def _build_compact_timeline_for_chapters(
+    turns: Sequence[Dict[str, Any]],
+    speaker_map: Dict[str, str],
+    max_chars: int = 36_000,
+) -> str:
+    """Compact timestamped outline of all turns for reliable long-episode chapter segmentation."""
+    lines: List[str] = []
+    for idx, t in enumerate(turns):
+        ts = format_hhmmss(t.get("start") if t.get("start") is not None else t.get("time"))
+        raw_spk = str(t.get("speaker") or "Speaker 1")
+        spk = speaker_map.get(raw_spk, raw_spk)
+        txt = re.sub(r"\s+", " ", str(t.get("text") or "")).strip()
+        if not txt:
+            continue
+        snippet = txt[:160] + ("..." if len(txt) > 160 else "")
+        lines.append(f"[{idx}] ({ts}) {spk}: {snippet}")
+    joined = "\n".join(lines)
+    if len(joined) <= max_chars:
+        return joined
+    step = len(lines) / max(20, int(max_chars // 150))
+    picked: List[str] = []
+    used = 0
+    i = 0.0
+    while int(i) < len(lines):
+        ln = lines[int(i)]
+        if used + len(ln) + 1 > max_chars:
+            break
+        picked.append(ln)
+        used += len(ln) + 1
+        i += max(1.0, step)
+    if lines and picked and picked[-1] != lines[-1]:
+        picked.append(lines[-1])
+    return "\n".join(picked)
+
+
+def _repair_long_episode_chapters(
+    raw_turns: Sequence[Dict[str, Any]],
+    *,
+    metadata: Dict[str, Any],
+    speaker_map: Dict[str, str],
+    duration_seconds: float,
+    is_bilingual: bool,
+    target_lang: Optional[str],
+    config: LLMConfig,
+    caller: Callable[..., str],
+    verbose: bool = False,
+) -> Optional[List[Dict[str, Any]]]:
+    """Run a focused chapter-segmentation pass when a long episode collapses into too few chapters."""
+    min_ch, max_ch = _target_chapter_range(duration_seconds)
+    timeline = _build_compact_timeline_for_chapters(raw_turns, speaker_map)
+    if is_bilingual:
+        lang_info = get_target_language_info(target_lang or "zh")
+        lang_desc = f"{lang_info['english_name']} ({lang_info['native_label']})"
+        bi_rule = f"Populate `title_zh` and `summary_zh` in fluent {lang_desc} for EVERY chapter."
+    else:
+        bi_rule = "Set `title_zh` and `summary_zh` to null."
+
+    sys_prompt = (
+        "You are an expert podcast chapter editor. Segment the full episode chronologically at real topic shifts. "
+        "Return ONLY valid JSON matching `{\"chapters\": [...]}` with no prose outside JSON."
+    )
+    user_prompt = (
+        f"This episode is {format_hhmmss(duration_seconds)} long ({int(duration_seconds)} seconds). "
+        f"Produce between {min_ch} and {max_ch} chronological chapters spanning from `00:00:00` (`start: 0`) "
+        "through the final third of the conversation.\n"
+        f"{bi_rule}\n"
+        "For each chapter, write a concrete 2-3 sentence `summary` citing actual claims, numbers, or examples "
+        "(never generic filler like 'In this chapter they discuss...').\n\n"
+        f"Shownote chapters (if any): {json.dumps(metadata.get('chapters_from_shownotes') or [], ensure_ascii=False)}\n"
+        f"Timeline ({len(raw_turns)} turns):\n{timeline}\n\n"
+        'Return strictly JSON: {"chapters": [{"title": "...", "title_zh": ..., "time": "HH:MM:SS", "start": 0, "summary": "...", "summary_zh": ...}]}'
+    )
+    if verbose:
+        print(f"[synthesize] Chapter count below {LONG_EPISODE_MIN_CHAPTERS} on long episode; running focused chapter pass...")
+    try:
+        raw_resp = _invoke_llm(
+            caller,
+            config,
+            sys_prompt,
+            user_prompt,
+            temperature=0.15,
+            max_tokens=4096,
+            json_mode=True,
+        )
+        parsed = extract_json_object(raw_resp)
+        repaired = parsed.get("chapters")
+        if isinstance(repaired, list) and len(repaired) >= 2:
+            norm = normalize_notes_for_ui(
+                {
+                    "is_bilingual": is_bilingual,
+                    "target_language": target_lang,
+                    "chapters": repaired,
+                },
+                metadata=metadata,
+            )
+            chs = norm.get("chapters") or []
+            if len(chs) >= 2:
+                return chs
+    except SynthesisError:
+        pass
+    return None
+
+
+def _build_chronological_windows(
+    turns: Sequence[Dict[str, Any]],
+    *,
+    max_window_chars: int = OLLAMA_MAP_WINDOW_MAX_CHARS,
+    max_windows: int = 5,
+) -> List[List[Dict[str, Any]]]:
+    """Partition turns into chronological windows covering 100% of the episode."""
+    if not turns:
+        return []
+    total_chars = sum(len(str(t.get("text") or "")) + 36 for t in turns)
+    target_windows = max(2, min(max_windows, (total_chars + max_window_chars - 1) // max_window_chars))
+    per_win_budget = max(1, (total_chars + target_windows - 1) // target_windows)
+
+    windows: List[List[Dict[str, Any]]] = []
+    cur: List[Dict[str, Any]] = []
+    cur_chars = 0
+    for t in turns:
+        t_len = len(str(t.get("text") or "")) + 36
+        if cur and len(windows) < target_windows - 1 and cur_chars + t_len > per_win_budget:
+            windows.append(cur)
+            cur = [t]
+            cur_chars = t_len
+        else:
+            cur.append(t)
+            cur_chars += t_len
+    if cur:
+        windows.append(cur)
+    return windows
+
+
+def _clamp_window_chapters(
+    raw_chapters: Sequence[Any],
+    start_s: float,
+    end_s: float,
+) -> List[Dict[str, Any]]:
+    """Ensure chapters emitted for a chronological window stay anchored inside `[start_s, end_s]`."""
+    valid = [ch for ch in raw_chapters if isinstance(ch, dict) and str(ch.get("title") or "").strip()]
+    if not valid:
+        return []
+    span = max(1.0, end_s - start_s)
+    out: List[Dict[str, Any]] = []
+    for idx, ch in enumerate(valid):
+        raw_start = parse_seconds(ch.get("start"))
+        if raw_start is None or raw_start == 0.0:
+            raw_start = parse_seconds(ch.get("time"))
+        if raw_start is None:
+            resolved = start_s + (span * idx / max(1, len(valid)))
+        elif start_s - 5.0 <= raw_start <= end_s + 5.0:
+            resolved = max(start_s, min(end_s, raw_start))
+        elif 0.0 <= raw_start <= span + 5.0 and start_s > 10.0:
+            # Model emitted slice-relative offset (e.g. 00:05:00 inside slice starting at 00:33:45)
+            resolved = min(end_s, start_s + raw_start)
+        else:
+            resolved = start_s + (span * idx / max(1, len(valid)))
+        # Ensure strict monotonic progression within a slice
+        if out and resolved <= float(out[-1]["start"]) + 15.0:
+            resolved = min(end_s, max(start_s + (span * idx / max(1, len(valid))), float(out[-1]["start"]) + 60.0))
+        fixed = dict(ch)
+        fixed["start"] = round(float(resolved), 1)
+        fixed["time"] = format_hhmmss(resolved)
+        out.append(fixed)
+    return out
+
+
+def _map_ollama_episode_windows(
+    raw_turns: Sequence[Dict[str, Any]],
+    *,
+    metadata: Dict[str, Any],
+    is_bilingual: bool,
+    target_lang: Optional[str],
+    config: LLMConfig,
+    caller: Callable[..., str],
+    verbose: bool = False,
+) -> Tuple[str, List[Dict[str, Any]]]:
+    """Map-step for long episodes on local Ollama so 100% of turns (start to end) are distilled cleanly."""
+    windows = _build_chronological_windows(raw_turns)
+    if is_bilingual:
+        lang_info = get_target_language_info(target_lang or "zh")
+        lang_desc = f"{lang_info['english_name']} ({lang_info['native_label']})"
+        bi_hint = (
+            f"Keep `title` and `summary` in the episode's original spoken language; "
+            f"put natural {lang_desc} translation ONLY in `title_zh` and `summary_zh`."
+        )
+    else:
+        bi_hint = "Set `title_zh` and `summary_zh` to null."
+
+    sys_prompt = (
+        "You are a sharp technical podcast editor extracting concrete facts, numbers, causal mechanisms, "
+        "and real timestamps from one chronological slice of a podcast. "
+        "Exclude sponsor/ad reads from takeaways (mark any ad segment with [AD] in chapter title). "
+        "Return ONLY valid JSON."
+    )
+    compact_meta = _compact_metadata(metadata)
+    window_summaries: List[str] = []
+    collected_chapters: List[Dict[str, Any]] = []
+
+    for w_idx, w_turns in enumerate(windows, start=1):
+        start_s = parse_seconds(w_turns[0].get("start") if w_turns[0].get("start") is not None else w_turns[0].get("time")) or 0.0
+        end_s = parse_seconds(w_turns[-1].get("end") or w_turns[-1].get("start") or w_turns[-1].get("time")) or start_s
+        w_text = _format_turns_for_prompt(w_turns)[:24_000]
+        if verbose:
+            print(
+                f"[synthesize] Ollama map window {w_idx}/{len(windows)} "
+                f"({format_hhmmss(start_s)} -> {format_hhmmss(end_s)}, {len(w_turns)} turns)..."
+            )
+        user_prompt = (
+            f"Episode: {compact_meta.get('podcast_title') or ''} — {compact_meta.get('episode_title') or ''}\n"
+            f"Chronological slice {w_idx}/{len(windows)}: {format_hhmmss(start_s)} to {format_hhmmss(end_s)}.\n"
+            f"{bi_hint}\n"
+            "Extract strictly from THIS slice (never invent facts from outside this slice):\n"
+            f"1. `chapters`: 1-2 chapters using ABSOLUTE `HH:MM:SS` timestamps copied verbatim from the transcript lines below (between {format_hhmmss(start_s)} and {format_hhmmss(end_s)}; never reset to 00:00:00).\n"
+            "2. `points`: 2-3 specific facts/numbers/tradeoffs/mechanisms stated in this slice.\n"
+            "3. `quotes`: 1-2 punchy verbatim quotes with exact absolute `HH:MM:SS`.\n"
+            "4. `speakers_noticed`: any real speaker names heard in this slice.\n\n"
+            f"Transcript slice:\n{w_text}\n\n"
+            f'Return strictly JSON: {{"speakers_noticed": [], "chapters": [{{"title": "...", "title_zh": ..., "time": "{format_hhmmss(start_s)}", "start": {int(start_s)}, "summary": "...", "summary_zh": ...}}], "points": ["..."], "quotes": [{{"time": "{format_hhmmss(start_s)}", "text": "..."}}]}}'
+        )
+        try:
+            raw_resp = _invoke_llm(
+                caller,
+                config,
+                sys_prompt,
+                user_prompt,
+                temperature=0.15,
+                max_tokens=1400,
+                json_mode=True,
+            )
+            parsed = extract_json_object(raw_resp)
+            chs = _clamp_window_chapters(parsed.get("chapters") or [], start_s, end_s)
+            collected_chapters.extend(chs)
+            pts = [str(p) for p in (parsed.get("points") or []) if p]
+            qts = [q for q in (parsed.get("quotes") or []) if isinstance(q, dict) and q.get("text")]
+            spks = [str(s) for s in (parsed.get("speakers_noticed") or []) if s]
+            block = [f"### Slice {w_idx} ({format_hhmmss(start_s)} - {format_hhmmss(end_s)})"]
+            if spks:
+                block.append("Speakers noticed: " + ", ".join(spks))
+            for ch in chs:
+                if isinstance(ch, dict) and ch.get("title"):
+                    block.append(f"- Chapter [{ch.get('time', format_hhmmss(start_s))}]: {ch.get('title')} — {ch.get('summary', '')}")
+            for p in pts:
+                block.append(f"- Fact/Mechanism: {p}")
+            for q in qts:
+                block.append(f"- Quote [{q.get('time', format_hhmmss(start_s))}]: \"{q.get('text')}\"")
+            window_summaries.append("\n".join(block))
+        except SynthesisError:
+            window_summaries.append(f"### Slice {w_idx} ({format_hhmmss(start_s)} - {format_hhmmss(end_s)})\n{w_text[:2500]}")
+
+    return "\n\n".join(window_summaries), collected_chapters
 
 
 def synthesize_notes(
@@ -1151,6 +1562,18 @@ def synthesize_notes(
     needs_chunking = len(formatted_full) > max_transcript_chars
     compact_meta = _compact_metadata(metadata)
     shownotes_clipped = (shownotes or "").strip()[:8000]
+    duration_seconds = _estimate_duration_seconds(metadata, raw_turns)
+    min_ch, max_ch = _target_chapter_range(duration_seconds)
+
+    substance_directive = (
+        "Writing quality rules (STRICT):\n"
+        "- NEVER open `summary` or chapter summaries with generic meta-filler like 'This episode explores...', "
+        "'The conversation covers...', 'Key themes include...', '本期节目探讨了……', or '对话涵盖了……'.\n"
+        "- Lead directly with the episode's sharpest thesis, concrete mechanisms, exact numbers/metrics, named tradeoffs, "
+        "and counter-intuitive arguments spanning the beginning, middle, AND final third of the episode.\n"
+        f"- Segment `chapters` into {min_ch}–{max_ch} chronological chapters covering `00:00:00` through the closing section "
+        "(never collapse a long episode into 1 chapter)."
+    )
 
     if is_bilingual:
         lang_info = get_target_language_info(resolved_target_lang or "zh")
@@ -1190,19 +1613,50 @@ def synthesize_notes(
             )
         user_prompt = (
             f"Mode requirement: {mode_directive}\n\n"
+            f"{substance_directive}\n\n"
             f"Optional v1.3 metadata:\n{v13_extras_directive}\n\n"
             f"Episode metadata:\n```json\n{json.dumps(compact_meta, ensure_ascii=False, indent=2)}\n```\n\n"
             f"Shownotes:\n{shownotes_clipped or '(none)'}\n\n"
             f"Transcript ({len(raw_turns)} turns):\n{formatted_full}\n\n"
             "Return the complete canonical `notes.json` object strictly matching Section 5 of the specification."
         )
-        raw_response = caller(config, system_prompt, user_prompt, temperature=0.2, max_tokens=16384)
+        raw_response = _invoke_llm(
+            caller,
+            config,
+            system_prompt,
+            user_prompt,
+            temperature=0.2,
+            max_tokens=16384,
+            json_mode=True,
+        )
         parsed = extract_json_object(raw_response)
         parsed["is_bilingual"] = is_bilingual
         parsed["target_language"] = resolved_target_lang
         parsed.setdefault("episode_id", str(metadata.get("episode_id") or ""))
 
         normalized = normalize_notes_for_ui(parsed, metadata=metadata)
+        if (
+            duration_seconds >= LONG_EPISODE_CHAPTER_REPAIR_MIN_SECONDS
+            and len(normalized.get("chapters") or []) < LONG_EPISODE_MIN_CHAPTERS
+        ):
+            repaired_chs = _repair_long_episode_chapters(
+                raw_turns,
+                metadata=metadata,
+                speaker_map=normalized.get("speaker_map") or {},
+                duration_seconds=duration_seconds,
+                is_bilingual=is_bilingual,
+                target_lang=resolved_target_lang,
+                config=config,
+                caller=caller,
+                verbose=verbose,
+            )
+            if repaired_chs:
+                existing_turns = [t for ch in (normalized.get("chapters") or []) for t in (ch.get("turns") or [])]
+                normalized["chapters"] = _assign_turns_to_chapters(
+                    repaired_chs,
+                    existing_turns,
+                    is_bilingual=is_bilingual,
+                )
         # Guard: if the model dropped most turns in single-pass mode, restore full speaker-mapped turns
         embedded_count = sum(len(ch.get("turns") or []) for ch in normalized.get("chapters") or [])
         if embedded_count < max(1, len(raw_turns) // 2):
@@ -1233,9 +1687,66 @@ def synthesize_notes(
             f"[synthesize] Long transcript ({len(formatted_full)} chars > {max_transcript_chars}); "
             f"running 2-stage chunked synthesis via {config.provider}:{config.model}"
         )
-    sampled = _sample_turns_for_overview(raw_turns, max_chars=max_transcript_chars)
+    mapped_chapters: List[Dict[str, Any]] = []
+    if config.provider == "ollama" and duration_seconds >= LONG_EPISODE_CHAPTER_REPAIR_MIN_SECONDS:
+        # Local Ollama models suffer attention decay on single-shot 48k-char walls;
+        # run chronological window map-reduce so 100% of the episode (start to end) is captured.
+        window_digest, mapped_chapters = _map_ollama_episode_windows(
+            raw_turns,
+            metadata=metadata,
+            is_bilingual=is_bilingual,
+            target_lang=resolved_target_lang,
+            config=config,
+            caller=caller,
+            verbose=verbose,
+        )
+        transcript_overview_block = (
+            f"Full-episode chronological slice notes covering all {len(raw_turns)} turns "
+            f"(00:00:00 -> {format_hhmmss(duration_seconds)}):\n{window_digest}"
+        )
+    else:
+        sampled = _sample_turns_for_overview(raw_turns, max_chars=max_transcript_chars)
+        transcript_overview_block = f"Transcript overview ({len(raw_turns)} total turns):\n{sampled}"
+
+    reuse_mapped_chapters = (
+        config.provider == "ollama"
+        and len(mapped_chapters) >= LONG_EPISODE_MIN_CHAPTERS
+    )
+    if reuse_mapped_chapters:
+        reduce_system_prompt = (
+            "You are PodLocal's technical podcast editor. Synthesize the full-episode slice notes into ONE concise, "
+            "high-signal JSON object matching PodLocal's schema. Return ONLY valid JSON with no markdown prose outside JSON.\n"
+            "CRITICAL LANGUAGE RULE: ALWAYS keep `text`, `question`, `answer`, `term`, `description`, and `title` in the "
+            "episode's ORIGINAL spoken language (e.g. English for an English podcast). Put the translated language ONLY in "
+            "`translation`, `question_zh`, `answer_zh`, `term_zh`, `description_zh`, and `title_zh` (never swap them!).\n"
+            "Exact schema keys:\n"
+            '- "schema_version": "1.0"\n'
+            '- "episode_id": string\n'
+            '- "is_bilingual": boolean, "target_language": string or null\n'
+            '- "speaker_map": {"Speaker 1": "Real Name or Role", ...}\n'
+            '- "summary": {"text": "2 crisp paragraphs (no meta-filler)", "translation": string or null}\n'
+            '- "takeaways": 6-8 items of {"text": "concrete claim + number/mechanism", "translation": string or null}\n'
+            '- "qas": 5-6 items of {"question": "...", "question_zh": ..., "answer": "2-3 sentences", "answer_zh": ...}\n'
+            '- "keywords": 8-10 items of {"term": "...", "term_zh": ..., "description": "1 sentence", "description_zh": ...}\n'
+            '- "highlights": 5-6 items of {"time": "HH:MM:SS", "text": "verbatim quote", "translation": string or null}\n'
+            '- "mindmap": 2-3 parts of {"title": "...", "title_zh": ..., "chapters": [{"title": "...", "title_zh": ..., "bullets": [{"text": "...", "translation": ...}]}]}\n'
+            '- "sponsor_segments": [], "resources": [], "chapters": []'
+        )
+        local_budget_hint = (
+            "Keep JSON concise so it completes cleanly without truncation: 2-paragraph `summary`, 6–8 `takeaways`, "
+            "5–6 `qas`, 8–10 `keywords`, 5–6 `highlights`, 2–3 part `mindmap`, and set `chapters` to `[]` "
+            "(verified chronological chapters from the full-episode slices will be attached automatically).\n\n"
+        )
+        reduce_max_tokens = 6144
+    else:
+        reduce_system_prompt = system_prompt
+        local_budget_hint = ""
+        reduce_max_tokens = 8192
+
     overview_prompt = (
-        f"Mode requirement: {mode_directive}\n"
+        f"Mode requirement: {mode_directive}\n\n"
+        f"{substance_directive}\n\n"
+        f"{local_budget_hint}"
         f"Optional v1.3 metadata:\n{v13_extras_directive}\n"
         "Because this episode is long, generate the global structured notes and chapter outline now: "
         "`schema_version`, `episode_id`, `is_bilingual`, `target_language`, `speaker_map`, `summary`, `takeaways`, "
@@ -1243,16 +1754,74 @@ def synthesize_notes(
         "`time`, `start`, `summary`, `summary_zh`, and `turns: []` — full turns will be merged in Pass 2).\n\n"
         f"Episode metadata:\n```json\n{json.dumps(compact_meta, ensure_ascii=False, indent=2)}\n```\n\n"
         f"Shownotes:\n{shownotes_clipped or '(none)'}\n\n"
-        f"Transcript overview ({len(raw_turns)} total turns):\n{sampled}\n\n"
+        f"{transcript_overview_block}\n\n"
         "Return ONLY the valid JSON object."
     )
-    overview_raw = caller(config, system_prompt, overview_prompt, temperature=0.2, max_tokens=8192)
+    overview_raw = _invoke_llm(
+        caller,
+        config,
+        reduce_system_prompt,
+        overview_prompt,
+        temperature=0.2,
+        max_tokens=reduce_max_tokens,
+        json_mode=True,
+    )
     overview = extract_json_object(overview_raw)
+    # Guard against partial inner-object extraction when a local model truncates a large JSON object
+    if (
+        not overview.get("summary")
+        and not overview.get("takeaways")
+        and reuse_mapped_chapters
+    ):
+        fallback_prompt = (
+            f"Mode requirement: {mode_directive}\n{substance_directive}\n"
+            "Return ONLY a compact valid JSON object with keys: `speaker_map`, `summary` (`{text, translation}`), "
+            "`takeaways` (6 items of `{text, translation}`), `highlights` (4 items of `{time, text, translation}`), "
+            "and `keywords` (6 items of `{term, term_zh, description, description_zh}`).\n\n"
+            f"{transcript_overview_block}"
+        )
+        overview = extract_json_object(
+            _invoke_llm(
+                caller,
+                config,
+                reduce_system_prompt,
+                fallback_prompt,
+                temperature=0.2,
+                max_tokens=3072,
+                json_mode=True,
+            )
+        )
     overview["is_bilingual"] = is_bilingual
     overview["target_language"] = resolved_target_lang
     overview.setdefault("episode_id", str(metadata.get("episode_id") or ""))
 
     normalized = normalize_notes_for_ui(overview, metadata=metadata)
+    if (
+        duration_seconds >= LONG_EPISODE_CHAPTER_REPAIR_MIN_SECONDS
+        and (reuse_mapped_chapters or len(normalized.get("chapters") or []) < LONG_EPISODE_MIN_CHAPTERS)
+    ):
+        if len(mapped_chapters) >= LONG_EPISODE_MIN_CHAPTERS:
+            mapped_chapters_sorted = sorted(mapped_chapters, key=lambda c: float(parse_seconds(c.get("start")) or 0.0))
+            repaired_norm = normalize_notes_for_ui(
+                {"is_bilingual": is_bilingual, "target_language": resolved_target_lang, "chapters": mapped_chapters_sorted},
+                metadata=metadata,
+            )
+            if len(repaired_norm.get("chapters") or []) >= LONG_EPISODE_MIN_CHAPTERS:
+                normalized["chapters"] = repaired_norm["chapters"]
+        elif len(normalized.get("chapters") or []) < LONG_EPISODE_MIN_CHAPTERS:
+            repaired_chs = _repair_long_episode_chapters(
+                raw_turns,
+                metadata=metadata,
+                speaker_map=normalized.get("speaker_map") or {},
+                duration_seconds=duration_seconds,
+                is_bilingual=is_bilingual,
+                target_lang=resolved_target_lang,
+                config=config,
+                caller=caller,
+                verbose=verbose,
+            )
+            if repaired_chs:
+                normalized["chapters"] = repaired_chs
     processed_turns = _process_turn_batches(
         raw_turns,
         config=config,

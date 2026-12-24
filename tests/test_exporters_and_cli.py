@@ -248,6 +248,204 @@ class TestSynthesizeEngine(unittest.TestCase):
             with self.assertRaises(SynthesisError):
                 call_llm(ant_cfg, "sys", "usr")
 
+    def test_call_llm_ollama_native_api_chat_and_think_retry(self) -> None:
+        from io import BytesIO
+        from urllib.error import HTTPError
+
+        class _FakeStreamResponse:
+            def __init__(self, lines: list[bytes]) -> None:
+                self._lines = lines
+
+            def __iter__(self):
+                return iter(self._lines)
+
+            def read(self) -> bytes:
+                return b"".join(self._lines)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        captured: list = []
+
+        def fake_urlopen(req, timeout=0):
+            payload = json.loads(req.data.decode("utf-8"))
+            captured.append((req.full_url, payload))
+            # First call simulates an older Ollama rejecting `think: false`
+            if len(captured) == 1 and "think" in payload:
+                raise HTTPError(
+                    req.full_url,
+                    400,
+                    "Bad Request",
+                    {},
+                    BytesIO(b'{"error":"unknown field think"}'),
+                )
+            return _FakeStreamResponse(
+                [
+                    b'{"message":{"role":"assistant","content":"{\\"ok\\": "},"done":false}\n',
+                    b'{"message":{"role":"assistant","content":"\\"ollama-native\\"}"},"done":true}\n',
+                ]
+            )
+
+        ollama_cfg = LLMConfig(
+            provider="ollama",
+            model="qwen3:14b",
+            base_url="http://127.0.0.1:11434/v1/chat/completions",
+        )
+        with patch.dict(os.environ, {}, clear=True), patch("podcast_pipeline.synthesize.urlopen", side_effect=fake_urlopen):
+            res = call_llm(ollama_cfg, "sys", "usr", json_mode=True)
+            self.assertEqual(res, '{"ok": "ollama-native"}')
+            self.assertEqual(len(captured), 2)
+            self.assertEqual(captured[0][0], "http://127.0.0.1:11434/api/chat")
+            self.assertIs(captured[0][1]["stream"], True)
+            self.assertEqual(captured[0][1]["options"]["num_ctx"], 24576)
+            self.assertNotIn("format", captured[0][1])
+            self.assertIs(captured[0][1]["think"], False)
+            self.assertNotIn("think", captured[1][1])
+
+        captured.clear()
+        with patch.dict(os.environ, {"OLLAMA_NUM_CTX": "16384"}, clear=True), patch(
+            "podcast_pipeline.synthesize.urlopen",
+            side_effect=lambda req, timeout=0: (
+                captured.append((req.full_url, json.loads(req.data.decode("utf-8")))),
+                _FakeStreamResponse([b'{"message":{"role":"assistant","content":"plain answer"},"done":true}\n']),
+            )[1],
+        ):
+            res2 = call_llm(ollama_cfg, "sys", "usr", json_mode=False)
+            self.assertEqual(res2, "plain answer")
+            self.assertEqual(captured[0][1]["options"]["num_ctx"], 16384)
+            self.assertNotIn("think", captured[0][1])
+
+    def test_long_episode_collapsed_chapter_repair(self) -> None:
+        meta = _sample_metadata()
+        meta["episode"]["duration_seconds"] = 3600
+        transcript_raw = {
+            "turns": [
+                {"index": 1, "start": 0.0, "end": 300.0, "time": "00:00", "speaker": "Speaker 1", "text": "Intro and thesis."},
+                {"index": 2, "start": 1200.0, "end": 1800.0, "time": "20:00", "speaker": "Speaker 2", "text": "Middle architecture deep dive."},
+                {"index": 3, "start": 2700.0, "end": 3500.0, "time": "45:00", "speaker": "Speaker 1", "text": "Closing tradeoffs and outlook."},
+            ]
+        }
+        sample_out = _sample_bilingual_notes()
+        calls: list[str] = []
+
+        def repair_caller(_cfg, _sys, usr, **_kw):
+            calls.append(usr)
+            if len(calls) == 1:
+                # Collapsed 1-chapter Pass 1 overview (openai path skips Ollama window mapping)
+                ov = dict(sample_out)
+                ov["chapters"] = [{"title": "Whole Episode", "title_zh": "全集", "time": "00:00:00", "start": 0, "summary": "All", "summary_zh": "全部", "turns": []}]
+                return json.dumps(ov, ensure_ascii=False)
+            if len(calls) == 2:
+                # Focused chapter-repair pass
+                return json.dumps(
+                    {
+                        "chapters": [
+                            {"title": "Intro", "title_zh": "开场", "time": "00:00:00", "start": 0, "summary": "Intro.", "summary_zh": "开场。"},
+                            {"title": "Architecture", "title_zh": "架构", "time": "00:20:00", "start": 1200, "summary": "Arch.", "summary_zh": "架构。"},
+                            {"title": "Tradeoffs", "title_zh": "取舍", "time": "00:45:00", "start": 2700, "summary": "End.", "summary_zh": "结语。"},
+                        ]
+                    },
+                    ensure_ascii=False,
+                )
+            return json.dumps(
+                {
+                    "turns": [
+                        {"speaker": "Alex", "time": "00:00:00", "start": 0.0, "end": 300.0, "text": "Intro and thesis.", "translation": "开场。"},
+                        {"speaker": "Maya", "time": "00:20:00", "start": 1200.0, "end": 1800.0, "text": "Middle deep dive.", "translation": "中段。"},
+                        {"speaker": "Alex", "time": "00:45:00", "start": 2700.0, "end": 3500.0, "text": "Closing outlook.", "translation": "结语。"},
+                    ]
+                },
+                ensure_ascii=False,
+            )
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock-key"}, clear=True):
+            notes = synthesize_notes(
+                meta,
+                "Shownotes",
+                transcript_raw,
+                llm="openai:gpt-6.2-sol",
+                max_transcript_chars=40,
+                llm_caller=repair_caller,
+            )
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(notes["chapters"]), 3)
+        self.assertEqual(sum(len(ch["turns"]) for ch in notes["chapters"]), 3)
+
+    def test_ollama_long_episode_map_reduce_full_arc(self) -> None:
+        meta = _sample_metadata()
+        meta["episode"]["duration_seconds"] = 3600
+        transcript_raw = {
+            "turns": [
+                {"index": 1, "start": 0.0, "end": 300.0, "time": "00:00", "speaker": "Speaker 1", "text": "Opening slice " * 30},
+                {"index": 2, "start": 1800.0, "end": 2100.0, "time": "30:00", "speaker": "Speaker 2", "text": "Middle slice " * 30},
+                {"index": 3, "start": 3200.0, "end": 3550.0, "time": "53:20", "speaker": "Speaker 1", "text": "Closing slice " * 30},
+            ]
+        }
+        sample_out = _sample_bilingual_notes()
+        calls: list[str] = []
+
+        def mr_caller(_cfg, _sys, usr, **_kw):
+            calls.append(usr)
+            if "Chronological slice" in usr:
+                return json.dumps(
+                    {
+                        "speakers_noticed": ["Alex", "Maya"],
+                        "chapters": [{"title": f"Slice {len(calls)}", "title_zh": f"片段 {len(calls)}", "time": "00:00:00" if len(calls) == 1 else "00:30:00", "start": 0 if len(calls) == 1 else 1800, "summary": "Concrete slice.", "summary_zh": "具体片段。"}],
+                        "points": [f"Point from slice {len(calls)}"],
+                        "quotes": [{"time": "00:00:00", "text": "Quote"}],
+                    },
+                    ensure_ascii=False,
+                )
+            if "Full-episode chronological slice notes" in usr:
+                ov = dict(sample_out)
+                ov["chapters"] = [
+                    {"title": "Opening", "title_zh": "开场", "time": "00:00:00", "start": 0, "summary": "Open.", "summary_zh": "开场。", "turns": []},
+                    {"title": "Middle", "title_zh": "中段", "time": "00:30:00", "start": 1800, "summary": "Mid.", "summary_zh": "中段。", "turns": []},
+                    {"title": "Closing", "title_zh": "尾声", "time": "00:53:20", "start": 3200, "summary": "End.", "summary_zh": "尾声。", "turns": []},
+                    {"title": "Wrap", "title_zh": "收尾", "time": "00:58:00", "start": 3480, "summary": "Wrap.", "summary_zh": "收尾。", "turns": []},
+                ]
+                return json.dumps(ov, ensure_ascii=False)
+            return json.dumps(
+                {
+                    "turns": [
+                        {"speaker": "Alex", "time": "00:00:00", "start": 0.0, "end": 300.0, "text": "Opening.", "translation": "开场。"},
+                        {"speaker": "Maya", "time": "00:30:00", "start": 1800.0, "end": 2100.0, "text": "Middle.", "translation": "中段。"},
+                        {"speaker": "Alex", "time": "00:53:20", "start": 3200.0, "end": 3550.0, "text": "Closing.", "translation": "尾声。"},
+                    ]
+                },
+                ensure_ascii=False,
+            )
+
+        notes = synthesize_notes(
+            meta,
+            "Shownotes",
+            transcript_raw,
+            llm="ollama:qwen3:14b",
+            max_transcript_chars=40,
+            llm_caller=mr_caller,
+        )
+        slice_calls = [c for c in calls if "Chronological slice" in c]
+        self.assertGreaterEqual(len(slice_calls), 2)
+        self.assertEqual(len(notes["chapters"]), 4)
+        self.assertEqual(sum(len(ch["turns"]) for ch in notes["chapters"]), 3)
+
+    def test_clamp_window_chapters_fixes_relative_and_zero_timestamps(self) -> None:
+        from podcast_pipeline.synthesize import _clamp_window_chapters
+
+        raw = [
+            {"title": "Slice Start", "time": "00:00:00", "start": 0},
+            {"title": "Slice Mid", "time": "00:05:00", "start": 300},
+        ]
+        clamped = _clamp_window_chapters(raw, start_s=1000.0, end_s=2000.0)
+        self.assertEqual(len(clamped), 2)
+        self.assertEqual(clamped[0]["start"], 1000.0)
+        self.assertEqual(clamped[0]["time"], "00:16:40")
+        self.assertEqual(clamped[1]["start"], 1300.0)
+        self.assertEqual(clamped[1]["time"], "00:21:40")
+
     def test_synthesize_single_pass_and_chunked(self) -> None:
         meta = _sample_metadata()
         transcript_raw = {

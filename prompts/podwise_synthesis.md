@@ -60,11 +60,11 @@ Determine `"is_bilingual"` before drafting:
 
 ### Step 4: Six Structured Podwise Sections
 1. **`summary` (Overview — 1 to 3 paragraphs):**
-   - Synthesize the episode's central thesis, the guest's core analytical framework, key empirical cases/evidence, and ultimate conclusion in clear, direct prose.
-   - Do not open with generic filler (*"在本期节目中，主播采访了……"*); lead with the substance and arc of the discussion.
+   - Synthesize the episode's central thesis, the guest's core analytical framework, concrete numbers/metrics, named tradeoffs, and ultimate conclusion in crisp, direct prose.
+   - **Never** open with press-release or meta-summary filler (*"This episode explores..."*, *"The conversation covers..."*, *"Key themes include..."*, *"在本期节目中，主播采访了……"*, *"本期节目探讨了……"*); state the actual arguments, mechanisms, and conclusions directly.
 2. **`takeaways` (8–12 Sharp Insights):**
-   - Each bullet must be a self-contained, high-signal claim with concrete logic, numbers, or counter-intuitive mechanisms (1–2 sentences each).
-   - Cover the full breadth of the episode (beginning, middle, and conclusion), not just the opening 15 minutes.
+   - Each bullet must be a self-contained, high-signal claim with concrete logic, numbers, or counter-intuitive mechanisms (1–2 sentences each) — reject vague topic labels.
+   - Cover the full breadth of the episode (beginning, middle, AND closing third), never stopping at the opening 15 minutes.
 3. **`qas` (10–18 Sharp Q&As):**
    - Distill 10–18 substantive questions actually raised or answered in the episode.
    - Frame `question` sharply (as an informed listener or researcher would ask it) and write `answer` thoroughly (2–5 sentences) grounded strictly in the guest/host's actual statements, numbers, and examples.
