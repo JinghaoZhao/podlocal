@@ -80,6 +80,54 @@ class IngestionError(RuntimeError):
     """Raised when an episode cannot be fetched, resolved, or downloaded."""
 
 
+DIRECT_AUDIO_EXTENSIONS = (".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac")
+MEDIA_DOWNLOAD_HEADERS = {
+    "User-Agent": DEFAULT_USER_AGENT,
+    "Accept": "audio/*,video/*;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+
+def is_direct_audio_url(url: str) -> bool:
+    """True when the URL path ends with a known audio extension (query strings ignored)."""
+    path = urlparse(url).path.lower()
+    return path.endswith(DIRECT_AUDIO_EXTENSIONS)
+
+
+def probe_remote_content_type(url: str, timeout: int = 15) -> str:
+    """Return the lowercase base Content-Type for url via HEAD (falling back to a 1-byte GET)."""
+    for method, extra in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
+        try:
+            req = Request(url, headers={**MEDIA_DOWNLOAD_HEADERS, **extra}, method=method)
+            with urlopen(req, timeout=timeout) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                if ctype:
+                    return ctype
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+            continue
+    return ""
+
+
+def _looks_like_html(head: bytes) -> bool:
+    sniff = head.lstrip()[:512].lower()
+    return sniff.startswith((b"<!doctype html", b"<html", b"<head", b"<?xml")) or b"<html" in sniff
+
+
+def validate_downloaded_audio(path: Path, content_type: str = "", url: str = "") -> None:
+    """Raise IngestionError if a downloaded "audio" file is actually an HTML/text page."""
+    ctype = (content_type or "").split(";")[0].strip().lower()
+    with open(path, "rb") as f:
+        head = f.read(2048)
+    if ctype.startswith("text/") or ctype in ("application/xhtml+xml",) or _looks_like_html(head):
+        challenge = any(tok in head.lower() for tok in (b"just a moment", b"cf-chl", b"challenge", b"captcha"))
+        reason = "a bot-protection challenge page" if challenge else "an HTML/text page"
+        raise IngestionError(
+            f"Audio download from {url or path} returned {reason} instead of audio "
+            f"(Content-Type: {ctype or 'unknown'}). Try downloading the file locally and passing "
+            "the local path, or use the podcast's RSS feed URL."
+        )
+
+
 # ---------------------------------------------------------------------------
 # HTML & Text Helpers
 # ---------------------------------------------------------------------------
@@ -289,6 +337,8 @@ def detect_platform(raw_input: str) -> Tuple[str, str]:
         return "youtube", canonical
     if host == "open.spotify.com":
         return "spotify", canonical
+    if is_direct_audio_url(canonical):
+        return "direct_audio", canonical
     # Direct RSS/Atom feeds take priority over host-based web episode matching
     if any(tok in path for tok in (".xml", ".rss", "/feed", "/rss")) or host.startswith(("feeds.", "rss.")):
         return "rss", canonical
@@ -627,13 +677,14 @@ def download_audio_resumable(
 
     for attempt in range(retries):
         existing = part_path.stat().st_size if part_path.exists() else 0
-        headers = {"User-Agent": DEFAULT_USER_AGENT}
+        headers = dict(MEDIA_DOWNLOAD_HEADERS)
         if existing > 0:
             headers["Range"] = f"bytes={existing}-"
         try:
             req = Request(url, headers=headers)
             with urlopen(req, timeout=timeout) as resp:
                 status = getattr(resp, "status", 200)
+                resp_ctype = resp.headers.get("Content-Type") or ""
                 mode = "ab" if (existing > 0 and status == 206) else "wb"
                 with open(part_path, mode) as out_f:
                     while True:
@@ -643,6 +694,11 @@ def download_audio_resumable(
                         out_f.write(chunk)
             if part_path.stat().st_size == 0:
                 raise IngestionError(f"Downloaded 0 bytes from {url}")
+            try:
+                validate_downloaded_audio(part_path, resp_ctype, url)
+            except IngestionError:
+                part_path.unlink(missing_ok=True)
+                raise
             os.replace(part_path, dest_path)
             return dest_path
         except HTTPError as exc:
@@ -1885,6 +1941,34 @@ def _finalize_episode(
     return meta, shownotes_text
 
 
+def ingest_direct_audio(
+    url: str,
+    output_root: Path | str = DEFAULT_OUTPUT_ROOT,
+    skip_download: bool = False,
+    dry_run: bool = False,
+    allow_private: bool = False,
+) -> Tuple[EpisodeMetadata, str]:
+    """Ingest a direct media URL (e.g. https://cdn.example.com/episode.mp3) as the audio source."""
+    try:
+        safe_url = validate_public_feed_url(url, allow_private=allow_private)
+    except FeedError as exc:
+        raise IngestionError(str(exc)) from exc
+    stem = Path(urlparse(safe_url).path).stem or "audio"
+    title = stem
+    episode_id = f"url_{hashlib.sha256(safe_url.encode('utf-8')).hexdigest()[:12]}"
+    meta = EpisodeMetadata(
+        source_platform="direct_audio",
+        episode_id=episode_id,
+        canonical_url=safe_url,
+        podcast=PodcastInfo(title=urlparse(safe_url).hostname or "Direct Audio"),
+        episode=EpisodeInfo(title=title, duration_seconds=0, duration_formatted=format_timestamp(0)),
+        language=detect_language_info(title, ""),
+        audio=AudioInfo(url=safe_url, mime_type=mimetypes.guess_type(urlparse(safe_url).path)[0]),
+    )
+    shownotes = f"Direct audio URL: <{safe_url}>"
+    return _finalize_episode(meta, shownotes, Path(output_root), skip_download=skip_download, dry_run=dry_run)
+
+
 def ingest_episode(
     raw_input: str,
     output_root: Path | str = DEFAULT_OUTPUT_ROOT,
@@ -1898,6 +1982,8 @@ def ingest_episode(
     """Ingest a podcast episode from any supported platform URL or local audio file."""
     root = Path(output_root)
     platform, target = detect_platform(raw_input)
+    if platform == "web_episode" and probe_remote_content_type(target).startswith("audio/"):
+        platform = "direct_audio"
 
     if platform == "xiaoyuzhou":
         meta, _ = ingest_xiaoyuzhou(target, output_root=root, skip_download=skip_download, dry_run=dry_run)
@@ -1925,6 +2011,8 @@ def ingest_episode(
             skip_download=skip_download,
             dry_run=dry_run,
         )
+    elif platform == "direct_audio":
+        meta, _ = ingest_direct_audio(target, output_root=root, skip_download=skip_download, dry_run=dry_run)
     elif platform == "local":
         meta, _ = ingest_local(target, output_root=root, skip_download=skip_download, dry_run=dry_run)
     else:
