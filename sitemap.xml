@@ -297,7 +297,19 @@
   </url>
   <url>
     <loc>https://podlocal.madvincent.app/zh/docker-zibushu-boke/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://podlocal.madvincent.app/ollama-local-podcast-notes/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/</loc>
+    <lastmod>2026-12-23</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>

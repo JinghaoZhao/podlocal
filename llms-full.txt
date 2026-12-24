@@ -164,6 +164,7 @@ Users configure their preferred AI provider in Settings (`⚙️ Settings` / `�
 - Interactive Web Demo: https://podlocal.madvincent.app/demo/
 - STDIO MCP Setup & 6-Tool Schema Reference (`EN` / `中文`): https://podlocal.madvincent.app/mcp/ · https://podlocal.madvincent.app/zh/mcp/
 - Docker + Ollama + Tailscale Self-Hosting Guide (`EN` / `中文`): https://podlocal.madvincent.app/self-hosted-podcast-server/ · https://podlocal.madvincent.app/zh/docker-zibushu-boke/
+- Offline AI Podcast Notes With Ollama & Local Models (`EN` / `中文`): https://podlocal.madvincent.app/ollama-local-podcast-notes/ · https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/
 - Obsidian & Notion Workflow Guides (`EN` / `中文`): https://podlocal.madvincent.app/obsidian-podcast-notes/ · https://podlocal.madvincent.app/notion-podcast-notes/ · https://podlocal.madvincent.app/zh/obsidian-notion-boke-biji/
 - Local Podcast Transcription & Comparison Guides (`EN` / `中文`): https://podlocal.madvincent.app/podcast-transcript-generator/ · https://podlocal.madvincent.app/podwise-alternative/ · https://podlocal.madvincent.app/snipd-alternative/ · https://podlocal.madvincent.app/macwhisper-alternative/ · https://podlocal.madvincent.app/zh/podwise-pingti/ · https://podlocal.madvincent.app/zh/boke-zhuan-wenzi-mac/
 - Bilingual Engineering Blog (`5x2` EN & 中文 essays + Atom feed): https://podlocal.madvincent.app/blog/ · https://podlocal.madvincent.app/blog/feed.xml

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ollama 与本地开源模型离线生成播客双语笔记实战指南 — PodLocal</title>
+  <meta name="description" content="用 PodLocal 搭配本机 Ollama（qwen3:8b、gemma4:12b）或 LM Studio 离线生成小宇宙与英文播客结构化笔记：8G/16G/32G 内存选型、OLLAMA_CONTEXT_LENGTH=32768 防截断配置、28 轮分批双语翻译与免模型 BM25 检索。" />
+  <link rel="canonical" href="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/ollama-local-podcast-notes/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Ollama 与本地模型离线生成播客双语笔记实战 — PodLocal" />
+  <meta property="og:description" content="免 API Key 本地整理一两小时长播客：内存选型、32k 上下文防截断、28 段分批对齐翻译与 --llm none 纯本地检索。" />
+  <meta property="og:url" content="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "为什么用本地 Ollama 总结一两小时的长播客时，有时只概括了后半场内容？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "一小时播客的带说话人逐字稿大约占 1.2 万到 1.6 万 token（PodLocal 在结构化总结阶段最多传入 48,000 字符）。如果 Ollama 仍停留在旧版默认的 2048 或 4096 上下文窗口，服务端会自动截掉前半段输入。只要在 Ollama 桌面端设置里把 Context Length 调到 32k，或启动时设置 OLLAMA_CONTEXT_LENGTH=32768，整期访谈就能完整送入。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "不跑任何大模型（比如出门用轻薄本省电）还能用 PodLocal 转写和搜原话吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "完全可以。添加节目时把合成模型选为 Transcript Only (Skip Stage 3)（或命令行加 --llm none），PodLocal 只运行本地转写与说话人分离，不调用任何大模型，照样能用内置中英双字切分 BM25 跨集搜索并点击 [MM:SS] 跳回原声。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "iPhone 上能用电脑里跑着的本地 Ollama 生成笔记吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "手机端不会直接在机身跑 8B 以上的 Ollama 服务。你可以在电脑或 NAS 上运行带 Ollama 的 PodLocal 服务端，然后在 iPhone 的 Settings -> Mac / NAS Companion Server 填入局域网或 Tailscale 地址按需同步读取；若手机完全独立使用，也可以在系统钥匙串填入硅基流动、DeepSeek、Gemini 或 Groq 的自有 API Key。"
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+      --code-bg: #0f172a; --code-fg: #f1f5f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+        --code-bg: #050b12; --code-fg: #e5e7eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.74; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(25px, 4.5vw, 36px); line-height: 1.24; letter-spacing: -0.02em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+    h2 { font-size: 21px; margin: 36px 0 12px; letter-spacing: -0.01em; }
+    p, li { font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; margin: 18px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 14.5px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-weight: 600; background: var(--win-bg); }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; border: 1px solid var(--border); }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code, td code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .note { font-size: 14px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; margin: 18px 0; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../../demo/">在线样稿</a>
+        <a href="../docker-zibushu-boke/">Docker 自部署</a>
+        <a href="../mcp/">MCP 服务配置</a>
+        <a href="../../ollama-local-podcast-notes/">English</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <span class="badge">免 API Key 离线合成 · Ollama · LM Studio · vLLM / MLX-LM</span>
+    <h1>Ollama 与本地开源模型离线生成播客双语笔记实战</h1>
+    <p class="sub">把小宇宙或英文长访谈跑在自家电脑上，转写靠本地语音模型，结构化提炼和双语对照交给本机 Ollama 或 LM Studio。下面把内存怎么选模型、为什么一两小时的节目一定要调大上下文窗口，以及完全不开大模型时的检索保底讲透。</p>
+
+    <h2>1. 按机器内存或显存选模型，结构化 JSON 稳定度比盲追参数量更重要</h2>
+    <p>PodLocal 内置直连本机 Ollama（<code>http://localhost:11434/v1</code>）、LM Studio（<code>http://localhost:1234/v1</code>）和 <code>vLLM / MLX-LM / llama.cpp</code>（<code>http://localhost:8000/v1</code>）三套免 Key 预设。第三阶段合成需要一次性产出摘要、核心要点、章节时间轴、问答对、术语表与思维导图 JSON，留足 KV Cache 余量比硬塞一个吃满内存的大权重实用得多：</p>
+    <table>
+      <thead>
+        <tr><th>可用统一内存 / 显存</th><th>推荐本机方案</th><th>实际体验与取舍</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>8 GB</strong></td><td><code>Transcript Only (--llm none)</code> 或轻量 4B 量化模型</td><td>本地转写与说话人分离照常跑满，直接用无向量库 BM25 搜原话；若要生成长文双语摘要，改填硅基流动、DeepSeek、Gemini 或 Groq 免费档 Key 更省内存。</td></tr>
+        <tr><td><strong>16 GB – 24 GB</strong></td><td><code>qwen3:8b</code>（默认推荐）或 <code>gemma4:12b</code></td><td>中英文指令遵循和 JSON 结构输出都很稳，适合 60–90 分钟常规访谈的单机离线整理与英译中逐段对照。</td></tr>
+        <tr><td><strong>32 GB 及以上</strong></td><td><code>gemma4:26b</code> 或 <code>qwen3:32b</code></td><td>多人辩论观点归属更准，适合两小时以上技术播客的深度术语抽取与长章节归纳。</td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. 关键一步：把 <code>OLLAMA_CONTEXT_LENGTH</code> 调到 <code>32768</code> 避免前半场被截断</h2>
+    <p>不少人第一次用本地 Ollama 总结长播客，会发现生成的摘要只聊到了节目后二十分钟。原因不在转写漏字，而在上下文窗口：</p>
+    <ul>
+      <li>一小时访谈的带说话人逐字稿通常有 1.2 万到 1.6 万 token；PodLocal 的 <code>synthesize.py</code> 在全局提炼阶段最多送入 <code>48,000</code> 字符逐字稿。</li>
+      <li>到了逐段双语翻译阶段，系统会自动按 <strong>每批最多 28 个发言轮次（上限 12,000 字符）</strong> 切片调用，确保 8B–12B 本地模型也能把每一句译文和原声 <code>[MM:SS]</code> 时间戳严丝合缝对上。</li>
+    </ul>
+    <p>如果 Ollama 服务端还停在旧版默认的 <code>2048</code> 或 <code>4096</code> 上下文长度，Ollama 会在内部悄悄丢掉开头的逐字稿。打开 Ollama 桌面客户端设置把 <strong>Context Length</strong> 拖到 <strong>32k</strong>，或在终端用下面这组环境变量拉起服务即可彻底解决：</p>
+    <pre><code># 拉取默认 8B 模型，并以 32k 上下文窗口启动 Ollama 服务：
+ollama pull qwen3:8b
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+
+# 命令行会自动探测本机 11434 端口并生成中文双语结构化笔记：
+podlocal run "https://www.xiaoyuzhoufm.com/episode/..." --llm ollama:qwen3:8b --target-lang zh</code></pre>
+
+    <h2>3. 在设置弹窗一键测通与运行环境自检</h2>
+    <p>打开桌面版或本地网页阅读器（<code>podlocal ui</code>），点右上角 <strong>⚙️ Settings</strong>（快捷键 <code>⌘,</code>），选中 <strong>Ollama (Local)</strong>，点一下模型栏下方的 <code>qwen3:8b</code> 标签，再点 <strong>Test Connection</strong>，看到延迟毫秒数返回就说明链路已通。</p>
+    <p class="note"><strong>版本边界说明</strong>：在当前最新源码 <code>main</code> 分支与 <code>ghcr.io/jinghaozhao/podlocal:latest</code> 镜像中，打开 <strong>⚙️ Settings</strong> 顶部还会直接展示一行不带任何本机绝对路径的 <strong>Local Runtime</strong> 环境状态条（由 <code>GET /api/doctor</code> 驱动），一眼确认 <code>afconvert</code> / <code>ffmpeg</code> 解码器、本地转写引擎（Mac 原生 arm64 为 <code>Apple Silicon MLX + Senko</code>，Linux / Windows / Docker 容器为 <code>faster-whisper</code>）与可读单集数。较早打包发布的 <code>v0.6.1</code> 桌面独立安装包早于该状态条合入，也早于移除内置 Anthropic / Claude 预设的提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a>（当前 Python Web/CLI 提供含 Custom 在内的 13 套兼容预设，iOS/macOS 原生端提供 9 套预设）。</p>
+
+    <h2>4. 完全不跑大模型时的纯本地检索保底（<code>--llm none</code>）与手机端联动</h2>
+    <p>哪怕坐飞机不插电、把 Ollama 彻底关掉，PodLocal 也不会停摆：</p>
+    <ul>
+      <li>在新建任务弹窗把合成模型选成 <strong>Transcript Only (Skip Stage 3)</strong>（或命令行传 <code>--llm none</code>），只跑本地语音转写与说话人分离，省掉全部大模型推理耗时。</li>
+      <li>转写完成后，页面内的跨集搜索以及 MCP 工具 <code>ask_podcast_library</code>（传 <code>llm="none"</code>）都会直接跑磁盘上的无向量库中文双字切分 + 英文词元 BM25 检索，把带说话人和 <code>[MM:SS]</code> 时间戳的原话段落拉出来点击回听。</li>
+      <li><strong>iPhone 端配合方式</strong>：手机机身不直接承载 8B 级 Ollama 进程。你可以让电脑或 NAS 跑着 PodLocal + Ollama，再在 <a href="https://testflight.apple.com/join/AHvpt3Fr" style="color:var(--accent);">iPhone TestFlight 客户端</a> 的 <em>Settings → Mac / NAS Companion Server</em> 填入局域网或 Tailscale 地址按需读取笔记（<a href="../docker-zibushu-boke/" style="color:var(--accent);">自部署教程</a>）；若手机在外面单独为新节目生成摘要，则在系统钥匙串里填一枚硅基流动、DeepSeek、Gemini 或 Groq 的自有 Key 即可。</li>
+    </ul>
+
+    <footer>
+      <span>作者：<a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT 开源协议</span>
+      <div class="nav-links">
+        <a href="../">中文首页</a>
+        <a href="../docker-zibushu-boke/">Docker 自部署</a>
+        <a href="../mcp/">MCP 服务配置</a>
+        <a href="../obsidian-notion-boke-biji/">Obsidian / Notion 指南</a>
+        <a href="../../ollama-local-podcast-notes/">English Guide →</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

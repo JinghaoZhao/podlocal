@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline AI Podcast Notes With Ollama, LM Studio &amp; Local Models — PodLocal</title>
+  <meta name="description" content="Run 100% offline podcast transcription, bilingual notes, mindmaps, and [MM:SS] cited Q&amp;A with PodLocal and Ollama or LM Studio: RAM model sizing, OLLAMA_CONTEXT_LENGTH=32768 for 1-2h transcripts, and zero-LLM BM25 fallback." />
+  <link rel="canonical" href="https://podlocal.madvincent.app/ollama-local-podcast-notes/" />
+  <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/ollama-local-podcast-notes/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
+  <link rel="alternate" type="application/atom+xml" title="PodLocal Engineering Blog (EN / 中文)" href="https://podlocal.madvincent.app/blog/feed.xml" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Offline AI Podcast Notes With Ollama &amp; Local Models — PodLocal" />
+  <meta property="og:description" content="Practical guide to pairing PodLocal's local ASR with Ollama (qwen3:8b, gemma4:12b) or LM Studio: context window sizing, 28-turn bilingual batching, and zero-LLM BM25 retrieval." />
+  <meta property="og:url" content="https://podlocal.madvincent.app/ollama-local-podcast-notes/" />
+  <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why does Ollama sometimes miss the second half of a 1-2 hour podcast transcript?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "PodLocal sends up to 48,000 transcript characters (~12,000-16,000 tokens) during Stage-3 note synthesis. If Ollama is left at a 2,048 or 4,096 token default context window, Ollama truncates the prompt inside its KV cache. Set Context Length to 32768 in Ollama Settings or launch Ollama with OLLAMA_CONTEXT_LENGTH=32768 so full episodes fit cleanly."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I use PodLocal offline without running Ollama or any LLM at all?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Selecting Transcript Only (Skip Stage 3) in the Web UI or passing --llm none on the CLI runs full local speaker-diarized transcription and indexes every turn for vectorless CJK-bigram + English BM25 search with clickable [MM:SS] audio jumps."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I use my Mac or Linux Ollama setup from an iPhone?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "An iPhone does not run an 8B+ Ollama server on-device. Either connect the PodLocal iOS app to your Mac, Linux, or NAS server via Settings -> Mac / NAS Companion Server over LAN or Tailscale (notes load on demand), or paste a free-tier Gemini, Groq, or SiliconFlow API key into iOS Keychain for standalone mobile synthesis."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF9F6; --surface: #FFFFFF; --border: rgba(15, 23, 42, 0.09);
+      --text: #111827; --muted: #525866; --accent: #5B3DF5; --win-bg: rgba(91, 61, 245, 0.06);
+      --code-bg: #0f172a; --code-fg: #f1f5f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #07111c; --surface: #0d1c2c; --border: rgba(218, 234, 248, 0.13);
+        --text: #f5f3ee; --muted: #a9bccd; --accent: #a78bfa; --win-bg: rgba(167, 139, 250, 0.10);
+        --code-bg: #050b12; --code-fg: #e5e7eb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.72; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 36px 20px 84px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 36px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a:hover { color: var(--accent); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--win-bg); color: var(--accent); margin-bottom: 14px; }
+    h1 { font-size: clamp(26px, 4.5vw, 37px); line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 14px; }
+    .sub { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+    h2 { font-size: 21px; margin: 36px 0 12px; letter-spacing: -0.01em; }
+    p, li { font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; margin: 18px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 14.5px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-weight: 600; background: var(--win-bg); }
+    pre { background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; border: 1px solid var(--border); }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, li code, td code { background: var(--win-bg); padding: 2px 6px; border-radius: 5px; }
+    .note { font-size: 14px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 14px; margin: 18px 0; }
+    footer { margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="../"><img src="../icon.svg" alt="" width="28" height="28" /> PodLocal</a>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../demo/">Live Demo</a>
+        <a href="../self-hosted-podcast-server/">Docker Self-Host</a>
+        <a href="../mcp/">MCP Server</a>
+        <a href="../zh/ollama-bendi-ai-boke/">中文指南</a>
+        <a href="https://github.com/JinghaoZhao/podlocal">GitHub</a>
+      </div>
+    </nav>
+
+    <span class="badge">Zero API Keys · Ollama · LM Studio · vLLM / MLX-LM</span>
+    <h1>Offline AI Podcast Notes With Ollama, LM Studio &amp; Local Models</h1>
+    <p class="sub">How to pair PodLocal's local speaker-diarized transcription with open-weight models on your own Mac, Windows PC, or Linux workstation—including exact RAM sizing, context-length tuning so 90-minute transcripts are not silently truncated, and zero-LLM BM25 search.</p>
+
+    <h2>1. Pick a Model That Fits Your Unified Memory or VRAM</h2>
+    <p>PodLocal connects to Ollama (<code>http://localhost:11434/v1</code>), LM Studio (<code>http://localhost:1234/v1</code>), and <code>vLLM / MLX-LM / llama.cpp</code> (<code>http://localhost:8000/v1</code>) with zero API keys. Because Stage-3 synthesis outputs structured JSON (summary, takeaways, smart chapters, Q&amp;As, glossary, and mindmap) and optional turn-by-turn bilingual translations, instruction-following stability and KV-cache headroom matter more than raw parameter count:</p>
+    <table>
+      <thead>
+        <tr><th>Available RAM / VRAM</th><th>Recommended Ollama Model</th><th>Best Fit Workflow</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>8 GB</strong></td><td><code>Transcript Only (--llm none)</code> or 4B quantized models</td><td>Full local diarized transcript + offline BM25 <code>[MM:SS]</code> search; keep KV cache light or offload synthesis to a free Gemini / Groq key.</td></tr>
+        <tr><td><strong>16 GB – 24 GB</strong></td><td><code>qwen3:8b</code> (default) or <code>gemma4:12b</code></td><td>Strong JSON schema reliability and EN ↔ 中文 / JA / KO / ES bilingual translation for 60–90 minute episodes.</td></tr>
+        <tr><td><strong>32 GB+</strong></td><td><code>gemma4:26b</code> or <code>qwen3:32b</code></td><td>Nuanced technical takeaways, multi-speaker debate attribution, and dense glossary extraction on 2-hour interviews.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. Raise <code>OLLAMA_CONTEXT_LENGTH</code> to <code>32768</code> for Full-Episode Transcripts</h2>
+    <p>A 1-hour conversation typically produces 12,000–16,000 tokens of speaker-labeled transcript. Inside <code>src/podcast_pipeline/synthesize.py</code>:</p>
+    <ul>
+      <li><strong>Stage-3 structured note synthesis</strong> passes up to <code>48,000</code> characters of transcript in one structured JSON generation pass.</li>
+      <li><strong>Bilingual turn translation</strong> automatically splits the transcript into bounded batches of <strong>28 speaker turns (up to 12,000 characters per batch)</strong> so an 8B–12B local model keeps line-by-line <code>[MM:SS]</code> alignment without drifting.</li>
+    </ul>
+    <p>If Ollama's server context window is left at an older <code>2048</code> or <code>4096</code> token default, Ollama silently drops early transcript tokens and your summary only reflects the tail of the episode. Set <strong>Context Length</strong> to <strong>32k</strong> in the Ollama desktop app settings, or launch Ollama with:</p>
+    <pre><code># Pull the default 8B model and ensure a 32k context window for 1-2h podcasts:
+ollama pull qwen3:8b
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+
+# CLI auto-detects running local Ollama on http://127.0.0.1:11434:
+podlocal run "https://feeds.example.com/episode.mp3" --llm ollama:qwen3:8b --target-lang zh</code></pre>
+
+    <h2>3. Zero-Setup Verification in Web Reader Settings</h2>
+    <p>In the desktop app or Web Reader (<code>podlocal ui</code>), open <strong>⚙️ Settings</strong> (<code>⌘,</code>), select <strong>Ollama (Local)</strong>, click the <code>qwen3:8b</code> or <code>gemma4:12b</code> model chip, and click <strong>Test Connection</strong> to verify latency before starting a long job.</p>
+    <p class="note"><strong>Version scope</strong>: On current <code>main</code> and <code>ghcr.io/jinghaozhao/podlocal:latest</code>, opening <strong>⚙️ Settings</strong> also displays a path-free <strong>Local Runtime</strong> strip (powered by <code>GET /api/doctor</code>) confirming <code>afconvert</code> / <code>ffmpeg</code>, local ASR (<code>Apple Silicon MLX + Senko</code> on native macOS arm64 vs. <code>faster-whisper</code> on Linux, Windows, and Docker), and readable episode counts. Pre-compiled <code>v0.6.1</code> desktop installers predate <code>GET /api/doctor</code> and predate commit <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> (which removed built-in Anthropic / Claude presets, leaving 13 Web/CLI presets incl. Custom and 9 iOS/macOS presets).</p>
+
+    <h2>4. Pure-Local BM25 Search When No LLM Is Running (<code>--llm none</code>)</h2>
+    <p>Even if you turn Ollama off completely to save battery on a flight, PodLocal does not lock up:</p>
+    <ul>
+      <li>Choose <strong>Transcript Only (Skip Stage 3)</strong> when adding an episode in the Web UI (or pass <code>--llm none</code> on the CLI) to generate speaker-labeled <code>[MM:SS]</code> transcripts locally.</li>
+      <li>Cross-episode search and MCP <code>ask_podcast_library</code> (with <code>llm="none"</code>) run vectorless CJK-bigram + English BM25 ranking locally on disk and return exact speaker-labeled <code>[MM:SS]</code> excerpts without calling any LLM.</li>
+      <li><strong>On iPhone</strong>: Because iOS devices do not host an 8B+ Ollama server locally, either connect the <a href="https://testflight.apple.com/join/AHvpt3Fr" style="color:var(--accent);">iOS TestFlight app</a> to your Mac/Linux/NAS PodLocal + Ollama server via <em>Settings → Mac / NAS Companion Server</em> (<a href="../self-hosted-podcast-server/" style="color:var(--accent);">self-hosting guide</a>), or paste a free-tier Gemini / Groq key into iOS Keychain for standalone mobile notes.</li>
+    </ul>
+
+    <footer>
+      <span>PodLocal Local AI Guide · <a href="https://github.com/JinghaoZhao/podlocal">GitHub (MIT)</a></span>
+      <div class="nav-links">
+        <a href="../">Home</a>
+        <a href="../self-hosted-podcast-server/">Docker Self-Host</a>
+        <a href="../mcp/">MCP Server</a>
+        <a href="../obsidian-podcast-notes/">Obsidian Guide</a>
+        <a href="../zh/ollama-bendi-ai-boke/">阅读中文版 →</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
