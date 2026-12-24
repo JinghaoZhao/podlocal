@@ -265,6 +265,51 @@
     }, 2600);
   }
 
+  function maybeShowAhaStarBanner() {
+    if (IS_STATIC) return;
+    try {
+      if (window.localStorage.getItem("podlocal_star_aha_dismissed_v1") === "1") return;
+      if (document.getElementById("podlocal-aha-star-banner")) return;
+      const bar = document.createElement("div");
+      bar.id = "podlocal-aha-star-banner";
+      bar.setAttribute("role", "status");
+      bar.style.cssText = [
+        "position:fixed",
+        "right:18px",
+        "bottom:72px",
+        "z-index:9998",
+        "max-width:340px",
+        "padding:12px 14px",
+        "border-radius:12px",
+        "background:var(--bg-elevated, #111827)",
+        "color:var(--text-primary, #f9fafb)",
+        "border:1px solid var(--border-subtle, rgba(139,92,246,0.35))",
+        "box-shadow:0 12px 32px rgba(0,0,0,0.24)",
+        "font-size:13px",
+        "line-height:1.45",
+      ].join(";");
+      bar.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
+        "<span>Episode ready locally. Enjoying free open-source PodLocal?</span>" +
+        '<button type="button" aria-label="Dismiss" style="background:none;border:0;color:inherit;opacity:0.7;font-size:16px;line-height:1;cursor:pointer;padding:0 2px;">×</button>' +
+        "</div>" +
+        '<div style="margin-top:9px;display:flex;gap:8px;">' +
+        '<a href="https://github.com/JinghaoZhao/podlocal" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;background:#7c3aed;color:#fff;font-weight:600;text-decoration:none;font-size:12px;">★ Star on GitHub ↗</a>' +
+        "</div>";
+      const dismiss = () => {
+        try {
+          window.localStorage.setItem("podlocal_star_aha_dismissed_v1", "1");
+        } catch (_) {}
+        bar.remove();
+      };
+      const btn = bar.querySelector("button");
+      const link = bar.querySelector("a");
+      if (btn) btn.addEventListener("click", dismiss);
+      if (link) link.addEventListener("click", () => window.setTimeout(dismiss, 300));
+      document.body.appendChild(bar);
+    } catch (_) {}
+  }
+
   // --------------------------------------------------------------------------
   // Theme Management (Light / Dark + ?theme=dark URL override)
   // --------------------------------------------------------------------------
@@ -3127,6 +3172,7 @@
           showToast("Episode processed and added to library!");
           await refreshLibrary(job.episode_id);
           setTimeout(closeAddModal, 700);
+          setTimeout(maybeShowAhaStarBanner, 1200);
         } else if (job.status === "error") {
           clearInterval(state.jobPollTimer);
           els.startJobBtn.disabled = false;

@@ -1,0 +1,10 @@
+{
+  "id": "podlocal-bridge",
+  "name": "PodLocal",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Sync local speaker-diarized podcast notes (with optional split transcripts), queue episode URLs, and insert [MM:SS] cited library answers from a local or Tailscale PodLocal server.",
+  "author": "Jinghao Zhao",
+  "authorUrl": "https://github.com/JinghaoZhao/podlocal",
+  "isDesktopOnly": false
+}

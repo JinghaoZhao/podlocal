@@ -1,0 +1,29 @@
+.podlocal-modal-field {
+  margin-bottom: 14px;
+}
+
+.podlocal-modal-field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.podlocal-modal-field input[type="text"],
+.podlocal-modal-field input[type="url"],
+.podlocal-modal-field textarea,
+.podlocal-modal-field select {
+  width: 100%;
+}
+
+.podlocal-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.podlocal-modal-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-top: 6px;
+}

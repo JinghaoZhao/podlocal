@@ -1994,6 +1994,41 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
                 if ep is None:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": "Episode not found"})
                     return
+                ep_title = (ep["metadata"].get("episode") or {}).get("title") or ep_id
+                slug = _safe_filename_slug(ep_title, fallback=ep_id)
+                split_flag = (query.get("split") or ["0"])[0].lower() in ("1", "true")
+                if fmt.lower().strip() == "obsidian" and split_flag:
+                    import tempfile
+                    from podcast_pipeline import exporters as _exp_mod
+
+                    raw_sub = (query.get("transcript_dir") or ["Transcripts"])[0]
+                    clean_sub = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(raw_sub or "").strip()).strip("-.") or "Transcripts"
+                    with tempfile.TemporaryDirectory() as td:
+                        td_path = Path(td)
+                        note_dest = td_path / f"{slug}.md"
+                        note_md = _exp_mod.export_obsidian(
+                            ep["metadata"],
+                            ep["notes"],
+                            out_path=note_dest,
+                            fallback_transcript=ep.get("raw_turns"),
+                            split_transcript=True,
+                            transcript_subdir=clean_sub,
+                        )
+                        tr_file = td_path / clean_sub / f"{slug}-transcript.md"
+                        tr_md = tr_file.read_text(encoding="utf-8") if tr_file.is_file() else None
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "episode_id": ep_id,
+                            "slug": slug,
+                            "note_filename": f"{slug}.md",
+                            "note_markdown": note_md,
+                            "transcript_subdir": clean_sub,
+                            "transcript_filename": f"{slug}-transcript.md" if tr_md else None,
+                            "transcript_markdown": tr_md,
+                        },
+                    )
+                    return
                 try:
                     data, content_type, ext = export_episode_content(
                         fmt, ep["metadata"], ep["notes"], fallback_transcript=ep.get("raw_turns")
@@ -2001,8 +2036,6 @@ class PodwiseRequestHandler(BaseHTTPRequestHandler):
                 except ValueError as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                     return
-                ep_title = (ep["metadata"].get("episode") or {}).get("title") or ep_id
-                slug = _safe_filename_slug(ep_title, fallback=ep_id)
                 inline = (query.get("inline") or ["0"])[0] in ("1", "true")
                 headers: Dict[str, str] = {"Cache-Control": "no-store"}
                 if not inline:

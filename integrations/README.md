@@ -1,6 +1,16 @@
-# PodLocal Quick-Capture Integrations (Raycast & Apple Shortcuts)
+# PodLocal Integrations (Obsidian Plugin, Raycast & Apple Shortcuts)
 
-Capture any podcast episode from anywhere on macOS or iOS — Apple Podcasts, Spotify, Xiaoyuzhou, YouTube, Substack, Overcast, Pocket Casts, or RSS — and query your entire local podcast library in one shortcut.
+Capture any podcast episode from anywhere on macOS, Windows, Linux, or iOS — Apple Podcasts, Spotify, Xiaoyuzhou, YouTube, Substack, Overcast, Pocket Casts, or RSS — sync dual-note transcripts straight into Obsidian, and query your entire local podcast library in one shortcut.
+
+---
+
+## 0. Obsidian Bridge Plugin (Desktop & Mobile — [`integrations/obsidian-podlocal/`](./obsidian-podlocal/))
+
+Zero-dependency Obsidian plugin connecting your vault to a local (`http://127.0.0.1:8765`) or LAN / Tailscale (`http://100.x.y.z:8765`, with optional `PODLOCAL_API_TOKEN`) PodLocal server:
+- **Sync processed episodes to vault** (supports `--obsidian-split-transcript` dual-note layout writing `Podcasts/<slug>.md` + `Podcasts/Transcripts/<slug>-transcript.md`).
+- **Send podcast URL to queue** (`POST /api/jobs` directly from an Obsidian modal).
+- **Ask podcast library & insert cited `[MM:SS]` answer** at your active editor cursor (`llm="auto"` or `llm="none"` pure-local BM25).
+- Setup guides: [English README](./obsidian-podlocal/README.md) · [中文安装说明](./obsidian-podlocal/README_CN.md)
 
 ---
 
