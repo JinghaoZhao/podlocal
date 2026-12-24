@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ollama 与本地开源模型离线生成播客双语笔记实战指南 — PodLocal</title>
-  <meta name="description" content="用 PodLocal 搭配本机 Ollama（qwen3:8b、gemma4:12b）或 LM Studio 离线生成小宇宙与英文播客结构化笔记：8G/16G/32G 内存选型、OLLAMA_CONTEXT_LENGTH=32768 防截断配置、28 轮分批双语翻译与免模型 BM25 检索。" />
+  <meta name="description" content="用 PodLocal 搭配本机 Ollama（qwen3:8b、gemma4:12b）或 LM Studio 离线生成小宇宙与英文播客结构化笔记：8G/16G/32G 内存选型、OLLAMA_CONTEXT_LENGTH=32768 减少截断、28 轮分批处理与免模型 BM25 检索。" />
   <link rel="canonical" href="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
   <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
   <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/ollama-local-podcast-notes/" />
@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Ollama 与本地模型离线生成播客双语笔记实战 — PodLocal" />
-  <meta property="og:description" content="免 API Key 本地整理一两小时长播客：内存选型、32k 上下文防截断、28 段分批对齐翻译与 --llm none 纯本地检索。" />
+  <meta property="og:description" content="免 API Key 本地整理一两小时长播客：内存选型、32k 上下文减少截断、28 轮分批处理与 --llm none 纯本地检索。" />
   <meta property="og:url" content="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
   <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -23,10 +23,10 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "为什么用本地 Ollama 总结一两小时的长播客时，有时只概括了后半场内容？",
+        "name": "为什么用本地 Ollama 总结一两小时的长播客时，有时会漏掉部分内容？",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "一小时播客的带说话人逐字稿大约占 1.2 万到 1.6 万 token（PodLocal 在结构化总结阶段最多传入 48,000 字符）。如果 Ollama 仍停留在旧版默认的 2048 或 4096 上下文窗口，服务端会自动截掉前半段输入。只要在 Ollama 桌面端设置里把 Context Length 调到 32k，或启动时设置 OLLAMA_CONTEXT_LENGTH=32768，整期访谈就能完整送入。"
+          "text": "Ollama 按 token 计量上下文长度（可用 ollama ps 核对实际生效窗口），提示词、节目资料与模型输出也会占用窗口空间。将 Ollama 上下文调至 32k（OLLAMA_CONTEXT_LENGTH=32768）有助于减少截断。按默认设置，格式化逐字稿超过 48,000 字符时，PodLocal 先用采样内容生成全局摘要，再分批处理发言。每批最多 28 轮，预计约 12,000 字符以内，单次超长发言可能超过这一预算。"
         }
       },
       {
@@ -107,7 +107,7 @@
 
     <span class="badge">免 API Key 离线合成 · Ollama · LM Studio · vLLM / MLX-LM</span>
     <h1>Ollama 与本地开源模型离线生成播客双语笔记实战</h1>
-    <p class="sub">把小宇宙或英文长访谈跑在自家电脑上，转写靠本地语音模型，结构化提炼和双语对照交给本机 Ollama 或 LM Studio。下面把内存怎么选模型、为什么一两小时的节目一定要调大上下文窗口，以及完全不开大模型时的检索保底讲透。</p>
+    <p class="sub">把小宇宙或英文长访谈跑在自家电脑上，转写靠本地语音模型，结构化提炼和双语对照交给本机 Ollama 或 LM Studio。下面把内存怎么选模型、调大上下文窗口与两阶段分批机制的实际边界，以及完全不开大模型时的检索保底讲清楚。</p>
 
     <h2>1. 按机器内存或显存选模型，结构化 JSON 稳定度比盲追参数量更重要</h2>
     <p>PodLocal 内置直连本机 Ollama（<code>http://localhost:11434/v1</code>）、LM Studio（<code>http://localhost:1234/v1</code>）和 <code>vLLM / MLX-LM / llama.cpp</code>（<code>http://localhost:8000/v1</code>）三套免 Key 预设。第三阶段合成需要一次性产出摘要、核心要点、章节时间轴、问答对、术语表与思维导图 JSON，留足 KV Cache 余量比硬塞一个吃满内存的大权重实用得多：</p>
@@ -122,14 +122,15 @@
       </tbody>
     </table>
 
-    <h2>2. 关键一步：把 <code>OLLAMA_CONTEXT_LENGTH</code> 调到 <code>32768</code> 避免前半场被截断</h2>
-    <p>不少人第一次用本地 Ollama 总结长播客，会发现生成的摘要只聊到了节目后二十分钟。原因不在转写漏字，而在上下文窗口：</p>
+    <h2>2. 上下文窗口与长单集两阶段分批边界（<code>OLLAMA_CONTEXT_LENGTH=32768</code>）</h2>
+    <p>Ollama 按 token 计量上下文窗口（加载后可在终端用 <code>ollama ps</code> 核对实际窗口大小），系统提示词、节目简介与模型生成的 JSON 输出都会与逐字稿共同占用这部分空间。对应到 <code>src/podcast_pipeline/synthesize.py</code> 的处理逻辑：</p>
     <ul>
-      <li>一小时访谈的带说话人逐字稿通常有 1.2 万到 1.6 万 token；PodLocal 的 <code>synthesize.py</code> 在全局提炼阶段最多送入 <code>48,000</code> 字符逐字稿。</li>
-      <li>到了逐段双语翻译阶段，系统会自动按 <strong>每批最多 28 个发言轮次（上限 12,000 字符）</strong> 切片调用，确保 8B–12B 本地模型也能把每一句译文和原声 <code>[MM:SS]</code> 时间戳严丝合缝对上。</li>
+      <li>将 Ollama 上下文调至 32k 有助于减少截断。</li>
+      <li>按默认设置，格式化逐字稿超过 <code>48,000</code> 字符时，PodLocal 先用采样内容生成全局摘要，再分批处理发言。</li>
+      <li>每批最多 <strong>28 轮</strong>，预计约 <code>12,000</code> 字符以内（代码按单轮正文字符数加 40 估算且单轮不拆分，因此单次超长发言可能超过这一预算）。</li>
     </ul>
-    <p>如果 Ollama 服务端还停在旧版默认的 <code>2048</code> 或 <code>4096</code> 上下文长度，Ollama 会在内部悄悄丢掉开头的逐字稿。打开 Ollama 桌面客户端设置把 <strong>Context Length</strong> 拖到 <strong>32k</strong>，或在终端用下面这组环境变量拉起服务即可彻底解决：</p>
-    <pre><code># 拉取默认 8B 模型，并以 32k 上下文窗口启动 Ollama 服务：
+    <p>相比停留在 <code>2048</code> 或 <code>4096</code> 的较小默认窗口，可在 Ollama 桌面端设置里把 <strong>Context Length</strong> 调到 <strong>32k</strong>（并用 <code>ollama ps</code> 确认），或在终端带环境变量启动服务：</p>
+    <pre><code># 拉取默认 8B 模型，并以 32k token 上下文窗口启动 Ollama 服务：
 ollama pull qwen3:8b
 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 

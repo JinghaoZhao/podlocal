@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Offline AI Podcast Notes With Ollama, LM Studio &amp; Local Models — PodLocal</title>
-  <meta name="description" content="Run 100% offline podcast transcription, bilingual notes, mindmaps, and [MM:SS] cited Q&amp;A with PodLocal and Ollama or LM Studio: RAM model sizing, OLLAMA_CONTEXT_LENGTH=32768 for 1-2h transcripts, and zero-LLM BM25 fallback." />
+  <meta name="description" content="Run 100% offline podcast transcription, bilingual notes, mindmaps, and [MM:SS] cited Q&amp;A with PodLocal and Ollama or LM Studio: RAM model sizing, OLLAMA_CONTEXT_LENGTH=32768 to reduce truncation, and zero-LLM BM25 fallback." />
   <link rel="canonical" href="https://podlocal.madvincent.app/ollama-local-podcast-notes/" />
   <link rel="alternate" hreflang="en" href="https://podlocal.madvincent.app/ollama-local-podcast-notes/" />
   <link rel="alternate" hreflang="zh-CN" href="https://podlocal.madvincent.app/zh/ollama-bendi-ai-boke/" />
@@ -23,10 +23,10 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "Why does Ollama sometimes miss the second half of a 1-2 hour podcast transcript?",
+        "name": "Why does Ollama sometimes miss parts of a 1-2 hour podcast transcript?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "PodLocal sends up to 48,000 transcript characters (~12,000-16,000 tokens) during Stage-3 note synthesis. If Ollama is left at a 2,048 or 4,096 token default context window, Ollama truncates the prompt inside its KV cache. Set Context Length to 32768 in Ollama Settings or launch Ollama with OLLAMA_CONTEXT_LENGTH=32768 so full episodes fit cleanly."
+          "text": "Ollama measures context length in tokens (check active window size via ollama ps), and system prompts, episode metadata, and model output also consume context space. A 32k context (OLLAMA_CONTEXT_LENGTH=32768) can reduce truncation compared with a 2k or 4k default. By default, when the formatted transcript exceeds 48,000 characters, PodLocal samples it for the overview and processes turns separately. Each batch contains up to 28 turns with a target budget of 12,000 characters, though a single long turn can exceed that budget."
         }
       },
       {
@@ -107,7 +107,7 @@
 
     <span class="badge">Zero API Keys · Ollama · LM Studio · vLLM / MLX-LM</span>
     <h1>Offline AI Podcast Notes With Ollama, LM Studio &amp; Local Models</h1>
-    <p class="sub">How to pair PodLocal's local speaker-diarized transcription with open-weight models on your own Mac, Windows PC, or Linux workstation—including exact RAM sizing, context-length tuning so 90-minute transcripts are not silently truncated, and zero-LLM BM25 search.</p>
+    <p class="sub">How to pair PodLocal's local speaker-diarized transcription with open-weight models on your own Mac, Windows PC, or Linux workstation—including RAM model sizing, raising Ollama's token context window to reduce long-episode truncation, and zero-LLM BM25 search.</p>
 
     <h2>1. Pick a Model That Fits Your Unified Memory or VRAM</h2>
     <p>PodLocal connects to Ollama (<code>http://localhost:11434/v1</code>), LM Studio (<code>http://localhost:1234/v1</code>), and <code>vLLM / MLX-LM / llama.cpp</code> (<code>http://localhost:8000/v1</code>) with zero API keys. Because Stage-3 synthesis outputs structured JSON (summary, takeaways, smart chapters, Q&amp;As, glossary, and mindmap) and optional turn-by-turn bilingual translations, instruction-following stability and KV-cache headroom matter more than raw parameter count:</p>
@@ -122,14 +122,15 @@
       </tbody>
     </table>
 
-    <h2>2. Raise <code>OLLAMA_CONTEXT_LENGTH</code> to <code>32768</code> for Full-Episode Transcripts</h2>
-    <p>A 1-hour conversation typically produces 12,000–16,000 tokens of speaker-labeled transcript. Inside <code>src/podcast_pipeline/synthesize.py</code>:</p>
+    <h2>2. Raise <code>OLLAMA_CONTEXT_LENGTH</code> to <code>32768</code> to Reduce Truncation</h2>
+    <p>Ollama measures context length in tokens (you can verify the loaded window with <code>ollama ps</code>), and system prompts, episode metadata/shownotes, and generated JSON output all share that token budget alongside the transcript. Inside <code>src/podcast_pipeline/synthesize.py</code>:</p>
     <ul>
-      <li><strong>Stage-3 structured note synthesis</strong> passes up to <code>48,000</code> characters of transcript in one structured JSON generation pass.</li>
-      <li><strong>Bilingual turn translation</strong> automatically splits the transcript into bounded batches of <strong>28 speaker turns (up to 12,000 characters per batch)</strong> so an 8B–12B local model keeps line-by-line <code>[MM:SS]</code> alignment without drifting.</li>
+      <li>A 32k context can reduce truncation compared with an older <code>2048</code> or <code>4096</code> token default.</li>
+      <li>By default, when the formatted transcript exceeds <code>48,000</code> characters, PodLocal samples it for the overview and processes turns separately.</li>
+      <li>Each batch contains up to <strong>28 turns</strong> with a target budget of <code>12,000</code> characters (estimated as turn text length plus 40 formatting characters; single turns are kept intact, so a single long turn can exceed that budget).</li>
     </ul>
-    <p>If Ollama's server context window is left at an older <code>2048</code> or <code>4096</code> token default, Ollama silently drops early transcript tokens and your summary only reflects the tail of the episode. Set <strong>Context Length</strong> to <strong>32k</strong> in the Ollama desktop app settings, or launch Ollama with:</p>
-    <pre><code># Pull the default 8B model and ensure a 32k context window for 1-2h podcasts:
+    <p>Set <strong>Context Length</strong> to <strong>32k</strong> in the Ollama desktop app settings (and confirm with <code>ollama ps</code>), or launch Ollama with:</p>
+    <pre><code># Pull the default 8B model and start Ollama with a 32k token context window:
 ollama pull qwen3:8b
 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 
