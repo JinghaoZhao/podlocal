@@ -118,6 +118,6 @@
     <category term="Apple Silicon"/>
     <category term="MLX"/>
     <category term="CoreML"/>
-    <summary>拆解传统 pyannote 权限门槛痛点，实测 CoreML Senko（6.13s）与 8-bit MLX Qwen3-ASR（35.91s）两阶段耗时与 86 分 59 秒单集端到端 71.26s 吞吐表现。</summary>
+    <summary>拆解传统 pyannote 权限门槛痛点，实测两步热缓存运行合计 42.16s（79.6×，含音频预处理约 45s / 74.6×，纯计算小计 42.04s）与 86 分 59 秒音频单次转录内部计时 71.26s（73.2×）表现。</summary>
   </entry>
 </feed>

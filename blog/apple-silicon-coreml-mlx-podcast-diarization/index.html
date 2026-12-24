@@ -4,12 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>56-Minute Podcast Diarization &amp; Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token — PodLocal</title>
-  <meta name="description" content="How PodLocal pairs CoreML speaker diarization (Senko Cam++, 6.13s) with turn-merged 8-bit MLX Qwen3-ASR-1.7B (35.91s) on Apple Silicon unified memory—with zero HuggingFace token gate and honest single-pass vs stage-subtotal benchmarks." />
+  <meta name="description" content="How PodLocal pairs CoreML Senko speaker diarization (6.13 s) with turn-merged 8-bit MLX Qwen3-ASR-1.7B (35.91 s) on Apple Silicon: two warm-cache runs took 42.16 s combined for 3,357.20 s of audio (79.6×; ~45 s / 74.6× with audio preparation), with zero HuggingFace token gate." />
   <link rel="canonical" href="https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/" />
   <link rel="icon" type="image/svg+xml" href="../../icon.svg" />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="56-Minute Podcast Diarization &amp; Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token" />
-  <meta property="og:description" content="Replacing gated pyannote pipelines with CoreML Cam++ diarization and batched 8-bit MLX ASR: exact stage subtotals (42.04s / 79.6×), single-pass end-to-end runtime (86m59s in 71.26s / 73.2×), and real caveats." />
+  <meta property="og:description" content="Two warm-cache runs took 42.16 s combined for 3,357.20 s of audio (79.6×; ~45 s / 74.6× with audio preparation), plus a 71.26 s (73.2×) single-pass internal transcribe run on 5,218.69 s of audio—zero HF_TOKEN required." />
   <meta property="og:url" content="https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/" />
   <meta property="og:image" content="https://podlocal.madvincent.app/assets/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -19,7 +19,7 @@
     "@type": "TechArticle",
     "headline": "56-Minute Podcast Diarization & Transcription in ~45 Seconds on Apple Silicon Without a HuggingFace Token",
     "datePublished": "2026-12-19",
-    "dateModified": "2026-12-19",
+    "dateModified": "2026-12-24",
     "inLanguage": "en",
     "url": "https://podlocal.madvincent.app/blog/apple-silicon-coreml-mlx-podcast-diarization/",
     "publisher": {
@@ -91,19 +91,21 @@
 
     <p>Raw VAD + diarization outputs frequently contain sub-second interjections; conversely, solo monologues can stretch for several minutes. Decoding hundreds of tiny slices wastes GPU launch overhead, while decoding a single 60-minute tensor spikes unified memory. Before running speech-to-text, PodLocal coalesces adjacent turns attributed to the same speaker (splitting oversized monologues only at natural silence boundaries) and feeds those merged speaker windows into 8-bit quantized <code>mlx-community/Qwen3-ASR-1.7B-8bit</code> (or <code>mlx-whisper</code> when Whisper checkpoints are selected), directly emitting <strong>speaker-attributed segment timestamps</strong>.</p>
 
-    <pre><code># Reproducible CLI invocation (after initial ~2 GB model download &amp; CoreML compile cache)
-podlocal run "https://example.com/podcast-episode.mp3" \
-  --out ./episodes/ep01 \
+    <pre><code># Reproducible local WAV transcription benchmark (after initial ~2 GB weight download &amp; CoreML compile cache)
+podlocal transcribe ./episode.wav \
+  --out-dir ./bench/ep01 \
   --asr-backend mlx \
-  --diarizer senko</code></pre>
+  --backend senko \
+  --force-diarize \
+  --no-rss-transcript</code></pre>
 
     <h2>3. Separating Stage Subtotals from Single-Command End-to-End Runtime</h2>
 
     <p>Benchmark ratios in local audio tools are often muddled by mixing cached sub-steps with full pipeline runs. Computed strictly from <code>transcribe.py</code>'s recorded <code>duration_seconds / runtime_seconds.total</code> on a single Apple M5 Pro machine (warm model cache), here are two separate public podcast measurements side by side:</p>
 
     <ul>
-      <li><strong>Two-step cached stage breakdown (`55:57` / `3,357.20s` two-host Chinese + English tech episode, <em>Consumption 101</em> E08)</strong>: CoreML <code>Senko</code> diarization completed in <code>6.13s</code> (~<code>548×</code> real-time); reusing that diarization JSON, 8-bit MLX <code>Qwen3-ASR-1.7B</code> transcribed all 234 merged speaker turns (20,940 characters) in <code>35.91s</code> (<code>36.03s</code> command wall time). The two-stage compute subtotal is <strong><code>42.04s</code></strong> (<code>42.16s</code> across the two commands = <strong><code>79.6×</code></strong>; factoring in ~2.5–3s for initial <code>ffmpeg</code> MP3 → <code>16 kHz</code> mono WAV normalization brings the full pass to <strong>~45 seconds</strong> / ~<strong><code>74.6×</code></strong>).</li>
-      <li><strong>Single-command uninterrupted end-to-end run (`01:26:59` / `5,218.69s`, ~87-minute long-form interview)</strong>: Executed in one continuous pass without intermediate manual steps, <code>runtime_seconds</code> recorded <code>audio_normalize: 0.01s</code> (pre-normalized input), <code>diarization: 19.91s</code>, <code>asr: 51.12s</code>, and end-to-end <strong><code>total: 71.26s</code></strong> (<code>rtf_total: 0.0137</code> = <strong><code>73.2×</code> strict end-to-end real-time</strong>).</li>
+      <li><strong>Two warm-cache runs (<code>55:57</code> / <code>3,357.20 s</code> two-host Chinese + English episode, <em>Consumption 101</em> E08)</strong>: Two warm-cache runs took <strong><code>42.16 s</code> combined</strong> for <code>3,357.20 s</code> of audio (<strong><code>79.6×</code></strong>). With audio preparation (~2.5–3 s <code>ffmpeg</code> MP3 → <code>16 kHz</code> mono WAV normalization), the estimated time was <strong>about <code>45 s</code> (<code>74.6×</code>)</strong>. Within those runs, CoreML <code>Senko</code> diarization logged <code>6.13 s</code> (~<code>548×</code>) and 8-bit MLX <code>Qwen3-ASR-1.7B</code> transcribed all 234 merged speaker turns (20,940 characters) in <code>35.91 s</code> (<code>36.03 s</code> command wall time), giving a <code>42.04 s</code> stage compute subtotal.</li>
+      <li><strong>Single-pass internal transcription timing (<code>01:26:59</code> / <code>5,218.69 s</code>, ~87-minute long-form interview)</strong>: Inside <code>transcribe.py</code>'s single-pass timer (<code>runtime_seconds.total</code>), <code>audio_normalize</code> logged <code>0.01 s</code> (pre-normalized input), <code>diarization</code> logged <code>19.91 s</code>, and <code>asr</code> logged <code>51.12 s</code>, totaling <strong><code>71.26 s</code> (<code>73.2×</code>)</strong>. This internal transcription timer excludes audio download, final transcript disk write, and downstream summary or export synthesis.</li>
     </ul>
 
     <h2>4. Practical Boundaries &amp; Caveats</h2>

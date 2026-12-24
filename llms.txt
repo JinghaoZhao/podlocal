@@ -5,6 +5,7 @@
 ## Official Pages
 
 - Live Interactive Sample Note (Zero-Install Web Demo): https://podlocal.madvincent.app/demo/
+- Public Podcast Notes & Apple Silicon Benchmark Vault (EN / 中文): https://podlocal.madvincent.app/vault/
 - Official Website (English — Auto-detects browser language): https://podlocal.madvincent.app/
 - Official Website (简体中文): https://podlocal.madvincent.app/zh/
 - Official Website (日本語): https://podlocal.madvincent.app/ja/

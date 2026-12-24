@@ -19,7 +19,7 @@
     "@type": "TechArticle",
     "headline": "不用 HuggingFace Token，在 Apple Silicon 上把 56 分钟播客转写与说话人分离压进 45 秒",
     "datePublished": "2026-12-18",
-    "dateModified": "2026-12-19",
+    "dateModified": "2026-12-24",
     "inLanguage": "zh-CN",
     "url": "https://podlocal.madvincent.app/blog/apple-silicon-75x-podcast-mlx-zh/",
     "author": {
@@ -100,7 +100,7 @@
 
     <p>拿到每段说话人的起止时间窗之后，如果直接把整段近一小时音频塞给自回归模型顺序解码，内存峰值会飙升，延迟也降不下来。PodLocal 的做法是先按声纹边界把过碎的短句合并成相邻同人发言片段（同时在静音点切开超长独白），再送进 8-bit 量化的 <code>mlx-community/Qwen3-ASR-1.7B-8bit</code> 做分批解码。</p>
 
-    <p>在 Apple M5 Pro 的统一内存热态实测中（模型首次约 2 GB 下载与编译缓存完成后，按 <code>transcribe.py</code> 输出的 <code>duration_seconds / runtime_seconds.total</code> 复算），我们保留了两组公开播客单集的精确拆分数字：第一组是时长 <code>55:57</code>（<code>3,357.20s</code>）的双人中文加英文术语播客（公开单集《消费 101》E08），分步执行时 CoreML <code>Senko</code> 声纹分离耗时 <code>6.13s</code>（约 <code>548×</code>），随后复用分离缓存执行 8-bit MLX <code>Qwen3-ASR-1.7B</code> 完成 234 个发言轮次（20,940 字符）解码耗时 <code>35.91s</code>（单步总计 <code>36.03s</code>），两阶段纯计算小计 <code>42.04s</code>（两步命令合计 <code>42.16s</code>，折合阶段比约 <code>79.6×</code>；计入首次 MP3 解码转 16kHz WAV 约 2.5–3 秒预处理后，整套流程约 <code>45s</code> / 约 <code>74.6×</code>）。第二组是单次命令不间断跑完的 <code>01:26:59</code>（<code>5,218.69s</code>，约 87 分钟）长访谈，同一轮 <code>runtime_seconds</code> 实测为 <code>audio_normalize: 0.01s</code>、<code>diarization: 19.91s</code>、<code>asr: 51.12s</code>，端到端 <code>total: 71.26s</code>（<code>rtf_total: 0.0137</code>，严格端到端实测倍速为 <strong>73.2×</strong>），直接产出<strong>带说话人标签的分段时间戳</strong>底稿。转写阶段本身不发任何外网请求；后续生成章节纪要、思维导图和 8 种目标翻译语言（或保留原语种）对照笔记时，既可以接本地 <code>Ollama</code> 全程离线，也可以按需配置自己的 Gemini、DeepSeek、Groq 或 OpenAI 接口。</p>
+    <p>在 Apple M5 Pro 的统一内存热态实测中（模型首次约 2 GB 下载与编译缓存完成后，按 <code>transcribe.py</code> 输出的 <code>duration_seconds / runtime_seconds.total</code> 复算），我们保留了两组公开播客单集的精确拆分数字：第一组是时长 <code>55:57</code>（<code>3,357.20s</code>）的双人中文加英文术语播客（公开单集《消费 101》E08），分步执行时 CoreML <code>Senko</code> 声纹分离耗时 <code>6.13s</code>（约 <code>548×</code>），随后复用分离缓存执行 8-bit MLX <code>Qwen3-ASR-1.7B</code> 完成 234 个发言轮次（20,940 字符）解码耗时 <code>35.91s</code>（单步总计 <code>36.03s</code>），两阶段纯计算小计 <code>42.04s</code>（两步命令合计 <code>42.16s</code>，折合阶段比约 <code>79.6×</code>；计入首次 MP3 解码转 16kHz WAV 约 2.5–3 秒预处理后，整套流程约 <code>45s</code> / 约 <code>74.6×</code>）。第二组是单次命令不间断跑完的 <code>01:26:59</code>（<code>5,218.69s</code>，约 87 分钟）长访谈，同一轮 <code>runtime_seconds</code> 实测为 <code>audio_normalize: 0.01s</code>、<code>diarization: 19.91s</code>、<code>asr: 51.12s</code>，单次转录内部计时 <code>total: 71.26s</code>（<code>rtf_total: 0.0137</code>，折合 <strong>73.2×</strong>；该内部计时位于 <code>transcribe.py</code> 转录阶段，不含音频下载、最终文稿写盘及摘要导出），直接产出<strong>带说话人标签的分段时间戳</strong>底稿。转写阶段本身不发任何外网请求；后续生成章节纪要、思维导图和 8 种目标翻译语言（或保留原语种）对照笔记时，既可以接本地 <code>Ollama</code> 全程离线，也可以按需配置自己的 Gemini、DeepSeek、Groq 或 OpenAI 接口。</p>
 
     <h2>Obsidian 分文件归档与 Cursor / Windsurf 的 MCP 接入</h2>
 
