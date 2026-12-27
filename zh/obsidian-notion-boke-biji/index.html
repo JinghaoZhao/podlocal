@@ -182,14 +182,24 @@ export NOTION_DATABASE_ID="your_32_char_database_id"
     <p>调用 <code>ask_podcast_library</code> 时若希望只在本地取回带 <code>[MM:SS]</code> 时间戳的命中片段、不让 PodLocal 发起第二次模型请求，显式传入 <code>llm="none"</code> 即可；<code>get_episode_notes</code> 默认返回结构化笔记，需附带逐字稿时传 <code>include_transcript=true</code>（<code>max_turns</code> 默认 80），导出分拆双文件可传 <code>obsidian_split_transcript=true</code>。首次接好配置后，可调用只读工具 <code>list_episodes</code> 并传 <code>{"include_demo": true}</code> 做一次本地握手（以下诊断字段适用于源码 <code>main</code> 分支预览，本机自行排查即可，无需公开个人目录路径）：若返回 <code>episodes_dir_exists: false</code>，说明 <code>--episodes-dir</code> 在本机不存在；若 <code>episodes_dir_exists</code> 与 <code>using_demo_fallback</code> 同时为 <code>true</code>，说明服务端在遍历该目录的直接子文件夹时未找到可读的 <code>notes.json</code> 或 <code>transcript_raw.json</code>（也可在终端跑 <code>.venv/bin/podlocal doctor --episodes-dir ...</code> 自检是否误指到了单集子目录），核对层级后再传 <code>{"include_demo": false}</code> 即可确认实际返回的单集列表。此外，Mac 用户也可从 <a href="https://github.com/raycast/script-commands/tree/master/commands/media/podlocal" style="color:var(--accent);">Raycast 官方脚本仓库 <code>commands/media/podlocal</code></a> 手动添加脚本目录并保持服务运行（Raycast 采用非登录 Shell 执行脚本，连接远程/鉴权服务端请直接在本地脚本顶部填写 <code>PODLOCAL_URL</code> 与 <code>PODLOCAL_API_TOKEN</code>）。</p>
 
     <h2>5. 本地与云端模型选择说明（版本边界）</h2>
-    <p>在 Mac 上配合 <code>Ollama</code>（如 <code>qwen3:8b</code>、<code>gemma4:12b</code>）可全程断网生成笔记；若偏好云端长上下文或国内直连推理，可自配 Google Gemini、Groq、DeepSeek、硅基流动（SiliconFlow）、OpenRouter、OpenAI 等兼容接口。需注意版本时间线：PodLocal 自源码提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> 起已移除内置 Anthropic / Claude 预设（当前源码中 Python Web/CLI 端含自定义接口共 13 项预设，SwiftUI iOS/macOS 端共 9 项预设；详见 <a href="https://github.com/JinghaoZhao/podlocal/discussions/10" style="color:var(--accent);">Discussion #10</a>），而早于该提交打包的 <code>v0.6.1</code> 正式版安装包将在下一版二进制发布时同步此变更。</p>
+    <p>在 Mac 上提前缓存好音频与本机 <code>Ollama</code> 模型权重后，可在不上传云端 API 的前提下于本机完成转写与摘要合成（首次拉取音频与下载模型权重仍需联网）；若偏好云端长上下文或国内直连推理，可自配 Google Gemini、Groq、DeepSeek、硅基流动（SiliconFlow）、OpenRouter、OpenAI 等兼容接口。需注意版本时间线：PodLocal 自源码提交 <a href="https://github.com/JinghaoZhao/podlocal/commit/366e3c7" style="color:var(--accent);"><code>366e3c7</code></a> 起已移除内置 Anthropic / Claude 预设（当前源码中 Python Web/CLI 端含自定义接口共 13 项预设，SwiftUI iOS/macOS 端共 9 项预设；详见 <a href="https://github.com/JinghaoZhao/podlocal/discussions/10" style="color:var(--accent);">Discussion #10</a>），而早于该提交打包的 <code>v0.6.1</code> 正式版安装包将在下一版二进制发布时同步此变更。</p>
 
     <div class="card">
       <strong>实测反馈征集（无需上传私人音频或文稿）</strong>
       <p style="margin:8px 0 0;color:var(--muted);">如果你在自己的小宇宙或英文播客上试跑了上述流程，欢迎在 <a href="https://github.com/JinghaoZhao/podlocal/discussions/9" style="color:var(--accent);">GitHub Discussion #9</a> 用一行模板告诉我们点击 <code>[MM:SS]</code> 回跳原声的秒级偏差、说话人区分准确度以及隔天是否继续复用——每一个真实痛点都会直接进入下一版迭代。</p>
     </div>
 
-    <footer>
+      <section class="section">
+      <h2>停用插件后，导出的 Markdown 还能完整阅读吗？</h2>
+      <p>我们在同一集 92 分钟播客上实测了本机转写 + 本机 Ollama 模型合成并导出 <code>obsidian.md</code>，在停用全部可选插件后用普通 Markdown 编辑器打开核对，结果分层如下：</p>
+      <ul>
+        <li><strong>普通编辑器直接可读的标准内容</strong>：顶部 YAML 属性、摘要（Summary）、核心要点（Takeaways）、问答（Q&amp;A）、关键词 Markdown 表格，以及带说话人与时间戳的完整双语逐字稿。</li>
+        <li><strong>依赖 Obsidian 或可选插件的增强效果</strong>：<code>&gt; [!summary]</code> / <code>&gt; [!tip]</code> 折叠卡片样式（在普通编辑器里仍显示为可读的标准引用块）、<code>[[双链]]</code> 跳转、Dataview / Bases 属性检索，以及 Markmind / Canvas 导图渲染。</li>
+      </ul>
+      <p>上述结论只针对本地已缓存音频与模型权重后的单机转写、总结与导出流程，不代表首次拉取远程播客或首次下载模型权重时可完全断网。</p>
+    </section>
+
+  <footer>
       <span>作者：<a href="https://github.com/JinghaoZhao">Jinghao Zhao</a> · MIT 开源协议</span>
       <div class="nav-links">
         <a href="../">中文首页</a>
